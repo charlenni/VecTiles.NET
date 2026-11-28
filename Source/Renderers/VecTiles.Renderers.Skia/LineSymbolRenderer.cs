@@ -239,7 +239,7 @@ public class LineSymbolRenderer : ISymbolRenderer
                         foreach (var placedAnchor in placementRun.Contours[contourIndex])
                         {
                             DrawPlacedAnchor(canvas, context, symbol, drawContour, pathMeasure,
-                                drawScale, placedAnchor, showValidBorders, drawCtx);
+                                drawPathMeasure, drawScale, placedAnchor, showValidBorders, drawCtx);
                         }
                     }
 
@@ -352,7 +352,7 @@ public class LineSymbolRenderer : ISymbolRenderer
     /// tree: the placement pass already decided both.
     /// </summary>
     private static void DrawPlacedAnchor(SKCanvas canvas, EvaluationContext context, LineSymbol symbol,
-        SKPath drawContour, SKPathMeasure pathMeasure, float drawScale,
+        SKPath drawContour, SKPathMeasure pathMeasure, SKPathMeasure drawPathMeasure, float drawScale,
         LineSymbolAnchorPlacement placed, bool showValidBorders, EvaluationContext drawCtx)
     {
         pathMeasure.GetPositionAndTangent(placed.Position, out var nextPosition, out var tangentVec);
@@ -381,19 +381,35 @@ public class LineSymbolRenderer : ISymbolRenderer
             var fontSizeDraw = textSymbol.FontSize.Invoke(drawCtx);
             var fontSizeRatio = fontSizePlacement > 0 ? fontSizeDraw / fontSizePlacement : 1f;
             var measuredWidth = ((RenderedText)textSymbol.Native).MeasuredWidth;
-            var leadPlacement = -textSymbol.Anchor.X * measuredWidth + textSymbol.Offset.X;
             var leadDraw = (float)(-textSymbol.Anchor.X * measuredWidth * fontSizeRatio + textSymbol.Offset.X);
 
             // The placement (draw start and path length) is scaled
             // from the placement space to the draw space, plus the
             // lead correction of the drawn text size
             var textPlacement = placed.Placement;
-            var drawPlacement = textPlacement == null
-                ? null
-                : new PathTextPlacement(textPlacement.Reversed,
-                    (float)(textPlacement.DrawStart * drawScale) + leadDraw - (float)(leadPlacement * drawScale),
-                    (float)(textPlacement.PathLength * drawScale),
-                    textPlacement.Boxes);
+
+            // The reading direction was decided at placement time in the
+            // unrotated placement space (keep-upright flips labels whose
+            // path runs right to left there). Rotating the map rotates the
+            // drawn path with it, so the drawn label can end up upside
+            // down. With keep-upright, re-evaluate the direction against
+            // the rotated draw path: the glyphs cover the same path
+            // interval in both directions, so the reserved collision boxes
+            // stay valid and no re-placement is needed
+            var reversed = textPlacement.Reversed;
+            if (textSymbol.KeepUpright)
+            {
+                drawPathMeasure.GetPositionAndTangent(placed.Position * drawScale, out _, out var drawTangentVec);
+                reversed = Math.Sign(drawTangentVec.X) < 0;
+            }
+
+            var startPosDraw = placed.Position * drawScale;
+            var drawPlacement = new PathTextPlacement(reversed,
+                reversed
+                    ? (float)drawPathMeasure.Length - startPosDraw + leadDraw
+                    : startPosDraw + leadDraw,
+                (float)(textPlacement.PathLength * drawScale),
+                textPlacement.Boxes);
 
             TextLineSymbolRenderer.DrawTextOnPath(canvas, drawCtx, textSymbol, drawContour,
                 drawPlacement!, showValidBorders, fontSizeRatio);

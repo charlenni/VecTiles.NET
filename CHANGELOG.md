@@ -1,0 +1,198 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versions correspond to the Git tags of the same name.
+
+## [Unreleased]
+
+- _Nothing so far._
+
+## [0.4.0] – 2026-11-28
+
+### Added
+
+- Support for the MapLibre Tile format (MLT): new converter
+  `VecTiles.Converters.MLT`; MLT tiles work as PMTiles and MBTiles, no extra
+  tile data source needed; tile format detection via TileJSON
+  content encoding/format, including a format entry in HTTP headers. ([da6b787])
+- New encoding values `mvt` and `mlt` for vector sources. ([fb831df])
+- Warnings for sources in style files that are not drawn because of unknown
+  formats. ([ae3f952])
+- MapLibreTiles demo files and styles in the sample app, with a font source
+  resolver for the style fonts. ([1f0677e], [b9e32fa])
+
+### Fixed
+
+- Scheme-less relative URLs are resolved against the folder of the style file
+  and get the `file` scheme; TileJSON tile URLs are resolved the same way,
+  network TileJSON entries stay unchanged. ([889475f])
+- Merging of line features lying exactly on tile borders. ([90c85ed])
+- SIGSEGV caused by disposing shared typefaces in `RenderedTextCache`. ([3e68117])
+- Line label fonts are now resolved like the layout does. ([d3d6b57])
+- Placement decisions are keyed by style layer and feature id. ([d50ed1d])
+- Pinned symbols are drawn only when their space is re-affirmed; symbols whose
+  re-check fails are dropped for the pass and re-appear when the space frees
+  up. ([3914199])
+- Line label reading direction (with `text-keep-upright`) is re-evaluated at
+  draw time from the rotated path, so map rotation no longer leaves labels
+  upside down. ([ceec8a6])
+
+### Changed
+
+- Rendered test result images are ignored; the golden images in
+  `Files/Originals` stay tracked. ([d6d87a3])
+- Regenerated rendered test result images. ([c9e797c])
+
+## [0.3.0] – 2026-11-27
+
+### Added
+
+- Font name resolver, for cases where the font name differs from the name on
+  the system. ([1fc2535])
+- Support for more than one sprite file. ([beb8aef])
+- VersaTiles style file, used in the sample app. ([65f0d32])
+- `line-round-limit` and `line-miter-limit` from OMT styles are now wired into
+  the line tessellation. ([798f0f6], [0e37424])
+
+### Fixed
+
+- Corner trims that fall outside their own segment are dropped. ([ec15ea8])
+- The rendered tile cache is cleared when toggling style layer visibility. ([0bd89f3])
+
+### Changed
+
+- Renames for clarity: the OpenMapTiles converter is now the MVT converter,
+  the OpenMapTiles style is the MapLibre style, and
+  `PMTilesTileDataSource` is now `PmTilesTileDataSource`. ([d438596], [45e3635], [fb453a8])
+- Updated NuGet package names. ([ffb55f9])
+
+## [0.2.0] – 2026-11-20 – 2026-11-27
+
+This release comprises 134 commits; the list below shows the highlights.
+
+### Added
+
+- Mapsforge support: new `TileDataSource` for Mapsforge map files, new
+  `VecTiles.Styles.Mapsforge` package with SVG sprite support in the Skia
+  renderer, `MFRenderedTileSource` for rendering map files, a
+  `VecTiles.Mapsforge` NuGet package and documentation in README, CREDITS
+  and LICENSE. ([c6fc2dd], [5104de8], [6e649c6], [4962884], [ef07f15])
+- PMTiles tile data source with `pmtiles://` URL support, reading local
+  files and http(s) archives, plus a protomaps-light style and sample
+  PMTiles data in the sample app. ([579b89a], [44264e9])
+- Circle layers and sort keys according to the Mapbox Style Spec. ([6264c2e], [c68259e])
+- Data-driven style properties according to the Mapbox Style Spec. ([1243d27])
+- `format` and `is-supported-script` expressions and hardened filter
+  conversion. ([2c9be6c])
+- Font file resolution: a function in the `RenderedStyleLayer` constructor
+  provides the path for a given font name, and all font name candidates are
+  tried before the system default fallback. ([a61e739], [3e76076])
+- An attributions dictionary, because OpenMapTiles sources can have more
+  than one; the attribution with the most entries is used in the style file. ([3a1dcf3])
+- The placement engine moved to `VecTiles.Renderers.Skia` and runs as a
+  background pass with a latch; style layers are drawn interleaved with
+  their symbols and honor minzoom/maxzoom. ([b2f5e66], [6db1d0f], [966e4c4])
+- `CREDITS.md`, `LICENSE.md` and `AGENTS.md`. ([0f97141], [0cd1b3c])
+
+### Fixed
+
+- Antialiasing of the background paint disabled to remove light seams
+  between neighboring tiles. ([25de7f9])
+- A shared style instance per `RenderedTextCache` entry was mutated during
+  layout, so cached labels could be painted with a wrong glyph size
+  (e. g. "Z u r i c h"). Each entry now owns a private copy. ([8b38584])
+- PMTiles file URLs are only resolved when the resolved file exists. ([765ab55])
+- Long `TextLineSymbol`s no longer overlap other parts of the map. ([a737815])
+- The OpenMapTiles converter could only read 4096x4096 tiles. ([0796c7d])
+- Numerous Mapsforge fixes: stroke scale mapped to the 512 px tile space,
+  icon scale and intrinsic sprite size, text halo width, negated rule
+  matching (`*` is no wildcard in `~`/`-` value lists), dash array units in
+  tile-space px, tile decoding desyncs and clipped line loss, filled-area
+  outline stroke width, and a `NullReferenceException` for path texts
+  without opacity. ([ea8bb87], [7bca64c], [02b2045], [2a53e97], [3ca50af], [606ceec], [4c17986], [dd38130])
+- Guards for empty vertex buffers, missing symbol ids and empty geometries. ([1e23046], [a12514f], [a8590fb])
+
+### Changed
+
+- Updated from .NET 9 to .NET 10. ([87346af])
+- Updated dependencies: SkiaSharp 3.119.4 to 4.157.0, RichTextKit 0.4 to
+  0.6.175, Mapsui 5.1 to 5.2. ([41405f3], [22a26b7])
+- Replaced Newtonsoft.Json with System.Text.Json to reduce the number of
+  dependencies. ([d9ab9b9])
+- Renamed the license file to `LICENSE` and updated README, NuGet metadata
+  and credits (Mapbox, OpenMapTiles, Protomaps, Mapsforge,
+  mapbox-vector-tile-cs). ([5385b5f], [b0dfc6b], [a1677f5], [eda31f3])
+
+[Unreleased]: https://github.com/charlenni/VecTiles.NET/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/charlenni/VecTiles.NET/compare/0f1f8f3...v0.2.0
+
+[ae3f952]: https://github.com/charlenni/VecTiles.NET/commit/ae3f952
+[b9e32fa]: https://github.com/charlenni/VecTiles.NET/commit/b9e32fa
+[ceec8a6]: https://github.com/charlenni/VecTiles.NET/commit/ceec8a6
+[c9e797c]: https://github.com/charlenni/VecTiles.NET/commit/c9e797c
+[d3d6b57]: https://github.com/charlenni/VecTiles.NET/commit/d3d6b57
+[d50ed1d]: https://github.com/charlenni/VecTiles.NET/commit/d50ed1d
+[d6d87a3]: https://github.com/charlenni/VecTiles.NET/commit/d6d87a3
+[da6b787]: https://github.com/charlenni/VecTiles.NET/commit/da6b787
+[ec15ea8]: https://github.com/charlenni/VecTiles.NET/commit/ec15ea8
+[fb453a8]: https://github.com/charlenni/VecTiles.NET/commit/fb453a8
+[fb831df]: https://github.com/charlenni/VecTiles.NET/commit/fb831df
+[ffb55f9]: https://github.com/charlenni/VecTiles.NET/commit/ffb55f9
+[0e37424]: https://github.com/charlenni/VecTiles.NET/commit/0e37424
+[0bd89f3]: https://github.com/charlenni/VecTiles.NET/commit/0bd89f3
+[1f0677e]: https://github.com/charlenni/VecTiles.NET/commit/1f0677e
+[1fc2535]: https://github.com/charlenni/VecTiles.NET/commit/1fc2535
+[3e68117]: https://github.com/charlenni/VecTiles.NET/commit/3e68117
+[3914199]: https://github.com/charlenni/VecTiles.NET/commit/3914199
+[45e3635]: https://github.com/charlenni/VecTiles.NET/commit/45e3635
+[65f0d32]: https://github.com/charlenni/VecTiles.NET/commit/65f0d32
+[798f0f6]: https://github.com/charlenni/VecTiles.NET/commit/798f0f6
+[889475f]: https://github.com/charlenni/VecTiles.NET/commit/889475f
+[90c85ed]: https://github.com/charlenni/VecTiles.NET/commit/90c85ed
+[beb8aef]: https://github.com/charlenni/VecTiles.NET/commit/beb8aef
+[d438596]: https://github.com/charlenni/VecTiles.NET/commit/d438596
+[02b2045]: https://github.com/charlenni/VecTiles.NET/commit/02b2045
+[0796c7d]: https://github.com/charlenni/VecTiles.NET/commit/0796c7d
+[1243d27]: https://github.com/charlenni/VecTiles.NET/commit/1243d27
+[22a26b7]: https://github.com/charlenni/VecTiles.NET/commit/22a26b7
+[25de7f9]: https://github.com/charlenni/VecTiles.NET/commit/25de7f9
+[2a53e97]: https://github.com/charlenni/VecTiles.NET/commit/2a53e97
+[2c9be6c]: https://github.com/charlenni/VecTiles.NET/commit/2c9be6c
+[3a1dcf3]: https://github.com/charlenni/VecTiles.NET/commit/3a1dcf3
+[3ca50af]: https://github.com/charlenni/VecTiles.NET/commit/3ca50af
+[3e76076]: https://github.com/charlenni/VecTiles.NET/commit/3e76076
+[41405f3]: https://github.com/charlenni/VecTiles.NET/commit/41405f3
+[4c17986]: https://github.com/charlenni/VecTiles.NET/commit/4c17986
+[4962884]: https://github.com/charlenni/VecTiles.NET/commit/4962884
+[579b89a]: https://github.com/charlenni/VecTiles.NET/commit/579b89a
+[5104de8]: https://github.com/charlenni/VecTiles.NET/commit/5104de8
+[5385b5f]: https://github.com/charlenni/VecTiles.NET/commit/5385b5f
+[606ceec]: https://github.com/charlenni/VecTiles.NET/commit/606ceec
+[6264c2e]: https://github.com/charlenni/VecTiles.NET/commit/6264c2e
+[6db1d0f]: https://github.com/charlenni/VecTiles.NET/commit/6db1d0f
+[6e649c6]: https://github.com/charlenni/VecTiles.NET/commit/6e649c6
+[765ab55]: https://github.com/charlenni/VecTiles.NET/commit/765ab55
+[7bca64c]: https://github.com/charlenni/VecTiles.NET/commit/7bca64c
+[87346af]: https://github.com/charlenni/VecTiles.NET/commit/87346af
+[8b38584]: https://github.com/charlenni/VecTiles.NET/commit/8b38584
+[966e4c4]: https://github.com/charlenni/VecTiles.NET/commit/966e4c4
+[a12514f]: https://github.com/charlenni/VecTiles.NET/commit/a12514f
+[a1677f5]: https://github.com/charlenni/VecTiles.NET/commit/a1677f5
+[a61e739]: https://github.com/charlenni/VecTiles.NET/commit/a61e739
+[a737815]: https://github.com/charlenni/VecTiles.NET/commit/a737815
+[a8590fb]: https://github.com/charlenni/VecTiles.NET/commit/a8590fb
+[b0dfc6b]: https://github.com/charlenni/VecTiles.NET/commit/b0dfc6b
+[b2f5e66]: https://github.com/charlenni/VecTiles.NET/commit/b2f5e66
+[c6fc2dd]: https://github.com/charlenni/VecTiles.NET/commit/c6fc2dd
+[c68259e]: https://github.com/charlenni/VecTiles.NET/commit/c68259e
+[dd38130]: https://github.com/charlenni/VecTiles.NET/commit/dd38130
+[d9ab9b9]: https://github.com/charlenni/VecTiles.NET/commit/d9ab9b9
+[ea8bb87]: https://github.com/charlenni/VecTiles.NET/commit/ea8bb87
+[eda31f3]: https://github.com/charlenni/VecTiles.NET/commit/eda31f3
+[ef07f15]: https://github.com/charlenni/VecTiles.NET/commit/ef07f15
+[0cd1b3c]: https://github.com/charlenni/VecTiles.NET/commit/0cd1b3c
+[0f97141]: https://github.com/charlenni/VecTiles.NET/commit/0f97141

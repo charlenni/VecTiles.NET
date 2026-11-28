@@ -537,9 +537,8 @@
     "bearing": 0,
     "sources": {
         "maplibre": {
-            "url": "pmtiles://file://./Files/MapLibreTiles/zuerich.pmtiles",
-            "type": "vector",
-            "encoding": "mlt"
+            "url": "https://demotiles.maplibre.org/tiles-mlt/plain/tiles.json",
+            "type": "vector"
         },
         "crimea": {
             "type": "geojson",

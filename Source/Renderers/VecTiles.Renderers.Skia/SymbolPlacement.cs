@@ -564,18 +564,57 @@ public static class SymbolPlacementEngine
                     if (status == SymbolPlacementStatus.Success)
                     {
                         insertCollisionBoxes(pinnedPoint);
+                        placements.Add(decided);
                     }
-                }
-                else if (symbol is LineSymbol pinnedLine)
-                {
-                    // The icon-only line symbols claim no space (see below);
-                    // the pinned decision is re-affirmed without touching the
-                    // collision tree
-                    if (pinnedLine.IconSymbol is null || pinnedLine.HasText)
+                    else
                     {
-                        LineSymbolRenderer.Place(canvas, context, pinnedLine, tree, worldToScreen,
-                            showUnvalidBorders: false);
+                        // The space of the pinned symbol is taken in this
+                        // pass: drawing it anyway would overlap the symbol
+                        // that took it. Drop it for this pass; like a fresh
+                        // rejection it is re-examined in the next passes (the
+                        // stored decision stays, so no rejection is pinned)
+                        rejected.Add(symbol);
                     }
+
+                    continue;
+                }
+
+                if (symbol is LineSymbol pinnedLine)
+                {
+                    if (pinnedLine.IconSymbol is not null && !pinnedLine.HasText)
+                    {
+                        // The icon-only line symbols claim no space (see
+                        // below); the pinned decision is re-affirmed without
+                        // touching the collision tree
+                        placements.Add(decided);
+                        continue;
+                    }
+
+                    var reRun = LineSymbolRenderer.Place(canvas, context, pinnedLine, tree, worldToScreen,
+                        showUnvalidBorders: false);
+
+                    if (reRun.HasPlacements)
+                    {
+                        // The merged geometry of the line changes with the
+                        // tile set (segments of neighbor tiles join or
+                        // leave), so the re-run can sit at other anchors
+                        // than the pinned run: draw the re-run, whose boxes
+                        // are the ones the tree now holds — drawing the old
+                        // run would put the label on unreserved space
+                        var reDecided = new PlacementEntry(symbol, reRun);
+                        incremental.Decide(symbol, layer, reDecided);
+                        placements.Add(reDecided);
+                    }
+                    else
+                    {
+                        // No space for the pinned label in this pass: drop
+                        // it for this pass; like a fresh rejection it is
+                        // re-examined in the next passes (the stored decision
+                        // stays, so no rejection is pinned)
+                        rejected.Add(symbol);
+                    }
+
+                    continue;
                 }
 
                 placements.Add(decided);

@@ -11,7 +11,7 @@ namespace VecTiles.MapLibre.Benchmarks;
 /// <summary>
 /// Benchmarks for MVT vector tile conversion: reads raw vector
 /// tiles from an MBTiles data source at several zoom levels and converts them
-/// with an <see cref="MVTTileConverter"/> into transcoded <c>VectorTile</c>s.
+/// with an <see cref="MvtTileConverter"/> into transcoded <c>VectorTile</c>s.
 /// </summary>
 [MemoryDiagnoser]
 public class ConverterBenchmarks
@@ -43,7 +43,7 @@ public class ConverterBenchmarks
         var styleFile = StyleFileLoader.Load(styleSource).Result;
 
         _dataSource = new MbTilesTileDataSource(Path.Combine(_path, "zurich.mbtiles"));
-        _tileConverter = new MVTTileConverter();
+        _tileConverter = new MvtTileConverter();
         
         for (var i = 0; i < _data.Count; i++)
         {

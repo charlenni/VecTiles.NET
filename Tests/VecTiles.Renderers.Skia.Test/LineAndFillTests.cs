@@ -26,11 +26,11 @@ public class LineAndFillTests
     public LineAndFillTests()
     {
         var dataSource = new MbTilesTileDataSource(_dataFile, determineZoomLevelsFromTilesTable: true, determineTileRangeFromTilesTable: true);
-        var converter = new MVTTileConverter();
+        var converter = new MvtTileConverter();
         var vectorDataSource = new VectorTileDataSource(dataSource, converter);
 
         var styleSource = $"file://{_path}/osm-liberty.json";
-        var styleFile = StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance)).Result;
+        var styleFile = StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance)).Result;
 
         var spriteDictionary = styleFile.Sprites;
         var paintFactory = new PaintFactory(spriteDictionary);

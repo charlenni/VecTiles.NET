@@ -29,7 +29,7 @@ public class RoadShieldPlacementTests
     private static (SymbolFactory Factory, LayerStyle Layer) CreateRoadShield()
     {
         var styleSource = $"file://{_path}/osm-liberty.json";
-        var styleFile = StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance)).Result;
+        var styleFile = StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance)).Result;
         var layer = styleFile.Layers.First(l => l.Name == "road_shield");
 
         return (new SymbolFactory(styleFile.Sprites!), layer);
@@ -84,7 +84,7 @@ public class RoadShieldPlacementTests
     public void RoadLabelsStayLineSymbols()
     {
         var styleSource = $"file://{_path}/osm-liberty.json";
-        var styleFile = StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance)).Result;
+        var styleFile = StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance)).Result;
         var layer = styleFile.Layers.First(l => l.Name == "road_label");
         var factory = new SymbolFactory(styleFile.Sprites!);
 

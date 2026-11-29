@@ -23,7 +23,7 @@ namespace VecTiles.Styles.MapboxTests
         {
             var styleSource = $"file://{_path}/osm-liberty.json";
 
-            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
             Assert.NotNull(mapboxStyleFile.Metadata);
             Assert.True(mapboxStyleFile.Metadata.ContainsKey("maputnik:license"));
@@ -37,7 +37,7 @@ namespace VecTiles.Styles.MapboxTests
         {
             var styleSource = $"file://{_path}/osm-liberty.json";
 
-            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
             Assert.True(mapboxStyleFile.Version >= 8);
             Assert.NotNull(mapboxStyleFile.Center);
@@ -53,7 +53,7 @@ namespace VecTiles.Styles.MapboxTests
         {
             var styleSource = $"file://{_path}/osm-liberty.json";
 
-            var styleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+            var styleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
             Assert.Equal(new[] { 8.5618f, 47.37565f }, styleFile.Center);
             Assert.Equal(10f, styleFile.Zoom);
@@ -67,7 +67,7 @@ namespace VecTiles.Styles.MapboxTests
         {
             var styleSource = $"file://{_path}/osm-liberty.json";
 
-            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
             Assert.False(string.IsNullOrEmpty(mapboxStyleFile.Glyphs));
             Assert.Contains("{fontstack}", mapboxStyleFile.Glyphs);
@@ -81,7 +81,7 @@ namespace VecTiles.Styles.MapboxTests
         {
             var styleSource = $"file://{_path}/osm-liberty.json";
 
-            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
             // Ensure layers are in the expected order
             Assert.Equal("background", mapboxStyleFile.Layers[0].Name);
@@ -97,7 +97,7 @@ namespace VecTiles.Styles.MapboxTests
         {
             var styleSource = $"file://{_path}/osm-liberty.json";
 
-            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
             var layer = mapboxStyleFile.Layers.FirstOrDefault(l => l.Name == "water");
             Assert.NotNull(layer);
@@ -114,7 +114,7 @@ namespace VecTiles.Styles.MapboxTests
         {
             var styleSource = $"file://{_path}/osm-liberty.json";
 
-            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
             Assert.True(mapboxStyleFile != null);
             Assert.True(mapboxStyleFile.Sprites != null);
@@ -128,7 +128,7 @@ namespace VecTiles.Styles.MapboxTests
         {
             var styleSource = $"file://{_path}/osm-liberty.json";
 
-            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
             Assert.NotNull(mapboxStyleFile.Sprites);
             Assert.NotNull(mapboxStyleFile.Sprites.Sprites);
@@ -153,7 +153,7 @@ namespace VecTiles.Styles.MapboxTests
         {
             var styleSource = $"file://{_path}/osm-liberty.json";
 
-            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
             Assert.NotNull(mapboxStyleFile.Sources);
             Assert.True(mapboxStyleFile.Sources.Count > 0);
@@ -170,7 +170,7 @@ namespace VecTiles.Styles.MapboxTests
         {
             var styleSource = $"file://{_path}/osm-liberty.json";
 
-            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
             Assert.NotNull(mapboxStyleFile.Sources);
 
@@ -199,7 +199,7 @@ namespace VecTiles.Styles.MapboxTests
         {
             var styleSource = $"file://{_path}/osm-liberty.json";
 
-            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
             Assert.NotNull(mapboxStyleFile.Sources);
 
@@ -219,7 +219,7 @@ namespace VecTiles.Styles.MapboxTests
         {
             var styleSource = $"file://{_path}/osm-liberty.json";
 
-            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+            var mapboxStyleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
             var sourceNames = mapboxStyleFile.Sources.Keys.ToList();
             Assert.Equal(sourceNames.Count, sourceNames.Distinct().Count());
@@ -297,7 +297,7 @@ namespace VecTiles.Styles.MapboxTests
                     """);
 
                 var styleFile = await StyleFileLoader.Load($"file://{stylePath}", createSources: true,
-                    vectorTileConnectionFactory: dataSource => new MVTTileConverter(IdentityTagsConverter.Instance));
+                    vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
 
                 Assert.NotNull(styleFile.Sources["crimea"]);
                 Assert.Null(styleFile.Sources["crimea"].DataSource);
@@ -355,7 +355,7 @@ namespace VecTiles.Styles.MapboxTests
                     {
                         // The factory receives the raw tile data source before it is wrapped
                         httpTileDataSource = dataSource as HttpTileDataSource;
-                        return new MVTTileConverter(IdentityTagsConverter.Instance);
+                        return new MvtTileConverter(IdentityTagsConverter.Instance);
                     });
 
                 Assert.NotNull(httpTileDataSource);

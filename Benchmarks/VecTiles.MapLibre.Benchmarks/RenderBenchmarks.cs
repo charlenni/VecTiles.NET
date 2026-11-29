@@ -45,7 +45,7 @@ public class RenderBenchmarks
         var styleFile = StyleFileLoader.Load(styleSource).Result;
 
         _dataSource = new MbTilesTileDataSource(Path.Combine(_path, "zurich.mbtiles"));
-        _tileConverter = new MVTTileConverter();
+        _tileConverter = new MvtTileConverter();
         _renderer = new Renderer(
             styleFile.Sources.Select(s => 
                 new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource)), 

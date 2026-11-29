@@ -14,7 +14,7 @@ namespace VecTiles.Converters.Tests;
 /// Tests for <see cref="MltTileConverter" /> with a synthetic MLT tile and with real
 /// MLT data from the repository (MBTiles and PMTiles).
 /// </summary>
-public class MLTConverterTests
+public class MltConverterTests
 {
     readonly string _mbTilesPath = Path.Combine(RepoData.MapLibreTilesFiles, "zuerich.mbtiles");
     readonly string _pmTilesPath = Path.Combine(RepoData.MapLibreTilesFiles, "zuerich.pmtiles");

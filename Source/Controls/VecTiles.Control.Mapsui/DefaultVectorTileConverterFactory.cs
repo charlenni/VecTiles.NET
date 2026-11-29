@@ -25,7 +25,7 @@ internal static class DefaultVectorTileConverterFactory
             ? new MapsforgeTileConverter()
             : UsesMltEncoding(dataSource)
                 ? new MltTileConverter(IdentityTagsConverter.Instance)
-                : new MVTTileConverter(IdentityTagsConverter.Instance);
+                : new MvtTileConverter(IdentityTagsConverter.Instance);
 
     /// <summary>
     /// Gets the tile format of a vector source: an explicit 'encoding' entry

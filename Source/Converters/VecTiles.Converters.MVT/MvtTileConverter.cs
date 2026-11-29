@@ -13,12 +13,12 @@ namespace VecTiles.Converters.MVT;
 /// This converter doesn't read any data from any source. It converts only an already loaded binary
 /// array in MVT format to a VectorTile.
 /// </remarks>
-public class MVTTileConverter : ITileConverter
+public class MvtTileConverter : ITileConverter
 {
     private readonly ITagsConverter? _tagsConverter;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="MVTTileConverter"/> class.
+    /// Initializes a new instance of the <see cref="MvtTileConverter"/> class.
     /// </summary>
     /// <param name="tagsConverter">Optional converter for the tags and source layers of the
     /// features to the conventions of the style rendering the converted tile (e.g. the
@@ -27,7 +27,7 @@ public class MVTTileConverter : ITileConverter
     /// MapLibre data unchanged (identity conversion); pass
     /// <c>new IdentityTagsConverter(...)</c> with a fallback source layer for render themes
     /// that do not match the source layer and tag conventions of the data.</param>
-    public MVTTileConverter(ITagsConverter? tagsConverter = null)
+    public MvtTileConverter(ITagsConverter? tagsConverter = null)
     {
         _tagsConverter = tagsConverter;
     }

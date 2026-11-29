@@ -8,21 +8,21 @@ using VecTiles.Tests;
 namespace VecTiles.Converters.Tests;
 
 /// <summary>
-/// Integration tests for <see cref="MVTTileConverter" /> using a real MVT MBTiles file.
+/// Integration tests for <see cref="MvtTileConverter" /> using a real MVT MBTiles file.
 /// </summary>
 public class MVTConverterTests
 {
     readonly string _path = Path.Combine(RepoData.DataFiles, "zurich.mbtiles");
 
     /// <summary>
-    /// Verifies that a Zurich MBTiles tile converted by <see cref="MVTTileConverter" />
+    /// Verifies that a Zurich MBTiles tile converted by <see cref="MvtTileConverter" />
     /// yields the expected layers, features and attributes.
     /// </summary>
     [Fact]
     public async Task VectorTileConverterTest()
     {
         var dataSource = new MbTilesTileDataSource(_path, determineZoomLevelsFromTilesTable: true, determineTileRangeFromTilesTable: true);
-        var tileConverter = new MVTTileConverter();
+        var tileConverter = new MvtTileConverter();
         var vectorDataSource = new VectorTileDataSource(dataSource, tileConverter);
 
         Assert.True(dataSource.Version == "3.15.0");

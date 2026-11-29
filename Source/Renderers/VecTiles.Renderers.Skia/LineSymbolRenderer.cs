@@ -238,7 +238,7 @@ public class LineSymbolRenderer : ISymbolRenderer
                     {
                         foreach (var placedAnchor in placementRun.Contours[contourIndex])
                         {
-                            DrawPlacedAnchor(canvas, context, symbol, drawContour, pathMeasure,
+                            DrawPlacedAnchor(canvas, context, symbol, drawContour,
                                 drawPathMeasure, drawScale, placedAnchor, showValidBorders, drawCtx);
                         }
                     }
@@ -251,9 +251,15 @@ public class LineSymbolRenderer : ISymbolRenderer
                     var iconDrawn = false;
                     var textDrawn = false;
 
-                    pathMeasure.GetPositionAndTangent(pos, out var nextPosition, out var tangentVec);
+                    pathMeasure.GetPositionAndTangent(pos, out var nextPosition, out _);
 
-                    var tangent = 360f - Math.Atan2(tangentVec.Y, tangentVec.X) * 180 / Math.PI;
+                    // The icon is drawn in the (rotated) draw space: anchor
+                    // position and tangent come from the draw path, so a
+                    // map-aligned icon follows the rotation of the map
+                    drawPathMeasure.GetPositionAndTangent(pos * drawScale, out var drawPosition,
+                        out var drawTangentVec);
+
+                    var tangent = 360f - Math.Atan2(drawTangentVec.Y, drawTangentVec.X) * 180 / Math.PI;
 
                     var spaceForIconAvailable = SymbolPlacementStatus.NotInitialized;
                     var iconRotation = 0f;
@@ -285,8 +291,8 @@ public class LineSymbolRenderer : ISymbolRenderer
                     {
                         // Draw icon; the placement position is converted from
                         // the placement space to the draw space
-                        IconLineSymbolRenderer.DrawIcon(canvas, drawCtx, symbol.IconSymbol!, nextPosition.X * drawScale,
-                            nextPosition.Y * drawScale, iconRotation, showValidBorders);
+                        IconLineSymbolRenderer.DrawIcon(canvas, drawCtx, symbol.IconSymbol!, drawPosition.X,
+                            drawPosition.Y, iconRotation, showValidBorders);
 
                         iconDrawn = true;
                     }
@@ -352,20 +358,25 @@ public class LineSymbolRenderer : ISymbolRenderer
     /// tree: the placement pass already decided both.
     /// </summary>
     private static void DrawPlacedAnchor(SKCanvas canvas, EvaluationContext context, LineSymbol symbol,
-        SKPath drawContour, SKPathMeasure pathMeasure, SKPathMeasure drawPathMeasure, float drawScale,
+        SKPath drawContour, SKPathMeasure drawPathMeasure, float drawScale,
         LineSymbolAnchorPlacement placed, bool showValidBorders, EvaluationContext drawCtx)
     {
-        pathMeasure.GetPositionAndTangent(placed.Position, out var nextPosition, out var tangentVec);
+        // The icons are drawn in the (rotated) draw space: their anchor
+        // position and tangent come from the draw path, so a map-aligned
+        // icon (rotation-alignment map) follows the rotation of the map
+        // like the line it sits on
+        drawPathMeasure.GetPositionAndTangent(placed.Position * drawScale, out var drawPosition,
+            out var drawTangentVec);
 
-        var tangent = 360f - Math.Atan2(tangentVec.Y, tangentVec.X) * 180 / Math.PI;
+        var tangent = 360f - Math.Atan2(drawTangentVec.Y, drawTangentVec.X) * 180 / Math.PI;
 
         if (placed.Icon && symbol.HasIcon)
         {
             var iconRotation = CalcRotation(symbol.IconSymbol!.Rotation, symbol.IconSymbol!.RotationAlignment,
                 tangent, symbol.IconSymbol.KeepUpright);
 
-            IconLineSymbolRenderer.DrawIcon(canvas, drawCtx, symbol.IconSymbol!, nextPosition.X * drawScale,
-                nextPosition.Y * drawScale, iconRotation, showValidBorders);
+            IconLineSymbolRenderer.DrawIcon(canvas, drawCtx, symbol.IconSymbol!, drawPosition.X,
+                drawPosition.Y, iconRotation, showValidBorders);
         }
 
         if (placed.Text && symbol.HasText)
@@ -393,15 +404,13 @@ public class LineSymbolRenderer : ISymbolRenderer
             // path runs right to left there). Rotating the map rotates the
             // drawn path with it, so the drawn label can end up upside
             // down. With keep-upright, re-evaluate the direction against
-            // the rotated draw path: the glyphs cover the same path
-            // interval in both directions, so the reserved collision boxes
-            // stay valid and no re-placement is needed
-            var reversed = textPlacement.Reversed;
-            if (textSymbol.KeepUpright)
-            {
-                drawPathMeasure.GetPositionAndTangent(placed.Position * drawScale, out _, out var drawTangentVec);
-                reversed = Math.Sign(drawTangentVec.X) < 0;
-            }
+            // the rotated draw path (the tangent read above): the glyphs
+            // cover the same path interval in both directions, so the
+            // reserved collision boxes stay valid and no re-placement is
+            // needed
+            var reversed = textSymbol.KeepUpright
+                ? Math.Sign(drawTangentVec.X) < 0
+                : textPlacement.Reversed;
 
             var startPosDraw = placed.Position * drawScale;
             var drawPlacement = new PathTextPlacement(reversed,

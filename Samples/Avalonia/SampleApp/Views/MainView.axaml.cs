@@ -4,6 +4,8 @@ using System.Linq;
 using System.Reactive;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Mapsui;
 using Mapsui.Extensions;
 using Mapsui.Rendering.Skia;
@@ -34,6 +36,7 @@ public partial class MainView : UserControl
     private readonly TileGridDebugLayer _debugLayer;
     private readonly IRenderedTileSource _tileSource;
     private readonly RenderedTileLayer _tileLayer;
+    private bool _updatingRotationSlider;
 
     /// <summary>
     /// Initializes the main view: adds the rendered tile layer and the tile
@@ -44,12 +47,12 @@ public partial class MainView : UserControl
     {
         InitializeComponent();
 
-        //var styleSource = $"file://{_pathOMT}/osm-liberty.json";
+        var styleSource = $"file://{_pathOMT}/osm-liberty.json";
         //var styleSource = $"file://{_pathOMT}/osm-liberty-for-mapsforge.json";
         //var styleSource = $"file://{_pathPMT}/protomaps-light-style.json";
         //var styleSource = $"file://{_pathVT}/versatiles-en-style.json";
         //var styleSource = $"file://{_pathMLT}/MapLibre-osm-liberty.json";
-        var styleSource = $"file://{_pathMLT}/MapLibreTiles-style.json";
+        //var styleSource = $"file://{_pathMLT}/MapLibreTiles-style.json";
         //var styleSource = $"https://api.protomaps.com/styles/v5/light/en.json?key=YOUR_API_KEY";
         //var styleSource = "https://sgx.geodatenzentrum.de/gdz_basemapde_vektor/styles/bm_web_col.json";
 
@@ -118,10 +121,20 @@ public partial class MainView : UserControl
         }
 
         var rotationSliderObservable = RotationSlider.GetObservable(Slider.ValueProperty);
-        rotationSliderObservable.Subscribe(new AnonymousObserver<double>(value => 
+        rotationSliderObservable.Subscribe(new AnonymousObserver<double>(value =>
         {
+            // Skip updates that only mirror the map rotation back into the slider
+            if (_updatingRotationSlider)
+            {
+                return;
+            }
+
             MapControl.Map.Navigator.RotateTo(value);
         }));
+
+        // Keep the slider in sync with the map rotation, e.g. while rotating
+        // by gesture or by the "Rotate map" button animation
+        MapControl.Map.Navigator.ViewportChanged += Navigator_ViewportChanged;
 
         var (centerPoint, zoom) = GetCenterPoint();
 
@@ -211,5 +224,51 @@ public partial class MainView : UserControl
             : Mapsui.Projections.SphericalMercator.FromLonLat(new Mapsui.MPoint(8.5417, 47.3769));
         var f = _tileSource.Zoom ?? 17.9f;
         return (mPoint, f);
+    }
+
+    private void Navigator_ViewportChanged(object? sender, ViewportChangedEventArgs e)
+    {
+        var rotation = NormalizeRotation(e.Viewport.Rotation);
+
+        // The navigator can be animated on a render thread, but the slider
+        // may only be touched from the UI thread; the posted update also
+        // must not feed the value back to the navigator, which would
+        // interrupt running rotation animations
+        Dispatcher.UIThread.Post(() =>
+        {
+            // Only react to rotation changes, not to the frequent pan/zoom updates
+            if (Math.Abs(RotationSlider.Value - rotation) < 0.1)
+            {
+                return;
+            }
+
+            _updatingRotationSlider = true;
+            try
+            {
+                RotationSlider.Value = rotation;
+            }
+            finally
+            {
+                _updatingRotationSlider = false;
+            }
+        });
+    }
+
+    private static double NormalizeRotation(double rotation)
+    {
+        // Maps the navigator rotation to the slider range 0..360
+        return ((rotation % 360) + 360) % 360;
+    }
+
+    private void ButtonRotate_Click(object? sender, RoutedEventArgs e)
+    {
+        if (MapControl.Map.Navigator.Viewport.Rotation != 0)
+        {
+            MapControl.Map.Navigator.RotateTo(0, 5000);
+        }
+        else
+        {
+            MapControl.Map.Navigator.RotateTo(359.9, 10000);
+        }
     }
 }

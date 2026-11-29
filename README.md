@@ -3,13 +3,13 @@
 VecTiles.NET is a .NET library suite that makes vector map data (vector tiles) usable in C#
 applications. It covers the full pipeline:
 
-- loading tile bytes from different sources (HTTP(S) tile servers, MBTiles/SQLite files, Mapsforge
-  map files, PMTiles archives),
-- converting Mapbox/OpenMapTiles vector tiles (MVT, PBF optionally zipped) and Mapsforge binary
+- loading tile bytes from different sources (HTTP(S), file, embedded) and in different formats (tile servers, MBTiles/SQLite files, PMTiles archives, Mapsforge
+  map files),
+- converting Mapbox/MapLibre vector tiles (MVT, MLT, PBF optionally zipped) and Mapsforge binary
   map tiles into feature objects,
-- styling them with map styles in the [Mapbox style format](https://docs.mapbox.com/mapbox-gl-js/style-spec/)
+- styling them with map styles in the [MapLibre style format](https://maplibre.org/maplibre-style-spec/) (nearly identical to [Mapbox style format](https://docs.mapbox.com/style-spec/guides/))
   or with Mapsforge render themes, and
-- rendering the styled map — fills, lines and symbols (with placed and HarfBuzz shaped text) — to
+- rendering the styled map — fills, lines, circles and symbols (with placed and HarfBuzz shaped text) — to
   bitmaps using SkiaSharp.
 
 A ready-to-use Mapsui layer displays the rendered tiles inside a Mapsui map, and an Avalonia
@@ -18,28 +18,6 @@ sample app demonstrates the entire stack on top of it.
 If a tile is not available at the requested zoom level, VecTiles.NET falls back to a tile of a
 lower zoom level, fetches it and clips it to the requested tile (overzoom), so maps keep working
 where data ends.
-
-## Protomaps PMTiles
-
-Since version 0.2.0 VecTiles.NET supports [Protomaps](https://protomaps.com/)
-[PMTiles](https://github.com/protomaps/PMTiles) archives: a single file containing the whole map,
-read directly in byte ranges — no tile server and no database in between. I have the feeling that
-PMTiles are faster than the other ways of loading tiles, probably because the tiles inside the
-archive are laid out in the order they are read.
-
-A local archive, referenced by a style file:
-
-```csharp
-// The sources of protomaps-light-style.json reference the archive:
-// "url": "pmtiles://file://Files/Protomaps/zuerich.pmtiles"
-var tileSource = new MLRenderedTileSource("file://Files/Protomaps/protomaps-light-style.json");
-```
-
-Or a hosted style from the Protomaps style API, whose sources point to PMTiles on the web:
-
-```csharp
-var tileSource = new MLRenderedTileSource("https://api.protomaps.com/styles/v5/light/de.json?key=YOUR_API_KEY");
-```
 
 ## Installation
 
@@ -198,7 +176,7 @@ Examples for tile source URLs in a style file:
 
 Both are then wrapped in a `VectorTileDataSource` that converts the tile bytes with the matching
 tile converter and applies the overzoom fallback described above: tile server, MBTiles and PMTiles
-MVT payloads with the MVT converter, Mapsforge tiles with the Mapsforge converter, whose tag
+MVT payloads with the MVT converter, MLT payloads with the MLT converter and Mapsforge tiles with the Mapsforge converter, whose tag
 conversion by default maps the raw Mapsforge tags to the MapLibre schema (so MapLibre style
 based styles work unchanged on Mapsforge maps).
 
@@ -211,6 +189,133 @@ All of these are built around interfaces (`ITileDataSource`, `ITileConverter`,
 `IVectorTileDataSource`, `IExpression`, `ILayerStyle`, `ISymbol`, `IPaint`, `IBitmap`), so single
 parts can be replaced: e.g. a new tile source for another service or a renderer for another
 graphics library.
+
+### ITileDataSource implementations
+
+At the moment we have the following ITileDataSource implementations
+
+#### Slippy Map Tilenames
+
+The classic tile source: an HTTP(S) tile server that serves single tiles under URLs following the
+[slippy map tilenames](https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames) scheme
+(`…/{z}/{x}/{y}.pbf`). An `HttpTileDataSource` fetches them on demand; the `tiles` entry of the
+style source holds the URL template directly, or points to a TileJSON, from which the tile URLs,
+the zoom range and the attribution are resolved.
+
+An online style, whose sources point to the tile server:
+
+```csharp
+var tileSource = new MLRenderedTileSource("https://sgx.geodatenzentrum.de/gdz_basemapde_vektor/styles/bm_web_col.json");
+```
+
+#### Mapbox MBtiles
+
+VecTiles.NET supports [MBTiles](https://github.com/mapbox/mbtiles-spec) files: a SQLite database
+holding a whole tileset in a single file, read locally by an `MbTilesTileDataSource`. The tile
+format (`pbf`, `mlt`, raster images), the zoom range, center, attribution and the tile scheme
+(XYZ or TMS) are read from the `metadata` table of the file.
+
+A local file, referenced by a style file:
+
+```csharp
+// The sources of osm-liberty.json reference the file:
+// "url": "mbtiles://zurich.mbtiles"
+var tileSource = new MLRenderedTileSource("file://Files/OpenMapTiles/osm-liberty.json");
+```
+
+#### Protomaps PMTiles
+
+Since version 0.2.0 VecTiles.NET supports [Protomaps](https://protomaps.com/)
+[PMTiles](https://github.com/protomaps/PMTiles) archives: a single file containing the whole map,
+read directly in byte ranges — no tile server and no database in between. The tiles inside the
+archive are laid out in the order they are read.
+
+A local archive, referenced by a style file:
+
+```csharp
+// The sources of protomaps-light-style.json reference the archive:
+// "url": "pmtiles://file://Files/Protomaps/zuerich.pmtiles"
+var tileSource = new MLRenderedTileSource("file://Files/Protomaps/protomaps-light-style.json");
+```
+
+Or a hosted style from the Protomaps style API, whose sources point to PMTiles on the web:
+
+```csharp
+var tileSource = new MLRenderedTileSource("https://api.protomaps.com/styles/v5/light/de.json?key=YOUR_API_KEY");
+```
+
+### ITileConverter implementations
+
+At the moment we have the following ITileConverter implementations
+
+#### Mapbox MVT
+
+The default converter for MapLibre/Mapbox style data: an `MVTTileConverter` decodes tile payloads
+in the [Mapbox Vector Tile](https://github.com/mapbox/vector-tile-spec) format — protobuf encoded,
+optionally gzipped — into feature objects with geometries and attributes. Whether it is applied to
+a source follows from the tile data itself (e.g. the `format` entry of the source or of the
+TileJSON); no converter code is needed for MVT sources in a MapLibre style.
+
+#### MapLibre MLT
+
+Since version 0.4.0 VecTiles.NET supports the
+[MapLibre Tile](https://maplibre.org/maplibre-tile-spec/) (MLT) format: an `MltTileConverter`
+decodes MLT payloads (optionally gzipped) into the same feature objects, so MLT tilesets work as
+PMTiles and MBTiles and from tile servers — no extra tile data source needed. The tile format is
+detected via the encoding of the source (e.g. the `encoding` entry of a TileJSON, values `mvt`
+and `mlt`).
+
+```csharp
+// The source of MapLibreTiles-style.json references an MLT tileset:
+// "url": "https://demotiles.maplibre.org/tiles-mlt/plain/tiles.json"
+var tileSource = new MLRenderedTileSource("file://Files/MapLibreTiles/MapLibreTiles-style.json");
+```
+
+#### Mapsforge MAP
+
+Since version 0.2.0 VecTiles.NET converts tiles from
+[Mapsforge](https://github.com/mapsforge/mapsforge) binary map files: a `MapsforgeTileConverter`
+decodes the tile envelopes of a `MapsforgeTileDataSource` (POIs and ways with delta encoded
+coordinates in microdegrees) and transforms them to the normalized 512x512 tile space of the
+requested tile, overzoom included. By default a `MapsforgeTagsConverter` maps the raw Mapsforge
+tags to the MapLibre schema, so MapLibre style based styles work unchanged on Mapsforge maps; an
+`IdentityTagsConverter` keeps the raw tags for Mapsforge render themes instead (see
+["Displaying a map from a Mapsforge map file"](#displaying-a-map-from-a-mapsforge-map-file)).
+
+### IStyle implementations
+
+#### MapLibre JSON
+
+A `StyleFileLoader` loads a style file in the
+[MapLibre style format](https://maplibre.org/maplibre-style-spec/) (nearly identical to the
+[Mapbox style format](https://docs.mapbox.com/style-spec/guides/)) from a file path or URL and
+deserializes it into a `StyleFile`: a list of layers with paint and layout properties, whose
+expressions (`step`, `interpolate`, `match`, `case`, data-driven properties, …) are evaluated per
+feature at render time. The loader also creates the tile data sources of the style's sources and
+loads the referenced sprite files, so `MLRenderedTileSource` gets everything from a single style
+URL (see ["Displaying a styled vector map in Mapsui"](#displaying-a-styled-vector-map-in-mapsui)).
+
+#### Mapsforge XML
+
+Since version 0.2.0 VecTiles.NET supports Mapsforge
+[render themes](https://github.com/mapsforge/mapsforge/blob/master/docs/Rendertheme-V5.md): an
+`MFRenderThemeLoader` parses the render theme XML file into an `MFRenderTheme` with a flat list of
+`MFLayerStyle` layers — one layer per drawing instruction (line, area, circle, symbol, caption,
+lineSymbol, pathText), in document order, with the conditions of its rule chain combined into a
+filter expression. The SVG sprites and patterns referenced by the theme are loaded with it (see
+["Displaying a map from a Mapsforge map file"](#displaying-a-map-from-a-mapsforge-map-file)).
+
+### Renderer implementations
+
+#### SkiaSharp
+
+The current renderer implementation draws the styled vector tiles to bitmaps using
+[SkiaSharp](https://github.com/mono/SkiaSharp): a `RenderFactory` converts the features of a
+converted tile into layer renderers (background, fill, line, circle and symbol layers), creating
+tessellated vertex buffers at render time — including line shaders for dashes and patterns.
+Symbols (icons and text with HarfBuzz shaped text, placed along lines or at points) are placed in
+a background pass by a placement engine that avoids collisions across tiles, and fade in when the
+pass finishes. Vector and SVG sprites are rendered as well. They respect the rotation of the map.
 
 ## Sample application
 

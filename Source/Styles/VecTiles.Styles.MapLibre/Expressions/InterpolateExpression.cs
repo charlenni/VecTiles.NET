@@ -52,6 +52,14 @@ public class InterpolateExpression : Expression
                     exponentialBase = 1;
                     break;
 
+                // Some style generators emit ["linear", base]; like MapLibre,
+                // a base of 1 behaves exactly like linear interpolation.
+                case "linear" when interpolation.Count == 2
+                    && interpolation[1] is JsonValue linearBase
+                    && linearBase.GetValueKind() == System.Text.Json.JsonValueKind.Number:
+                    exponentialBase = linearBase.GetValue<double>();
+                    break;
+
                 case "exponential" when interpolation.Count == 2
                     && interpolation[1] is JsonValue baseValue
                     && baseValue.GetValueKind() == System.Text.Json.JsonValueKind.Number:

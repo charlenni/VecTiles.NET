@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 using VecTiles.DataSources;
@@ -23,20 +24,66 @@ public class StyleFileLoader
     /// <param name="vectorTileConnectionFactory">Factory for the tile converter of vector
     /// sources (see <see cref="Source.VectorTileConverterFactory"/>); vector sources that
     /// load through this loader need it to provide renderable tiles.</param>
+    /// <param name="labelLanguage">Optional language code that rewrites the text fields of
+    /// the layers which show a name to prefer the localized name attribute of the tile
+    /// data (see <see cref="StyleRewrite.RewriteLabelLanguage"/>).</param>
+    /// <param name="tileSourceUrl">Optional TileJSON URL or tile URL template that replaces
+    /// the URLs of the vector sources of the style (see
+    /// <see cref="StyleRewrite.RewriteTileSourceUrls"/>).</param>
     /// <returns>The loaded style file with sources and sprites initialized.</returns>
     /// <exception cref="ArgumentException">Thrown if the file isn't a valid style file.</exception>
     public static async Task<StyleFile> Load(string source, bool createSources = true,
-        Func<ITileDataSource, ITileConverter>? vectorTileConnectionFactory = null)
+        Func<ITileDataSource, ITileConverter>? vectorTileConnectionFactory = null,
+        string? labelLanguage = null, string? tileSourceUrl = null)
     {
         StyleFile? omtStyleFile;
 
         var jsonArray = await ByteDataSource.GetBytesAsync(source).ConfigureAwait(false);
         using var jsonStream = new MemoryStream(jsonArray, writable: false);
 
-        omtStyleFile = JsonSerializer.Deserialize<StyleFile>(jsonStream, StyleJson.Options);
+        if (labelLanguage != null || tileSourceUrl != null)
+        {
+            // The rewrites operate on the raw JSON, so they run on the parsed
+            // node before the style is deserialized
+            var styleNode = JsonNode.Parse(jsonArray)
+                ?? throw new ArgumentException($"Style '{source}' isn't valid JSON");
+
+            if (tileSourceUrl != null)
+            {
+                StyleRewrite.RewriteTileSourceUrls(styleNode, tileSourceUrl);
+            }
+
+            if (labelLanguage != null)
+            {
+                StyleRewrite.RewriteLabelLanguage(styleNode, labelLanguage);
+            }
+
+            using var rewrittenStream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(styleNode));
+            omtStyleFile = JsonSerializer.Deserialize<StyleFile>(rewrittenStream, StyleJson.Options);
+        }
+        else
+        {
+            omtStyleFile = JsonSerializer.Deserialize<StyleFile>(jsonStream, StyleJson.Options);
+        }
 
         if (omtStyleFile == null)
             throw new ArgumentException("Style file isn't valid");
+
+        if (omtStyleFile.Layers.Length == 0)
+        {
+            // A TileJSON ("tiles", "vector_layers") describes tile data, not
+            // the style of the map; it must be referenced by the source of a
+            // style (source.url), not used as the style itself. A style
+            // without layers stays allowed (e.g. for source-only loading)
+            var styleNode = JsonNode.Parse(jsonArray);
+            var looksLikeTileJson = styleNode?["tiles"] != null || styleNode?["vector_layers"] != null;
+
+            if (looksLikeTileJson)
+            {
+                throw new ArgumentException(
+                    $"'{source}' is a TileJSON, not a MapLibre style. A TileJSON is referenced by the source of a style (source.url), it is not a style itself.");
+            }
+        }
 
         // Resolve relative source file URLs against the folder of the style
         // file, so styles are independent of the working directory.

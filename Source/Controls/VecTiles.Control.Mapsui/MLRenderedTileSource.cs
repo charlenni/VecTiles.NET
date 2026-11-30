@@ -24,9 +24,38 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// Initializes a new instance of the <see cref="MLRenderedTileSource"/> class from a style file source.
     /// </summary>
     /// <param name="source">Source in URL notation pointing to the MapLibre style file, including to the data sources and sprites it references.</param>
-    public MLRenderedTileSource(string source)
+    public MLRenderedTileSource(string source) : this(source, labelLanguage: null, tileSourceUrl: null)
     {
-        _styleFile = StyleFileLoader.Load(source, vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory).Result;
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MLRenderedTileSource"/> class from a style
+    /// file source, with the label language and the tile source of the style rewritten before
+    /// it is loaded.
+    /// </summary>
+    /// <param name="source">Source in URL notation pointing to the MapLibre style file, including to the data sources and sprites it references.</param>
+    /// <param name="labelLanguage">Optional language code that rewrites the text fields of the
+    /// layers which show a name to prefer the localized name attribute ("name:&lt;language code&gt;")
+    /// of the tile data (see <see cref="StyleRewrite.RewriteLabelLanguage"/>). It also activates
+    /// the script-aware font resolution of the FontCache (see
+    /// <see cref="FontCache.SetLabelLanguage"/>), so the localized labels are drawn with a font
+    /// that covers their script.</param>
+    /// <param name="tileSourceUrl">Optional TileJSON URL or tile URL template that replaces the
+    /// URLs of the vector sources of the style, so the style draws other tile data of the same
+    /// schema (see <see cref="StyleRewrite.RewriteTileSourceUrls"/>).</param>
+    public MLRenderedTileSource(string source, string? labelLanguage, string? tileSourceUrl = null)
+    {
+        _styleFile = StyleFileLoader.Load(source, vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory,
+            labelLanguage: labelLanguage, tileSourceUrl: tileSourceUrl).Result;
+
+        // The label language activates the script-aware font resolution of
+        // the FontCache (see FontCache.SetLabelLanguage), so the labels of
+        // the localized style are drawn with an installed font that covers
+        // their script (e.g. a CJK font for "zh-cn") instead of tofu
+        if (labelLanguage != null)
+        {
+            FontCache.SetLabelLanguage(labelLanguage);
+        }
 
         var omtStyleFile = _styleFile;
         var minZoom = 0;

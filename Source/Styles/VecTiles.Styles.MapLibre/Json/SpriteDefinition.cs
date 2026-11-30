@@ -29,7 +29,7 @@ public class SpriteDefinition
 /// Sprite definitions of a style file: either a single sprite URL (Mapbox
 /// style spec) or a list of id/URL pairs (MapLibre style spec).
 /// </summary>
-[JsonConverter(typeof(OMTSpriteDefinitionCollectionConverter))]
-public class OMTSpriteDefinitionCollection : List<SpriteDefinition>
+[JsonConverter(typeof(SpriteDefinitionCollectionConverter))]
+public class SpriteDefinitionCollection : List<SpriteDefinition>
 {
 }

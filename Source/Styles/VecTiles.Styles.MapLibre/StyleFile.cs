@@ -70,7 +70,7 @@ public class StyleFile
     /// sprites are referenced as "id:name" in icon-image and pattern properties.
     /// </summary>
     [JsonPropertyName("sprite")]
-    public OMTSpriteDefinitionCollection SpriteDefinitions { get; set; } = [];
+    public SpriteDefinitionCollection SpriteDefinitions { get; set; } = [];
 
     /// <summary>
     /// Sprites loaded from the style's sprite file image and atlas definition,

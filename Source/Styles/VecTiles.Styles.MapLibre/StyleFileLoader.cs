@@ -111,7 +111,7 @@ public class StyleFileLoader
     /// <exception cref="ArgumentException">Thrown if the sprite JSON isn't valid.</exception>
     public static async Task<SpriteDictionary> LoadSprites(string spriteFile)
     {
-        return await LoadSprites(new OMTSpriteDefinitionCollection
+        return await LoadSprites(new SpriteDefinitionCollection
         {
             new SpriteDefinition { Url = spriteFile }
         }).ConfigureAwait(false);
@@ -127,7 +127,7 @@ public class StyleFileLoader
     /// <param name="spriteDefinitions">The sprite definitions of the style file.</param>
     /// <returns>The sprite dictionary with each sprite's atlas set to its loaded bitmap.</returns>
     /// <exception cref="ArgumentException">Thrown if a sprite JSON isn't valid.</exception>
-    public static async Task<SpriteDictionary> LoadSprites(OMTSpriteDefinitionCollection spriteDefinitions)
+    public static async Task<SpriteDictionary> LoadSprites(SpriteDefinitionCollection spriteDefinitions)
     {
         var sprites = new Dictionary<string, Sprite>();
 

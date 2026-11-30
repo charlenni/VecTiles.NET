@@ -9,14 +9,14 @@ namespace VecTiles.Styles.MapLibre.Json.Converter;
 /// single sprite URL (Mapbox style spec) or a list of id/URL pairs (MapLibre
 /// style spec).
 /// </summary>
-public class OMTSpriteDefinitionCollectionConverter : JsonConverter<OMTSpriteDefinitionCollection>
+public class SpriteDefinitionCollectionConverter : JsonConverter<SpriteDefinitionCollection>
 {
     /// <inheritdoc />
-    public override OMTSpriteDefinitionCollection Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override SpriteDefinitionCollection Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         if (reader.TokenType == JsonTokenType.String)
         {
-            return new OMTSpriteDefinitionCollection
+            return new SpriteDefinitionCollection
             {
                 new SpriteDefinition { Url = reader.GetString() ?? string.Empty }
             };
@@ -24,7 +24,7 @@ public class OMTSpriteDefinitionCollectionConverter : JsonConverter<OMTSpriteDef
 
         if (reader.TokenType == JsonTokenType.StartArray)
         {
-            var definitions = new OMTSpriteDefinitionCollection();
+            var definitions = new SpriteDefinitionCollection();
 
             while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
             {
@@ -46,7 +46,7 @@ public class OMTSpriteDefinitionCollectionConverter : JsonConverter<OMTSpriteDef
     }
 
     /// <inheritdoc />
-    public override void Write(Utf8JsonWriter writer, OMTSpriteDefinitionCollection value, JsonSerializerOptions options)
+    public override void Write(Utf8JsonWriter writer, SpriteDefinitionCollection value, JsonSerializerOptions options)
     {
         writer.WriteStartArray();
 

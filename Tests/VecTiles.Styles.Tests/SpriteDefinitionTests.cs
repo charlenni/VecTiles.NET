@@ -62,7 +62,7 @@ public class SpriteDefinitionTests
     [Fact]
     public async Task LoadSpritesRegistersIdPrefixedNamesTest()
     {
-        var definitions = new OMTSpriteDefinitionCollection
+        var definitions = new SpriteDefinitionCollection
         {
             new SpriteDefinition { Id = "base", Url = "embedded://Sprites/osm-liberty" },
             new SpriteDefinition { Id = "extra", Url = "embedded://Sprites/osm-liberty" }
@@ -87,7 +87,7 @@ public class SpriteDefinitionTests
     [Fact]
     public async Task SymbolFactoryResolvesIdPrefixedIconImageTest()
     {
-        var definitions = new OMTSpriteDefinitionCollection
+        var definitions = new SpriteDefinitionCollection
         {
             new SpriteDefinition { Id = "base", Url = "embedded://Sprites/osm-liberty" }
         };

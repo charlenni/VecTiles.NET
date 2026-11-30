@@ -114,7 +114,9 @@ var tileLayer = new RenderedTileLayer(tileSource);
 ```
 
 Both resolvers are held globally by `FontCache`; the resolvers of the last created layer win.
-Returning null or an empty string leaves the font name unchanged.
+Returning null or an empty string leaves the font name unchanged. For labels in another language,
+the script-aware font resolution of `FontCache.SetLabelLanguage` picks the covering fonts
+automatically (see the MapLibre style section below).
 
 ## Displaying a map from a Mapsforge map file
 
@@ -294,6 +296,28 @@ expressions (`step`, `interpolate`, `match`, `case`, data-driven properties, …
 feature at render time. The loader also creates the tile data sources of the style's sources and
 loads the referenced sprite files, so `MLRenderedTileSource` gets everything from a single style
 URL (see ["Displaying a styled vector map in Mapsui"](#displaying-a-styled-vector-map-in-mapsui)).
+
+When loading, the style can be adapted to another label language and to other tile data of the
+same schema: a `labelLanguage` rewrites the text fields of the layers that show a name to prefer
+the localized name attribute of the tile data (`name:de`, `name:ar`, …, falling back to the plain
+`name`), and a `tileSourceUrl` replaces the URLs of the vector sources of the style:
+
+```csharp
+// The labels are localized to Chinese (simplified), the tiles come from the
+// OpenMapTiles server of OSM US instead of the sources of the style file
+var tileSource = new MLRenderedTileSource(
+    "https://tiles.openfreemap.org/styles/liberty",
+    labelLanguage: "zh-cn",
+    tileSourceUrl: "https://tiles.openstreetmap.us/vector/openmaptiles.json");
+```
+
+The label language also activates a script-aware font resolution in the `FontCache`: every font
+of the style must cover a sample text of the language (and a Latin fallback, because the text
+fields fall back to the plain `name`), otherwise an installed family that covers the script is
+chosen instead (preferring the regional CJK variant, e.g. `zh-cn` → `Noto Sans CJK SC`). Without
+it, labels in Chinese, Arabic or other non-Latin scripts render as tofu when the font of the
+style misses the glyphs, because the renderer has no per-glyph font fallback. The language is
+held globally (`FontCache.SetLabelLanguage`) and can also be set without the style rewrite.
 
 #### Mapsforge XML
 

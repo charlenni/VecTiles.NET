@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using SkiaSharp;
 using Topten.RichTextKit;
 using VecTiles.Common.Exceptions;
@@ -11,7 +12,10 @@ namespace VecTiles.Renderers.Skia.Primitives;
 /// Resolution order per font name ("Noto Sans Bold"):
 /// 1. a name resolver set via <see cref="SetFontNameResolver"/> renames the
 ///    font name before it is resolved (the style attributes of the target
-///    name are parsed afterwards),
+///    name are parsed afterwards); when a label language is set via
+///    <see cref="SetLabelLanguage"/>, the renamed name is additionally
+///    resolved to an installed family that covers the script of the label
+///    language (see <see cref="SetLabelLanguage"/>),
 /// 2. font files registered via <see cref="RegisterFontFile"/> or
 ///    <see cref="RegisterFontDirectory"/>,
 /// 3. font files found in the directories added via <see cref="AddFontSearchPath"/>
@@ -50,6 +54,15 @@ public static class FontCache
     private static Func<string, string?>? FontSourceResolver;
     private static readonly HashSet<string> AttemptedResolverFonts = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object FontSourceResolverLock = new();
+
+    // Language of the map labels (see SetLabelLanguage); when set, font names
+    // are resolved to an installed family that covers the script
+    private static string? LabelLanguage;
+    private static readonly object LabelLanguageLock = new();
+
+    // Covering family per (label language, family of the style), see
+    // FindCoveringFamily
+    private static readonly ConcurrentDictionary<(string Language, string Family), string?> CoveringFamilyCache = new();
 
     /// <summary>
     /// Sets an optional resolver that renames a font name of a style file
@@ -105,6 +118,48 @@ public static class FontCache
     }
 
     /// <summary>
+    /// Sets the language of the map labels, e.g. "ar" or "zh-cn", and so
+    /// activates the script-aware font resolution: every font name is then
+    /// resolved to an installed family that really covers the script of the
+    /// language. The renderer has no per-glyph font fallback, so a label
+    /// whose font misses the glyphs renders as tofu — the font must be
+    /// chosen by the script of the label language up front.
+    ///
+    /// The family of the style is kept if it covers a sample text of the
+    /// language and a Latin fallback (the localized text fields fall back to
+    /// the plain "name" attribute, which is a Latin name for most of the
+    /// world). If the family is installed but cannot show the characters, the
+    /// first covering family is picked, preferring the regional CJK variant
+    /// of the language code (zh-cn → SC, zh-tw → TC, ja → JP, ko → KR), whose
+    /// coverage probe cannot tell the variants apart. If the family isn't
+    /// installed at all (e.g. a glyph server fontstack name, or a font
+    /// provided by the font source resolver), the name is returned unchanged
+    /// so the usual resolution applies. Bold is preserved via the name;
+    /// italic is dropped, because CJK and Arabic fonts have no italic faces
+    /// and their oblique fallbacks often miss the glyphs of the script.
+    ///
+    /// The language is held globally (like the resolvers set via
+    /// <see cref="SetFontNameResolver"/>/<see cref="SetFontSourceResolver"/>);
+    /// the language of the last created tile source wins. Call with null to
+    /// deactivate the script-aware resolution again.
+    /// </summary>
+    public static void SetLabelLanguage(string? languageCode)
+    {
+        lock (LabelLanguageLock)
+        {
+            LabelLanguage = languageCode;
+        }
+
+        CoveringFamilyCache.Clear();
+
+        // Styles already resolved with the previous names must be recalculated
+        lock (TextStylesLock)
+        {
+            TextStyles.Clear();
+        }
+    }
+
+    /// <summary>
     /// Creates a text style with the first font of the given font name list
     /// that can be resolved, in the order given. Only if none of the names
     /// resolves to a font, the system default family is used as last resort
@@ -118,7 +173,7 @@ public static class FontCache
     {
         if (names == null || names.Length == 0)
         {
-            throw new FontNotFoundException($"Font of style not found");
+            throw new FontNotFoundException($"Style '{styleName}': no font name given");
         }
 
         foreach (var name in names)
@@ -137,8 +192,13 @@ public static class FontCache
 
         if (fallbackName == null)
         {
-            throw new FontNotFoundException($"Font of style not found");
+            throw new FontNotFoundException($"Style '{styleName}': no font name given");
         }
+
+        Console.WriteLine(
+            $"Style '{styleName}': font(s) '{string.Join("', '", names.Where(name => !string.IsNullOrEmpty(name)).Distinct(StringComparer.OrdinalIgnoreCase))}' not found, " +
+            $"labels are drawn with the system default font '{SKTypeface.Default.FamilyName}' instead. " +
+            "Install the fonts or register font files via FontCache.AddFontSearchPath/RegisterFontFile/RegisterFontDirectory.");
 
         return CreateFont(styleName, fallbackName, allowSystemDefaultFallback: true);
     }
@@ -177,6 +237,13 @@ public static class FontCache
             FontSourceResolver = null;
             AttemptedResolverFonts.Clear();
         }
+
+        lock (LabelLanguageLock)
+        {
+            LabelLanguage = null;
+        }
+
+        CoveringFamilyCache.Clear();
     }
 
     /// <summary>
@@ -328,8 +395,11 @@ public static class FontCache
             }
 
             // The resolved name decides whether the font is available; the
-            // original name is reported, so it matches the style file
-            var resolvedName = ResolveFontName(name);
+            // original name is reported, so it matches the style file. The
+            // resolution includes the label language (see
+            // ResolveFontNameForRendering), so a font replaced by a covering
+            // family is not reported as missing
+            var resolvedName = ResolveFontNameForRendering(name);
 
             var textStyle = new Topten.RichTextKit.Style();
             var family = resolvedName.CreateFontWidth(ref textStyle)
@@ -462,7 +532,7 @@ public static class FontCache
             return null;
         }
 
-        fontName = ResolveFontName(fontName);
+        fontName = ResolveFontNameForRendering(fontName);
 
         var key = (styleName, fontName, allowSystemDefaultFallback);
 
@@ -542,6 +612,207 @@ public static class FontCache
         {
             Console.WriteLine($"Could not rename the font name '{fontName}': {ex.Message}");
             return fontName;
+        }
+    }
+
+    /// <summary>
+    /// Returns the font name renamed by the name resolver (see
+    /// <see cref="ResolveFontName"/>) and, when a label language is set (see
+    /// <see cref="SetLabelLanguage"/>), resolved to an installed family that
+    /// covers the script of the label language (see
+    /// <see cref="FindCoveringFamily"/>). Used for rendering and for the
+    /// missing font check, so both decide on the same font.
+    /// </summary>
+    private static string ResolveFontNameForRendering(string fontName)
+    {
+        fontName = ResolveFontName(fontName);
+
+        string? languageCode;
+
+        lock (LabelLanguageLock)
+        {
+            languageCode = LabelLanguage;
+        }
+
+        if (languageCode is null)
+        {
+            return fontName;
+        }
+
+        var sample = SampleFor(languageCode);
+
+        if (sample is null)
+        {
+            return fontName;
+        }
+
+        // Bold is preserved via the name, so the weight parsing of the
+        // resolved name keeps the bold of the style
+        var bold = fontName.Contains("Bold", StringComparison.OrdinalIgnoreCase);
+        var family = FontFamilyOfName(fontName);
+
+        var covering = CoveringFamilyCache.GetOrAdd((languageCode, family), _ =>
+            FindCoveringFamily(family, sample, VariantFamilies(languageCode)));
+
+        if (covering is null)
+        {
+            return fontName;
+        }
+
+        return bold ? $"{covering} Bold" : covering;
+    }
+
+    /// <summary>
+    /// Sample text per language code, used to probe installed fonts for
+    /// coverage of the script. Languages without an entry keep the fonts of
+    /// the style unchanged (Latin scripts are covered by any map label font).
+    /// </summary>
+    private static readonly Dictionary<string, string> LanguageSamples = new()
+    {
+        ["ar"] = "مسجد",
+        ["he"] = "שלום",
+        ["ja"] = "日本の地名",
+        ["ko"] = "한국의 지명",
+        ["zh"] = "中文地名",
+        ["ru"] = "Москва",
+        ["el"] = "Αθήνα",
+        ["th"] = "กรุงเทพ",
+        ["hi"] = "दिल्ली",
+    };
+
+    /// <summary>
+    /// The text fields fall back to the plain "name" attribute when the
+    /// localized name is missing, which is a Latin name for most of the
+    /// world. The resolved font must cover Latin too, so the coverage probe
+    /// includes this text as well.
+    /// </summary>
+    private const string LatinSample = "Zürich";
+
+    /// <summary>
+    /// Families that are commonly installed and cover a non-Latin script;
+    /// probed in this order before all remaining installed families.
+    /// </summary>
+    private static readonly string[] KnownFamilies =
+    [
+        "Noto Sans CJK JP",
+        "Noto Sans CJK SC",
+        "Noto Sans CJK TC",
+        "Noto Sans CJK KR",
+        "Noto Sans Arabic",
+        "Noto Sans Hebrew",
+        "Noto Sans Thai",
+        "Noto Sans Devanagari",
+        "DejaVu Sans",
+        "Droid Sans Fallback",
+    ];
+
+    /// <summary>
+    /// Returns the sample text of the language, falling back from a regional
+    /// code ("zh-cn") to its primary subtag ("zh").
+    /// </summary>
+    private static string? SampleFor(string languageCode)
+    {
+        if (LanguageSamples.TryGetValue(languageCode, out var sample))
+        {
+            return sample;
+        }
+
+        return LanguageSamples.GetValueOrDefault(languageCode.Split('-')[0].ToLowerInvariant());
+    }
+
+    /// <summary>
+    /// The CJK fonts cover each other's code points to a large extent, so the
+    /// coverage probe cannot tell the regional variants apart — but their
+    /// glyph shapes differ and a Japanese font misses some simplified
+    /// characters (e.g. 门). For Chinese labels the subtag of the language
+    /// code therefore decides which CJK family is tried before the family of
+    /// the style, so a style font of the wrong variant is replaced.
+    /// </summary>
+    private static string[] VariantFamilies(string languageCode)
+    {
+        var parts = languageCode.ToLowerInvariant().Split('-');
+        if (parts[0] != "zh")
+        {
+            return [];
+        }
+
+        var traditional = parts.Any(part => part is "hant" or "tw" or "hk" or "mo");
+        return [traditional ? "Noto Sans CJK TC" : "Noto Sans CJK SC"];
+    }
+
+    /// <summary>
+    /// Strips the style attributes from a font name (e.g. "Noto Sans Bold"
+    /// or "noto_sans_regular") to get the family name for the coverage probe.
+    /// </summary>
+    private static string FontFamilyOfName(string fontName)
+    {
+        var style = new Topten.RichTextKit.Style();
+        var family = fontName.Replace('_', ' ');
+
+        return family.CreateFontWidth(ref style)
+            .CreateFontWeight(ref style)
+            .CreateFontItalic(ref style);
+    }
+
+    /// <summary>
+    /// Returns the first installed family that covers the sample text and the
+    /// Latin fallback, preferring the variant families of the language, then
+    /// the given family, then the known families, then all installed
+    /// families. Returns null if the given family isn't installed at all (so
+    /// the usual font resolution of the renderer applies) or if no installed
+    /// family covers the texts.
+    /// </summary>
+    private static string? FindCoveringFamily(string preferredFamily, string sample, string[] variantFamilies)
+    {
+        // SKTypeface.FromFamilyName returns the system default for unknown
+        // families, so "installed" is detected against the families of the
+        // font manager. The comparison ignores the case, so glyph server
+        // fontstack names ("noto_sans_regular") count as their installed
+        // family ("Noto Sans") instead of falling through to the system
+        // default, which may not cover the script
+        if (!SKFontManager.Default.GetFontFamilies()
+                .Any(f => string.Equals(f, preferredFamily, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        foreach (var family in CandidateFamilies(preferredFamily, variantFamilies))
+        {
+            using var typeface = SKTypeface.FromFamilyName(family);
+
+            if (!string.Equals(typeface.FamilyName, family, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            using var font = new SKFont(typeface, 12f);
+
+            if (font.ContainsGlyphs(sample) && font.ContainsGlyphs(LatinSample))
+            {
+                return typeface.FamilyName;
+            }
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<string> CandidateFamilies(string preferredFamily, string[] variantFamilies)
+    {
+        foreach (var family in variantFamilies)
+        {
+            yield return family;
+        }
+
+        yield return preferredFamily;
+
+        foreach (var family in KnownFamilies)
+        {
+            yield return family;
+        }
+
+        foreach (var family in SKFontManager.Default.GetFontFamilies())
+        {
+            yield return family;
         }
     }
 

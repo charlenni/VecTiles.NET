@@ -316,6 +316,114 @@ public class FontCacheTests : IDisposable
         Assert.Empty(missing);
     }
 
+    /// <summary>
+    /// Verifies that a label language of "zh-cn" resolves the fonts of a
+    /// style to the simplified Chinese CJK family, even when the style asks
+    /// for the Japanese variant (whose glyph shapes differ and which misses
+    /// simplified characters like 门).
+    /// </summary>
+    [Fact]
+    public void SetLabelLanguage_ChineseResolvesToSimplifiedVariant()
+    {
+        if (!HasInstalledFamily("Noto Sans") || !HasInstalledFamily("Noto Sans CJK SC"))
+        {
+            return; // The test needs the Noto CJK fonts installed
+        }
+
+        FontCache.SetLabelLanguage("zh-cn");
+
+        var style = FontCache.CreateFonts($"FontCacheTests_{Guid.NewGuid():N}", ["Noto Sans Regular"]);
+        Assert.NotNull(style);
+        Assert.Equal("Noto Sans CJK SC", style!.FontFamily);
+
+        var boldStyle = FontCache.CreateFonts($"FontCacheTests_{Guid.NewGuid():N}", ["Noto Sans Bold"]);
+        Assert.NotNull(boldStyle);
+        Assert.Equal("Noto Sans CJK SC", boldStyle!.FontFamily);
+        Assert.Equal(700, boldStyle.FontWeight);
+    }
+
+    /// <summary>
+    /// Verifies that a label language of "zh-cn" replaces the Japanese CJK
+    /// family of the style by the simplified Chinese variant, while "zh-tw"
+    /// gets the traditional variant.
+    /// </summary>
+    [Fact]
+    public void SetLabelLanguage_ChineseRegionDecidesCjkVariant()
+    {
+        if (!HasInstalledFamily("Noto Sans CJK SC") || !HasInstalledFamily("Noto Sans CJK TC"))
+        {
+            return; // The test needs the Noto CJK fonts installed
+        }
+
+        FontCache.SetLabelLanguage("zh-cn");
+
+        var simplified = FontCache.CreateFonts($"FontCacheTests_{Guid.NewGuid():N}", ["Noto Sans CJK JP"]);
+        Assert.Equal("Noto Sans CJK SC", simplified!.FontFamily);
+
+        FontCache.SetLabelLanguage("zh-tw");
+
+        var traditional = FontCache.CreateFonts($"FontCacheTests_{Guid.NewGuid():N}", ["Noto Sans CJK JP"]);
+        Assert.Equal("Noto Sans CJK TC", traditional!.FontFamily);
+    }
+
+    /// <summary>
+    /// Verifies that a font family that is not installed at all keeps its
+    /// name (so the font source resolver can still provide it), even when a
+    /// label language is set — and is then reported as missing as before.
+    /// </summary>
+    [Fact]
+    public void SetLabelLanguage_UninstalledFamilyKeepsName()
+    {
+        FontCache.SetLabelLanguage("zh-cn");
+
+        var missing = FontCache.GetMissingFonts(["This Family Does Not Exist 12345"]);
+
+        Assert.Contains("This Family Does Not Exist 12345", missing);
+    }
+
+    /// <summary>
+    /// Verifies that languages without a sample text (e.g. Latin scripts)
+    /// keep the font resolution unchanged.
+    /// </summary>
+    [Fact]
+    public void SetLabelLanguage_LatinLanguageKeepsFonts()
+    {
+        FontCache.RegisterFontFile(GetFontPath("Roboto Regular.ttf"));
+
+        FontCache.SetLabelLanguage("de");
+
+        var style = FontCache.CreateFonts($"FontCacheTests_{Guid.NewGuid():N}", ["Roboto"]);
+        Assert.Equal("Roboto", style!.FontFamily);
+    }
+
+    /// <summary>
+    /// Verifies that <see cref="FontCache.Reset"/> also clears the label
+    /// language, so the script-aware resolution is deactivated again.
+    /// </summary>
+    [Fact]
+    public void Reset_ClearsLabelLanguage()
+    {
+        if (!HasInstalledFamily("Noto Sans CJK JP") || !HasInstalledFamily("Noto Sans CJK SC"))
+        {
+            return; // The test needs the Noto CJK fonts installed
+        }
+
+        FontCache.SetLabelLanguage("zh-cn");
+        FontCache.Reset();
+
+        var style = FontCache.CreateFonts($"FontCacheTests_{Guid.NewGuid():N}", ["Noto Sans CJK JP"]);
+        Assert.Equal("Noto Sans CJK JP", style!.FontFamily);
+    }
+
+    /// <summary>
+    /// Checks whether a font family is installed on the system.
+    /// </summary>
+    private static bool HasInstalledFamily(string family)
+    {
+        return SKFontManager.Default.GetFontFamilies()
+            .Any(f => string.Equals(f, family, StringComparison.OrdinalIgnoreCase));
+    }
+
     private static string GetFontPath(string fileName)
     {
         return Path.Combine(Utilities.DataFiles, "Fonts", fileName);

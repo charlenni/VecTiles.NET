@@ -9,6 +9,59 @@ Versions correspond to the Git tags of the same name.
 
 - _Nothing so far._
 
+## [0.4.1] – 2026-11-30
+
+### Added
+
+- Label language and tile source options for MapLibre styles: a style
+  rewrite prefers the localized name attributes (`name:<language code>`)
+  in the text fields of the layers and can replace the URLs of the
+  vector sources with other tile data of the same schema (e.g. a
+  TileJSON of tiles.openstreetmap.us). Both rewrites are offered by
+  `StyleFileLoader.Load` and by the new constructor
+  `MLRenderedTileSource(source, labelLanguage, tileSourceUrl)`, so a
+  style can be localized and combined with other tiles without
+  rewriting it in the application. A TileJSON passed as the style itself
+  is rejected with an error that explains it is tile data, not a style.
+  ([c256fa6], [b0b31d0])
+- Script-aware font resolution for the label language:
+  `FontCache.SetLabelLanguage` activates a coverage check of the label
+  language (e.g. `ar`, `zh-cn`) on every font name, so labels in a font
+  that misses the glyphs no longer render as tofu; the regional CJK
+  variant is preferred (`zh-cn` -> SC, `zh-tw` -> TC) and fonts falling
+  back to the system default are reported with the missing font names
+  and the style. ([ceba7d5])
+- A button in the sample app to rotate the map, plus the rotation as
+  slider. ([10c7966])
+- A NuGet publish workflow for tag pushes (`v*`), with OIDC trusted
+  publishing to nuget.org. ([5115a0f])
+- `CHANGELOG.md`. ([17337a0])
+
+### Fixed
+
+- A crash when an interpolate expression uses `"linear"` with an
+  optional base value of `"1"`; interpolate expressions with a linear
+  base are now covered by tests. ([6d62acc], [066780f])
+- Source URLs without `{z}/{x}/{y}` placeholders are now resolved as
+  TileJSON whenever they are http(s) URLs (e.g. the vector source of the
+  OpenFreeMap styles), not only when they end in `.json`; when that
+  fails, they are kept as tile template. ([10c0d04])
+- Icon line symbols respect the rotation of the map. ([0e7d6c3])
+- The zoom widget no longer shows the zoom as `-0.00`. ([a91c6c8])
+- The dictionary interface of `SpriteDictionary` (Count, indexer,
+  `TryGetValue`) found no sprites, because only the `Sprites` property
+  was filled; both views are now filled. ([a9efbef])
+
+### Changed
+
+- Internal renames for clarity: `MVTTileConverter` to
+  `MvtTileConverter` and leftover OpenMapTiles-era class names to their
+  MapLibre counterparts. ([5b028e4], [866f085])
+- Refactoring of README.md: new and more precise parts, documenting the
+  label language and tile source options of the MapLibre style loading,
+  the script-aware font resolution that comes with the label language
+  and a cross-reference at the font resolvers. ([e9f51b9], [e120371])
+
 ## [0.4.0] – 2026-11-28
 
 ### Added
@@ -125,7 +178,8 @@ This release comprises 134 commits; the list below shows the highlights.
   and credits (Mapbox, OpenMapTiles, Protomaps, Mapsforge,
   mapbox-vector-tile-cs). ([5385b5f], [b0dfc6b], [a1677f5], [eda31f3])
 
-[Unreleased]: https://github.com/charlenni/VecTiles.NET/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/charlenni/VecTiles.NET/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/charlenni/VecTiles.NET/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/charlenni/VecTiles.NET/compare/0f1f8f3...v0.2.0
@@ -194,5 +248,21 @@ This release comprises 134 commits; the list below shows the highlights.
 [ea8bb87]: https://github.com/charlenni/VecTiles.NET/commit/ea8bb87
 [eda31f3]: https://github.com/charlenni/VecTiles.NET/commit/eda31f3
 [ef07f15]: https://github.com/charlenni/VecTiles.NET/commit/ef07f15
+[e120371]: https://github.com/charlenni/VecTiles.NET/commit/e120371
+[ceba7d5]: https://github.com/charlenni/VecTiles.NET/commit/ceba7d5
+[b0b31d0]: https://github.com/charlenni/VecTiles.NET/commit/b0b31d0
+[c256fa6]: https://github.com/charlenni/VecTiles.NET/commit/c256fa6
+[866f085]: https://github.com/charlenni/VecTiles.NET/commit/866f085
+[a9efbef]: https://github.com/charlenni/VecTiles.NET/commit/a9efbef
+[10c0d04]: https://github.com/charlenni/VecTiles.NET/commit/10c0d04
+[066780f]: https://github.com/charlenni/VecTiles.NET/commit/066780f
+[6d62acc]: https://github.com/charlenni/VecTiles.NET/commit/6d62acc
+[a91c6c8]: https://github.com/charlenni/VecTiles.NET/commit/a91c6c8
+[10c7966]: https://github.com/charlenni/VecTiles.NET/commit/10c7966
+[0e7d6c3]: https://github.com/charlenni/VecTiles.NET/commit/0e7d6c3
+[e9f51b9]: https://github.com/charlenni/VecTiles.NET/commit/e9f51b9
+[5b028e4]: https://github.com/charlenni/VecTiles.NET/commit/5b028e4
+[5115a0f]: https://github.com/charlenni/VecTiles.NET/commit/5115a0f
+[17337a0]: https://github.com/charlenni/VecTiles.NET/commit/17337a0
 [0cd1b3c]: https://github.com/charlenni/VecTiles.NET/commit/0cd1b3c
 [0f97141]: https://github.com/charlenni/VecTiles.NET/commit/0f97141

@@ -25,12 +25,20 @@ jobs:
         id: version
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
+      # The version of all packages is set in Directory.Build.props
+      # (property "Version"), so the tag must match it.
+      - name: Verify tag matches package version
+        run: |
+          PROPS_VERSION=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          if [ "$PROPS_VERSION" != "${{ steps.version.outputs.VERSION }}" ]; then
+            echo "::error::Tag v${{ steps.version.outputs.VERSION }} does not match version $PROPS_VERSION in Directory.Build.props"
+            exit 1
+          fi
+
+      # Packs all five VecTiles packages in dependency order
+      # (see pack-nuget.sh; version comes from Directory.Build.props)
       - name: Pack
-        run: >
-          dotnet pack Source/VecTiles.NET/VecTiles.NET.csproj
-          -c Release
-          -p\:PackageVersion=${{ steps.version.outputs.VERSION }}
-          -o ./artifacts
+        run: ./pack-nuget.sh
 
       # Exchange the GitHub OIDC token for a short-lived NuGet API key
       - name: NuGet login (OIDC)
@@ -41,7 +49,7 @@ jobs:
 
       - name: Push to NuGet
         run: >
-          dotnet nuget push ./artifacts/*.nupkg
+          dotnet nuget push ./artifacts/nugets/VecTiles.*.nupkg
           --api-key ${{ steps.login.outputs.NUGET_API_KEY }}
           --source https://api.nuget.org/v3/index.json
           --skip-duplicate

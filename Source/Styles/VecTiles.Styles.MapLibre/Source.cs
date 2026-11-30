@@ -329,7 +329,24 @@ public class Source
 
         // If the source points to a TileJSON instead of a tile template,
         // resolve the actual tile urls, zoom range and attribution from it.
-        if (sourceUrl.EndsWith(".json", StringComparison.InvariantCultureIgnoreCase))
+        // A TileJSON is recognized by the missing tile placeholders, not by
+        // its file extension: e.g. the vector source of the OpenFreeMap
+        // styles points to 'https://tiles.openfreemap.org/backup_planet',
+        // which has no extension at all.
+        if (IsHttpUrl(sourceUrl) && !IsTileTemplate(sourceUrl))
+        {
+            try
+            {
+                sourceUrl = await ResolveTileJson(sourceUrl).ConfigureAwait(false) ?? sourceUrl;
+            }
+            catch (Exception)
+            {
+                // An http(s) URL without placeholders that is not a TileJSON:
+                // keep it as tile template (e.g. a rendered tile endpoint
+                // without template placeholders).
+            }
+        }
+        else if (sourceUrl.EndsWith(".json", StringComparison.InvariantCultureIgnoreCase))
         {
             sourceUrl = await ResolveTileJson(sourceUrl).ConfigureAwait(false);
         }
@@ -381,6 +398,26 @@ public class Source
         
         DataSource = dataSource;
     }
+
+    /// <summary>
+    /// Indicates whether the URL is a tile URL template with the {z}/{x}/{y}
+    /// placeholders, so it can be used directly as tile source URL.
+    /// </summary>
+    /// <param name="url">The source URL to check.</param>
+    /// <returns>True if the URL contains all tile placeholders.</returns>
+    private static bool IsTileTemplate(string url) =>
+        url.Contains("{z}", StringComparison.OrdinalIgnoreCase)
+        && url.Contains("{x}", StringComparison.OrdinalIgnoreCase)
+        && url.Contains("{y}", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Indicates whether the URL is an http(s) URL.
+    /// </summary>
+    /// <param name="url">The URL to check.</param>
+    /// <returns>True for http and https URLs.</returns>
+    private static bool IsHttpUrl(string url) =>
+        url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+        || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Load a TileJSON and update this source with tile urls, zoom range and attribution.

@@ -96,6 +96,6 @@ public class ZoomWidget : TextBoxWidget
         if (double.IsNaN(resolution) || double.IsInfinity(resolution))
             return;
 
-        Text = $"Zoom {resolution.ToZoomLevel():0.00}";
+        Text = $"Zoom {Math.Abs(resolution.ToZoomLevel()):0.00}";
     }
 }

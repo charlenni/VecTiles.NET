@@ -11,15 +11,24 @@ namespace VecTiles.Styles.MapLibre;
 /// </summary>
 public static class StyleRewrite
 {
+    // Suffix of a localized name attribute: a language code ("de", "pt-BR")
+    // or a script ("latin", "nonlatin"), but no other name suffix ("gross",
+    // "regionalsprache")
+    const string LocalizedNameSuffix = @"(?:latn|latin|nonlatin|[a-z]{2,3}(?:[-_][A-Za-z0-9]+)*)";
+
     // Localized name attribute: "name" with ":" or "_" and a language or
     // script suffix ("name:de", "name_en", "name:latin"), but no other
-    // name-prefixed attribute ("name_left", "housenumber")
+    // name-prefixed attribute ("name_left", "housenumber"); the trailing word
+    // boundary keeps longer suffixes ("name_regionalsprache") from matching
+    // with a shortened language code
     static readonly Regex LocalizedNameReference = new(
-        @"name(?<separator>[:_])(latn|latin|nonlatin|[a-z]{2,3}(?:[-_][A-Za-z0-9]+)*)",
+        @"name(?<separator>[:_])" + LocalizedNameSuffix + @"\b",
         RegexOptions.Compiled);
 
     // Text field that consists of a single name token ("{name}", "{name_en}")
-    static readonly Regex NameTokenField = new(@"^\{name([:_][^{}\s]+)?\}$", RegexOptions.Compiled);
+    static readonly Regex NameTokenField = new(
+        @"^\{name(?:[:_]" + LocalizedNameSuffix + @")?\}$",
+        RegexOptions.Compiled);
 
     /// <summary>
     /// Rewrites the name references of the text fields of all layers that
@@ -119,6 +128,27 @@ public static class StyleRewrite
                 if (rewritten != text)
                 {
                     textField.ReplaceWith(rewritten);
+                }
+            }
+
+            return;
+        }
+
+        if (textField is JsonObject stops && stops["stops"] is JsonArray stopValues)
+        {
+            // The stops form of a text field ("{"stops": [[zoom, "{name}"]]}"):
+            // the stop values keep their token form (a token cannot become an
+            // expression inside the stops), only the language key is exchanged
+            foreach (var stop in stopValues.OfType<JsonArray>())
+            {
+                if (stop.Count == 2 && stop[1] is JsonValue stopValue &&
+                    stopValue.TryGetValue<string>(out var stopText))
+                {
+                    var rewritten = LocalizedNameReference.Replace(stopText, nameKey);
+                    if (rewritten != stopText)
+                    {
+                        stop[1] = rewritten;
+                    }
                 }
             }
 

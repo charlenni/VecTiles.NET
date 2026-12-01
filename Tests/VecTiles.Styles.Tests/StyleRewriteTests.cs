@@ -98,8 +98,9 @@ namespace VecTiles.Styles.MapboxTests
         /// <summary>
         /// Checks that the structure of the original text field is kept: a
         /// format expression keeps its options with only the language key
-        /// exchanged, and a mixed token text field keeps its tokens and
-        /// literal text.
+        /// exchanged, a mixed token text field keeps its tokens and literal
+        /// text, and a stops-form text field exchanges the language key in
+        /// its stop values.
         /// </summary>
         [Fact]
         public void RewriteLabelLanguageKeepsTextFieldStructureTest()
@@ -109,7 +110,8 @@ namespace VecTiles.Styles.MapboxTests
                 {
                   "layers": [
                     { "id": "format", "type": "symbol", "layout": { "text-field": ["format", ["get", "name:en"], { "text-font": ["Noto Sans Regular"] }] } },
-                    { "id": "mixed", "type": "symbol", "layout": { "text-field": "{name_en} ({ref})" } }
+                    { "id": "mixed", "type": "symbol", "layout": { "text-field": "{name_en} ({ref})" } },
+                    { "id": "stops", "type": "symbol", "layout": { "text-field": { "stops": [[9, "Park {name_en}"], [11, "{name_en} ({name})"]] } } }
                   ]
                 }
                 """)!;
@@ -124,6 +126,37 @@ namespace VecTiles.Styles.MapboxTests
             Assert.Equal("Noto Sans Regular", formatField[2]!["text-font"]![0]!.GetValue<string>());
 
             Assert.Equal("{name_de} ({ref})", layers[1]!["layout"]!["text-field"]!.GetValue<string>());
+
+            var stopsField = layers[2]!["layout"]!["text-field"]!["stops"]!.AsArray();
+            Assert.Equal("[9,\"Park {name_de}\"]", stopsField[0]!.ToJsonString());
+            Assert.Equal("[11,\"{name_de} ({name})\"]", stopsField[1]!.ToJsonString());
+        }
+
+        /// <summary>
+        /// Checks that name-prefixed attributes that are not localized names
+        /// (e.g. "name_gross" for the uppercase name of basemap.de) keep their
+        /// text field.
+        /// </summary>
+        [Fact]
+        public void RewriteLabelLanguageKeepsOtherNameAttributesTest()
+        {
+            var style = JsonNode.Parse(
+                """
+                {
+                  "layers": [
+                    { "id": "gross", "type": "symbol", "layout": { "text-field": "{name_gross}" } },
+                    { "id": "kurz", "type": "symbol", "layout": { "text-field": "{name_kurz}" } },
+                    { "id": "regional", "type": "symbol", "layout": { "text-field": "{name}\u000a{name_regionalsprache}" } }
+                  ]
+                }
+                """)!;
+
+            StyleRewrite.RewriteLabelLanguage(style, "de");
+
+            var layers = style["layers"]!.AsArray();
+            Assert.Equal("\"{name_gross}\"", layers[0]!["layout"]!["text-field"]!.ToJsonString());
+            Assert.Equal("\"{name_kurz}\"", layers[1]!["layout"]!["text-field"]!.ToJsonString());
+            Assert.Equal("\"{name}\\n{name_regionalsprache}\"", layers[2]!["layout"]!["text-field"]!.ToJsonString());
         }
 
         /// <summary>

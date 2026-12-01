@@ -104,6 +104,31 @@ public static class StyleRewrite
         }
     }
 
+    /// <summary>
+    /// Replaces the URLs of the vector sources of the style with the given
+    /// tile sources URL (a TileJSON URL or a tile URL template), so a style
+    /// can draw other tile data of the same schema.
+    /// </summary>
+    /// <param name="style">The style JSON to rewrite in place.</param>
+    /// <param name="tileSourceUrl">Dictionary with all source names and corresponding TileJSON URL or tile URL templates.</param>
+    public static void RewriteTileSourcesUrls(JsonNode style, IReadOnlyDictionary<string, string> tileSourcesUrl)
+    {
+        if (style["sources"] is not JsonObject sources)
+        {
+            return;
+        }
+
+        // A JsonObject enumerates key/value pairs, so the source nodes are
+        // taken from the pairs
+        foreach (var source in sources)
+        {
+            if (source.Value is JsonObject value && tileSourcesUrl.TryGetValue(source.Key, out var url))
+            {
+                value["url"] = url;
+            }
+        }
+    }
+
     static void RewriteTextField(JsonNode textField, string defaultSeparator, string languageCode)
     {
         // A text field with its own localized name reference keeps its scheme,

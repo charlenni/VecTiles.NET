@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -49,31 +50,34 @@ public partial class MainView : UserControl
     {
         InitializeComponent();
                 
-        //var styleSource = $"file://{_pathOMT}/osm-liberty.json";
+        var styleSource = $"file://{_pathOMT}/osm-liberty.json";
         //var styleSource = $"file://{_pathOMT}/osm-liberty-for-mapsforge.json";
         //var styleSource = $"file://{_pathPMT}/protomaps-light-style.json";
-        var styleSource = $"file://{_pathVT}/versatiles-en-style.json";
+        //var styleSource = $"file://{_pathVT}/versatiles-en-style.json";
         //var styleSource = $"file://{_pathMLT}/MapLibre-osm-liberty.json";
         //var styleSource = $"file://{_pathMLT}/MapLibreTiles-style.json";
         //var styleSource = $"https://api.protomaps.com/styles/v5/light/en.json?key=YOUR_API_KEY";
         //var styleSource = "https://sgx.geodatenzentrum.de/gdz_basemapde_vektor/styles/bm_web_col.json";
         //var styleSource = "https://tiles.openfreemap.org/styles/liberty";
 
-        // The tiles come from the OpenMapTiles server of OSM US. A TileJSON
-        // describes the tile data (tile urls, zoom range, attributes), not the
-        // style of the map — it is passed as the tile source of the style
-        // (the tileSourceUrl of MLRenderedTileSource), not as the style itself
-        var tileSourceUrl = "https://tiles.openstreetmap.us/vector/openmaptiles.json";
+        // A TileJSON or a tile template describes the tile data (tile urls,
+        // zoom range, attributes), not the style of the map — it is passed
+        // as the tile source of the style (the tileSourcesUrls of
+        // MLRenderedTileSource), not as the style itself
+        var tileSourcesUrls = new Dictionary<string, string>
+        {
+            { "openmaptiles", "file://./Files/OpenMapTiles/zurich.mbtiles" }
+        };
 
         // To change the language of text on the map: the label language also
         // activates the script-aware font resolution of the FontCache, so the
         // labels are drawn with an installed font that covers their script
         // (e.g. a simplified Chinese font for "zh-cn") instead of tofu
-        var languageCode = "zh-cn";
+        var languageCode = "zh";
         
         //_tileSource = new MLRenderedTileSource(styleSource);
-        _tileSource = new MLRenderedTileSource(styleSource, languageCode);
-        //_tileSource = new MLRenderedTileSource(styleSource, languageCode, tileSourceUrl);
+        //_tileSource = new MLRenderedTileSource(styleSource, languageCode);
+        _tileSource = new MLRenderedTileSource(styleSource, languageCode, tileSourcesUrls: tileSourcesUrls);
         //_tileSource = new MFRenderedTileSource($"file://{_pathMF}/zuerich.map", new IdentityTagsConverter("mapsforge"), $"file://{_pathMF}/mapsforge/default.xml");
         
         // The label language of the tile source already activates the

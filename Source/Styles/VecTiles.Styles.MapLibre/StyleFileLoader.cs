@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using VecTiles.Common.Interfaces;
@@ -27,30 +28,31 @@ public class StyleFileLoader
     /// <param name="labelLanguage">Optional language code that rewrites the text fields of
     /// the layers which show a name to prefer the localized name attribute of the tile
     /// data (see <see cref="StyleRewrite.RewriteLabelLanguage"/>).</param>
-    /// <param name="tileSourceUrl">Optional TileJSON URL or tile URL template that replaces
-    /// the URLs of the vector sources of the style (see
-    /// <see cref="StyleRewrite.RewriteTileSourceUrls"/>).</param>
+    /// <param name="tileSourcesUrls">Optional dictionary with source names and
+    /// TileJSON URLs or tile URL templates that replaces
+    /// the URLs of the sources of the style (see
+    /// <see cref="StyleRewrite.RewriteTileSourcesUrls"/>).</param>
     /// <returns>The loaded style file with sources and sprites initialized.</returns>
     /// <exception cref="ArgumentException">Thrown if the file isn't a valid style file.</exception>
     public static async Task<StyleFile> Load(string source, bool createSources = true,
         Func<ITileDataSource, ITileConverter>? vectorTileConnectionFactory = null,
-        string? labelLanguage = null, string? tileSourceUrl = null)
+        string? labelLanguage = null, IReadOnlyDictionary<string, string>? tileSourcesUrls = null)
     {
         StyleFile? omtStyleFile;
 
         var jsonArray = await ByteDataSource.GetBytesAsync(source).ConfigureAwait(false);
         using var jsonStream = new MemoryStream(jsonArray, writable: false);
 
-        if (labelLanguage != null || tileSourceUrl != null)
+        if (labelLanguage != null || tileSourcesUrls != null)
         {
             // The rewrites operate on the raw JSON, so they run on the parsed
             // node before the style is deserialized
             var styleNode = JsonNode.Parse(jsonArray)
                 ?? throw new ArgumentException($"Style '{source}' isn't valid JSON");
 
-            if (tileSourceUrl != null)
+            if (tileSourcesUrls != null)
             {
-                StyleRewrite.RewriteTileSourceUrls(styleNode, tileSourceUrl);
+                StyleRewrite.RewriteTileSourcesUrls(styleNode, tileSourcesUrls);
             }
 
             if (labelLanguage != null)

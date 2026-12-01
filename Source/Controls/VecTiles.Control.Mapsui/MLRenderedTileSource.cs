@@ -24,7 +24,7 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// Initializes a new instance of the <see cref="MLRenderedTileSource"/> class from a style file source.
     /// </summary>
     /// <param name="source">Source in URL notation pointing to the MapLibre style file, including to the data sources and sprites it references.</param>
-    public MLRenderedTileSource(string source) : this(source, labelLanguage: null, tileSourceUrl: null)
+    public MLRenderedTileSource(string source) : this(source, labelLanguage: null, tileSourcesUrls: null)
     {
     }
 
@@ -43,10 +43,10 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// <param name="tileSourceUrl">Optional TileJSON URL or tile URL template that replaces the
     /// URLs of the vector sources of the style, so the style draws other tile data of the same
     /// schema (see <see cref="StyleRewrite.RewriteTileSourceUrls"/>).</param>
-    public MLRenderedTileSource(string source, string? labelLanguage, string? tileSourceUrl = null)
+    public MLRenderedTileSource(string source, string? labelLanguage, IReadOnlyDictionary<string, string>? tileSourcesUrls = null)
     {
         _styleFile = StyleFileLoader.Load(source, vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory,
-            labelLanguage: labelLanguage, tileSourceUrl: tileSourceUrl).Result;
+            labelLanguage: labelLanguage, tileSourcesUrls: tileSourcesUrls).Result;
 
         // The label language activates the script-aware font resolution of
         // the FontCache (see FontCache.SetLabelLanguage), so the labels of

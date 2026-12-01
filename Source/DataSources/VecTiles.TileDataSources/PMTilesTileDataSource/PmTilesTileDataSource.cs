@@ -101,6 +101,16 @@ public class PmTilesTileDataSource : ITileDataSource, IDisposable
     }
 
     /// <summary>
+    /// Checks whether the given first bytes of a source are the magic number of a
+    /// PMTiles archive, so the factory can detect the container format from the
+    /// content of a source instead of its scheme
+    /// </summary>
+    /// <param name="header">The first bytes of the source</param>
+    /// <returns>True when the bytes start with the PMTiles magic number</returns>
+    public static bool MatchesHeader(ReadOnlySpan<byte> header) =>
+        header.Length >= 7 && header[..7].SequenceEqual("PMTiles"u8);
+
+    /// <summary>
     /// The source URL this data source was created for, without the 'pmtiles://' prefix.
     /// </summary>
     public string Source { get; }

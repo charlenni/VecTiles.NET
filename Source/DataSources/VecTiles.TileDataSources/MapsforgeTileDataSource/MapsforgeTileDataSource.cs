@@ -56,6 +56,7 @@ namespace VecTiles.DataSources.Mapsforge;
 public class MapsforgeTileDataSource : ITileDataSource, IDisposable
 {
     private const string MagicBytes = "mapsforge binary OSM";
+    private static readonly byte[] Magic = Encoding.ASCII.GetBytes(MagicBytes);
     private const string MapsforgeSchemePrefix = "mapsforge:";
     private const int MagicByteLength = 20;
     private const int ZoomIntervalConfigSize = 19;
@@ -113,6 +114,16 @@ public class MapsforgeTileDataSource : ITileDataSource, IDisposable
             throw;
         }
     }
+
+    /// <summary>
+    /// Checks whether the given first bytes of a source are the magic bytes of a
+    /// Mapsforge binary map file, so the factory can detect the container format
+    /// from the content of a source instead of its scheme
+    /// </summary>
+    /// <param name="header">The first bytes of the source</param>
+    /// <returns>True when the bytes start with the Mapsforge magic bytes</returns>
+    public static bool MatchesHeader(ReadOnlySpan<byte> header) =>
+        header.Length >= Magic.Length && header[..Magic.Length].SequenceEqual(Magic);
 
     /// <inheritdoc/>
     public string Name { get; private set; } = string.Empty;

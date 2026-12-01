@@ -112,6 +112,16 @@ public class MbTilesTileDataSource : ITileDataSource
     }
 
     /// <summary>
+    /// Checks whether the given first bytes of a source are the magic number of a
+    /// SQLite database, the container format of MBTiles files, so the factory can
+    /// detect the container format from the content of a source instead of its scheme
+    /// </summary>
+    /// <param name="header">The first bytes of the source</param>
+    /// <returns>True when the bytes start with the SQLite magic number</returns>
+    public static bool MatchesHeader(ReadOnlySpan<byte> header) =>
+        header.Length >= 16 && header[..16].SequenceEqual("SQLite format 3\0"u8);
+
+    /// <summary>
     /// Type of MBTiles file
     /// </summary>
     public MbTilesType Type { get; }

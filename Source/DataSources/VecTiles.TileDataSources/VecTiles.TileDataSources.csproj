@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\VecTiles.Common\VecTiles.Common.csproj" />
+    <ProjectReference Include="..\VecTiles.ByteDataSources\VecTiles.ByteDataSources.csproj" />
   </ItemGroup>
 
 </Project>

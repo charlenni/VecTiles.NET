@@ -33,4 +33,9 @@
     <Compile Include="..\RepoData.cs" Link="RepoData.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Files\factory-test.mbtiles" />
+    <EmbeddedResource Include="Files\factory-test.json" />
+  </ItemGroup>
+
 </Project>

@@ -100,6 +100,17 @@ public class VersaTilesTileDataSource : ITileDataSource, IDisposable
     }
 
     /// <summary>
+    /// Checks whether the given first bytes of a source are the file identifier of a
+    /// VersaTiles container, so the factory can detect the container format from the
+    /// content of a source instead of its scheme
+    /// </summary>
+    /// <param name="header">The first bytes of the source</param>
+    /// <returns>True when the bytes start with the VersaTiles file identifier</returns>
+    public static bool MatchesHeader(ReadOnlySpan<byte> header) =>
+        header.Length >= VersaTilesHeader.Magic.Length &&
+        header[..VersaTilesHeader.Magic.Length].SequenceEqual("versatiles_v02"u8);
+
+    /// <summary>
     /// The source URL this data source was created for, without the 'versatiles://' prefix.
     /// </summary>
     public string Source { get; }

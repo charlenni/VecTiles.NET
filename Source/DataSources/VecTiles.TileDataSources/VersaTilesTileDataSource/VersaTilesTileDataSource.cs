@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
 using VecTiles.Common.Enums;
@@ -108,7 +109,7 @@ public class VersaTilesTileDataSource : ITileDataSource, IDisposable
     /// <returns>True when the bytes start with the VersaTiles file identifier</returns>
     public static bool MatchesHeader(ReadOnlySpan<byte> header) =>
         header.Length >= VersaTilesHeader.Magic.Length &&
-        header[..VersaTilesHeader.Magic.Length].SequenceEqual("versatiles_v02"u8);
+        header[..VersaTilesHeader.Magic.Length].SequenceEqual(Encoding.UTF8.GetBytes(VersaTilesHeader.Magic));
 
     /// <summary>
     /// The source URL this data source was created for, without the 'versatiles://' prefix.

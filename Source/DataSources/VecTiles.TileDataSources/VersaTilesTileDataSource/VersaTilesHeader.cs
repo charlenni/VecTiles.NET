@@ -18,7 +18,7 @@ public class VersaTilesHeader
     /// <summary>
     /// File identifier at the start of every VersaTiles container
     /// </summary>
-    public const string Magic = "versatiles_v02";
+    public const string Magic = "versatiles";
 
     /// <summary>
     /// Type of the tiles in the container

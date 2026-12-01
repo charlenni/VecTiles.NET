@@ -9,6 +9,54 @@ Versions correspond to the Git tags of the same name.
 
 - _Nothing so far._
 
+## [0.5.0] – 2026-12-01
+
+### Added
+
+- VersaTiles container support: new `TileDataSource` for the VersaTiles
+  container format v02 (big endian header, precompressed metadata and
+  tile blobs, Brotli compressed block and tile indexes) with file and
+  HTTP range readers, wired into the data source factory and the MapLibre
+  style source handling like PMTiles, including the MVT/MLT distinction
+  of the vector tile converter factory. ([cacfdce])
+- Tests for the VersaTiles data source against the Zuerich container. ([27b90fe], [5551956])
+- Support for replacing more than one source URL of a MapLibre style: a
+  dictionary can now be provided to replace the URL of any source, not
+  only of a single one. ([c557704], [69cabcc])
+- Localized rewriting of stops-form text fields
+  (e.g. `{"stops": [[zoom, "{name_en}"]]}`): the language key in the
+  stop values is rewritten as well. ([387f207])
+
+### Fixed
+
+- Localized name matching is restricted to real language/script codes
+  with a trailing word boundary, so other name-prefixed attributes keep
+  their text field (e.g. `name_gross`, `name_kurz` of basemap.de) and
+  longer suffixes (e.g. `name_regionalsprache`) are not matched with a
+  shortened language code. ([387f207])
+- The text field of a layer is no longer replaced when the used tag is
+  not present in the vector data. ([00f6144])
+- Text fields are displayed correctly when the label language is
+  changed. ([9c1bb07])
+- Relative file source URLs that already exist relative to the working
+  directory (e.g. `file://Files/VersaTiles/data`) are no longer resolved
+  a second time against the directory of the style file. ([8d0f92c])
+- VersaTiles containers of version v01 are detected as well: the magic
+  header check matches only the `versatiles` file identifier instead of
+  the full `versatiles_v02` string. ([0dbc393])
+
+### Changed
+
+- The tile container format is detected from the content of the source
+  instead of its scheme: the `DefaultTileDataSourceFactory` reads the
+  first bytes over the channel of the source (file, HTTP(S), embedded)
+  and matches them against the magic bytes of MBTiles, PMTiles,
+  VersaTiles and Mapsforge. Container files from HTTP(S) servers and
+  embedded resources are materialized in a temporary folder (header via
+  range request, full download as fallback, cached files reused);
+  HTTP(S) sources that are no container fall back to slippy tile
+  sources, and legacy schemes are stripped for compatibility. ([9750482])
+
 ## [0.4.1] – 2026-11-30
 
 ### Added
@@ -178,7 +226,8 @@ This release comprises 134 commits; the list below shows the highlights.
   and credits (Mapbox, OpenMapTiles, Protomaps, Mapsforge,
   mapbox-vector-tile-cs). ([5385b5f], [b0dfc6b], [a1677f5], [eda31f3])
 
-[Unreleased]: https://github.com/charlenni/VecTiles.NET/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/charlenni/VecTiles.NET/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/charlenni/VecTiles.NET/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.2.0...v0.3.0
@@ -264,5 +313,18 @@ This release comprises 134 commits; the list below shows the highlights.
 [5b028e4]: https://github.com/charlenni/VecTiles.NET/commit/5b028e4
 [5115a0f]: https://github.com/charlenni/VecTiles.NET/commit/5115a0f
 [17337a0]: https://github.com/charlenni/VecTiles.NET/commit/17337a0
+[0dbc393]: https://github.com/charlenni/VecTiles.NET/commit/0dbc393
+[00f6144]: https://github.com/charlenni/VecTiles.NET/commit/00f6144
+[27b90fe]: https://github.com/charlenni/VecTiles.NET/commit/27b90fe
+[387f207]: https://github.com/charlenni/VecTiles.NET/commit/387f207
+[5551956]: https://github.com/charlenni/VecTiles.NET/commit/5551956
+[69cabcc]: https://github.com/charlenni/VecTiles.NET/commit/69cabcc
+[8d0f92c]: https://github.com/charlenni/VecTiles.NET/commit/8d0f92c
+[9750482]: https://github.com/charlenni/VecTiles.NET/commit/9750482
+[9c1bb07]: https://github.com/charlenni/VecTiles.NET/commit/9c1bb07
+[c557704]: https://github.com/charlenni/VecTiles.NET/commit/c557704
+[cacfdce]: https://github.com/charlenni/VecTiles.NET/commit/cacfdce
+[1e23046]: https://github.com/charlenni/VecTiles.NET/commit/1e23046
+[44264e9]: https://github.com/charlenni/VecTiles.NET/commit/44264e9
 [0cd1b3c]: https://github.com/charlenni/VecTiles.NET/commit/0cd1b3c
 [0f97141]: https://github.com/charlenni/VecTiles.NET/commit/0f97141

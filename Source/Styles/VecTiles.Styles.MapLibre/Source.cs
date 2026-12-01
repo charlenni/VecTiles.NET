@@ -6,6 +6,7 @@ using VecTiles.DataSources;
 using VecTiles.DataSources.HttpTileDataSource;
 using VecTiles.DataSources.MbTiles;
 using VecTiles.DataSources.PmTiles;
+using VecTiles.DataSources.VersaTiles;
 using VecTiles.Styles.MapLibre.Expressions;
 using VecTiles.Styles.MapLibre.Json;
 using VecTiles.Styles.MapLibre.Json.Converter;
@@ -267,16 +268,17 @@ public class Source
             return url;
 
         var scheme = url.Substring(0, separatorIndex);
-        if (scheme is not (DefaultTileDataSourceFactory.FileScheme or DefaultTileDataSourceFactory.MbTilesScheme or DefaultTileDataSourceFactory.MapsforgeScheme or DefaultTileDataSourceFactory.PmTilesScheme))
+        if (scheme is not (DefaultTileDataSourceFactory.FileScheme or DefaultTileDataSourceFactory.MbTilesScheme or DefaultTileDataSourceFactory.MapsforgeScheme or DefaultTileDataSourceFactory.PmTilesScheme or DefaultTileDataSourceFactory.VersaTilesScheme))
             return url;
 
         var path = url.Substring(separatorIndex + 3);
 
-        if (scheme == DefaultTileDataSourceFactory.PmTilesScheme)
+        if (scheme is DefaultTileDataSourceFactory.PmTilesScheme or DefaultTileDataSourceFactory.VersaTilesScheme)
         {
-            // A pmtiles source is 'pmtiles://file://path' or 'pmtiles://http(s)://url'; only the
-            // file variant is resolved against the base directory. The pmtiles scheme is kept,
-            // so the data source factory can route the URL to the PMTiles data source.
+            // A pmtiles or versatiles source is 'pmtiles://file://path' or
+            // 'versatiles://file://path' or 'pmtiles://http(s)://url' / 'versatiles://http(s)://url';
+            // only the file variant is resolved against the base directory. The scheme is kept,
+            // so the data source factory can route the URL to the matching data source.
             if (!path.StartsWith(DefaultTileDataSourceFactory.FileScheme + "://", StringComparison.Ordinal))
                 return url;
 
@@ -295,7 +297,7 @@ public class Source
             // original URL, e.g. when the path is relative to the working
             // directory of an application running from a different directory
             return File.Exists(resolvedPath)
-                ? $"{DefaultTileDataSourceFactory.PmTilesScheme}://{resolvedPath}"
+                ? $"{scheme}://{resolvedPath}"
                 : url;
         }
 
@@ -366,6 +368,9 @@ public class Source
         else if (dataSource is PmTilesTileDataSource pmTilesTileDataSource
                  && !string.IsNullOrWhiteSpace(Encoding))
             pmTilesTileDataSource.TileEncoding = Encoding;
+        else if (dataSource is VersaTilesTileDataSource versaTilesTileDataSource
+                 && !string.IsNullOrWhiteSpace(Encoding))
+            versaTilesTileDataSource.TileEncoding = Encoding;
 
         if (dataSource is MbTilesTileDataSource mbTiles)
         {
@@ -376,6 +381,11 @@ public class Source
         {
             Center = pmTiles.Center;
             Zoom ??= pmTiles.CenterZoom;
+        }
+        else if (dataSource is VersaTilesTileDataSource versaTiles)
+        {
+            Center = versaTiles.Center;
+            Zoom ??= versaTiles.CenterZoom;
         }
 
         if (dataSource.Attribution is not null)

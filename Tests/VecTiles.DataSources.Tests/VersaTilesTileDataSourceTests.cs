@@ -1,0 +1,273 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Text;
+using VecTiles.Common.Enums;
+using VecTiles.Common.Primitives;
+using VecTiles.DataSources.VersaTiles;
+
+namespace VecTiles.DataSources.Tests;
+
+/// <summary>
+/// Tests for the VersaTiles tile data source against containers that are built in memory
+/// according to the VersaTiles container format specification v02
+/// (see https://github.com/versatiles-org/versatiles-spec/blob/main/v02/readme.md).
+/// </summary>
+public class VersaTilesTileDataSourceTests : IClassFixture<VersaTilesContainerFixture>
+{
+    private readonly VersaTilesContainerFixture _fixture;
+
+    public VersaTilesTileDataSourceTests(VersaTilesContainerFixture fixture)
+    {
+        _fixture = fixture;
+    }
+
+    private string GzipContainerPath => _fixture.GzipContainerPath;
+
+    private string BrotliContainerPath => _fixture.BrotliContainerPath;
+
+    [Fact]
+    public void ConstructorReadsHeaderOfContainer()
+    {
+        using var dataSource = new VersaTilesTileDataSource("versatiles://file://" + GzipContainerPath);
+
+        Assert.Equal(4, dataSource.MinZoom);
+        Assert.Equal(12, dataSource.MaxZoom);
+        Assert.Equal(SourceType.Vector, dataSource.SourceType);
+        Assert.Equal(Scheme.Xyz, dataSource.Scheme);
+        Assert.Equal(VersaTilesCompression.Gzip, dataSource.Header.Precompression);
+        Assert.Equal(VersaTilesTileFormat.Mvt, dataSource.Header.TileFormat);
+        Assert.Equal(8.0, dataSource.Header.MinLongitude);
+        Assert.Equal(47.0, dataSource.Header.MinLatitude);
+        Assert.Equal(9.0, dataSource.Header.MaxLongitude);
+        Assert.Equal(48.0, dataSource.Header.MaxLatitude);
+        Assert.Equal("VersaTiles Test", dataSource.Name);
+        Assert.Equal("(c) Test", dataSource.Attribution);
+    }
+
+    [Fact]
+    public void ConstructorAcceptsBareFilePath()
+    {
+        using var dataSource = new VersaTilesTileDataSource(GzipContainerPath);
+
+        Assert.Equal(GzipContainerPath, dataSource.Source);
+        Assert.Equal(12, dataSource.MaxZoom);
+    }
+
+    [Fact]
+    public void ConstructorThrowsForMissingFile()
+    {
+        Assert.Throws<FileNotFoundException>(
+            () => new VersaTilesTileDataSource("versatiles://file:///does/not/exist.versatiles"));
+    }
+
+    [Fact]
+    public void ConstructorThrowsForNonVersaTilesFile()
+    {
+        Assert.Throws<InvalidDataException>(() => new VersaTilesTileDataSource(_fixture.InvalidFilePath));
+    }
+
+    [Fact]
+    public void ConstructorThrowsWhenZoomRangeDoesNotIntersect()
+    {
+        Assert.Throws<ArgumentException>(() => new VersaTilesTileDataSource(GzipContainerPath, 13, 22));
+    }
+
+    [Fact]
+    public void ConstructorRestrictsZoomRange()
+    {
+        using var dataSource = new VersaTilesTileDataSource(GzipContainerPath, 5, 10);
+
+        Assert.Equal(5, dataSource.MinZoom);
+        Assert.Equal(10, dataSource.MaxZoom);
+    }
+
+    [Fact]
+    public async Task GetTileAsyncReturnsTileData()
+    {
+        using var dataSource = new VersaTilesTileDataSource(GzipContainerPath);
+
+        var data = await dataSource.GetTileAsync(new Tile(536, 358, 10));
+
+        Assert.NotNull(data);
+        Assert.NotEmpty(data);
+        Assert.Equal(VersaTilesContainerFixture.Blob1, data);
+    }
+
+    [Fact]
+    public async Task GetTileAsyncReturnsSharedBlobForAllReferencingTiles()
+    {
+        using var dataSource = new VersaTilesTileDataSource(GzipContainerPath);
+
+        var first = await dataSource.GetTileAsync(new Tile(536, 358, 10));
+        var second = await dataSource.GetTileAsync(new Tile(537, 358, 10));
+
+        // Both tiles reference the same blob in the tile index
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public async Task GetTileAsyncReturnsDecompressedTile()
+    {
+        using var dataSource = new VersaTilesTileDataSource(GzipContainerPath);
+
+        var data = await dataSource.GetTileAsync(new Tile(536, 358, 10));
+
+        Assert.NotNull(data);
+        // The tiles of the container are gzip compressed: without decompression they
+        // would start with the gzip magic number 0x1f8b
+        Assert.NotEqual(0x1f, data[0]);
+    }
+
+    [Fact]
+    public async Task GetTileAsyncReadsTilesOfDifferentBlocks()
+    {
+        using var dataSource = new VersaTilesTileDataSource(GzipContainerPath);
+
+        // Tiles of three different blocks: block column 2/row 1 at zoom level 10,
+        // block column 5/row 3 at zoom level 12 and block column 0/row 0 at zoom level 4
+        var tile10 = await dataSource.GetTileAsync(new Tile(536, 358, 10));
+        var tile12 = await dataSource.GetTileAsync(new Tile(1293, 968, 12));
+        var tile4 = await dataSource.GetTileAsync(new Tile(8, 5, 4));
+
+        Assert.NotNull(tile10);
+        Assert.NotNull(tile12);
+        Assert.NotNull(tile4);
+        Assert.Equal(VersaTilesContainerFixture.Blob1, tile10);
+        Assert.Equal(VersaTilesContainerFixture.Blob2, tile12);
+        Assert.Equal(VersaTilesContainerFixture.Blob3, tile4);
+    }
+
+    [Fact]
+    public async Task GetTileAsyncReturnsNullForTileWithoutBlob()
+    {
+        using var dataSource = new VersaTilesTileDataSource(GzipContainerPath);
+
+        // The tile lies within the tile range of the block, but its tile index entry has length 0
+        var data = await dataSource.GetTileAsync(new Tile(538, 358, 10));
+
+        Assert.Null(data);
+    }
+
+    [Fact]
+    public async Task GetTileAsyncReturnsNullForTileOutsideOfBlocks()
+    {
+        using var dataSource = new VersaTilesTileDataSource(GzipContainerPath);
+
+        // A tile of a block that is not stored, a tile outside of the tile range of
+        // a stored block and a tile above the maximum zoom of the container
+        var unknownBlock = await dataSource.GetTileAsync(new Tile(0, 0, 10));
+        var outsideRange = await dataSource.GetTileAsync(new Tile(535, 358, 10));
+        var aboveMaxZoom = await dataSource.GetTileAsync(new Tile(0, 0, 13));
+
+        Assert.Null(unknownBlock);
+        Assert.Null(outsideRange);
+        Assert.Null(aboveMaxZoom);
+    }
+
+    [Fact]
+    public async Task GetTileAsyncDecompressesBrotliPrecompressedTiles()
+    {
+        using var dataSource = new VersaTilesTileDataSource(BrotliContainerPath);
+
+        Assert.Equal(VersaTilesCompression.Brotli, dataSource.Header.Precompression);
+
+        var data = await dataSource.GetTileAsync(new Tile(536, 358, 10));
+
+        Assert.NotNull(data);
+        Assert.Equal(VersaTilesContainerFixture.Blob1, data);
+    }
+
+    [Fact]
+    public void CenterComesFromMetadata()
+    {
+        using var dataSource = new VersaTilesTileDataSource(GzipContainerPath);
+
+        Assert.Equal(8.5f, dataSource.Center[0], 4);
+        Assert.Equal(47.3f, dataSource.Center[1], 4);
+        Assert.Equal(10f, dataSource.CenterZoom);
+    }
+
+    [Fact]
+    public void CenterFallsBackToMidpointOfBoundingBox()
+    {
+        var path = _fixture.WriteContainer(
+            "no-center.versatiles", VersaTilesTileFormat.Mvt, VersaTilesCompression.Gzip,
+            VersaTilesContainerFixture.BoundingBox,
+            metadataJson: "{\"name\":\"No Center\"}",
+            blocks: [VersaTilesContainerFixture.BlockA]);
+
+        using var dataSource = new VersaTilesTileDataSource(path);
+
+        Assert.Equal(8.5f, dataSource.Center[0], 4);
+        Assert.Equal(47.5f, dataSource.Center[1], 4);
+        Assert.Null(dataSource.CenterZoom);
+    }
+
+    [Fact]
+    public void HeaderRejectsReservedTileFormat()
+    {
+        var header = new byte[VersaTilesHeader.Length];
+        Encoding.ASCII.GetBytes(VersaTilesHeader.Magic).CopyTo(header, 0);
+        header[14] = 0x99;
+
+        Assert.Throws<InvalidDataException>(() => VersaTilesHeader.Parse(header));
+    }
+
+    [Fact]
+    public void HeaderRejectsReservedPrecompression()
+    {
+        var header = new byte[VersaTilesHeader.Length];
+        Encoding.ASCII.GetBytes(VersaTilesHeader.Magic).CopyTo(header, 0);
+        header[15] = 9;
+
+        Assert.Throws<InvalidDataException>(() => VersaTilesHeader.Parse(header));
+    }
+
+    [Fact]
+    public void HeaderRejectsInvalidZoomRange()
+    {
+        var header = new byte[VersaTilesHeader.Length];
+        Encoding.ASCII.GetBytes(VersaTilesHeader.Magic).CopyTo(header, 0);
+        header[16] = 10;
+        header[17] = 5;
+
+        Assert.Throws<InvalidDataException>(() => VersaTilesHeader.Parse(header));
+    }
+
+    [Fact]
+    public void BlockIndexRejectsDuplicateEntries()
+    {
+        var entry = new byte[VersaTilesBlockIndex.EntryLength];
+        entry[0] = 10;
+        BinaryPrimitives.WriteUInt32BigEndian(entry.AsSpan(1), 2);
+        BinaryPrimitives.WriteUInt32BigEndian(entry.AsSpan(5), 1);
+
+        var data = CompressBrotli([.. entry, .. entry]);
+
+        Assert.Throws<InvalidDataException>(() => VersaTilesBlockIndex.Deserialize(data));
+    }
+
+    [Fact]
+    public void BlockIndexRejectsInvalidTileRange()
+    {
+        var entry = new byte[VersaTilesBlockIndex.EntryLength];
+        entry[0] = 10;
+        BinaryPrimitives.WriteUInt32BigEndian(entry.AsSpan(1), 2);
+        BinaryPrimitives.WriteUInt32BigEndian(entry.AsSpan(5), 1);
+        entry[9] = 26; // col_min
+        entry[11] = 24; // col_max below col_min
+
+        Assert.Throws<InvalidDataException>(() =>
+            VersaTilesBlockIndex.Deserialize(CompressBrotli(entry)));
+    }
+
+    private static byte[] CompressBrotli(byte[] data)
+    {
+        using var output = new MemoryStream();
+        using (var brotli = new BrotliStream(output, CompressionMode.Compress))
+            brotli.Write(data);
+        return output.ToArray();
+    }
+}

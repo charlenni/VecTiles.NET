@@ -6,7 +6,7 @@ namespace VecTiles.DataSources;
 /// <summary>
 /// This class provides a factory for creating ITileDataSource instances based 
 /// on the scheme of the provided source URIs. 
-/// Supported schemes (up to now): mbtiles, http, https, mapsforge, pmtiles.
+/// Supported schemes (up to now): mbtiles, http, https, mapsforge, pmtiles, versatiles.
 /// Throws an exception for unknown schemes.
 /// </summary>
 public static class DefaultTileDataSourceFactory
@@ -35,6 +35,10 @@ public static class DefaultTileDataSourceFactory
     /// Scheme of a source URI that identifies a PMTiles archive.
     /// </summary>
     public const string PmTilesScheme = "pmtiles";
+    /// <summary>
+    /// Scheme of a source URI that identifies a VersaTiles container.
+    /// </summary>
+    public const string VersaTilesScheme = "versatiles";
 
     /// <summary>
     /// Create a ITileDataSource from provided source list
@@ -61,6 +65,7 @@ public static class DefaultTileDataSourceFactory
             HttpScheme or HttpsScheme => CreateHttpSource(sources, minZoom, maxZoom),
             MapsforgeScheme => CreateMapsforgeSource(sources, minZoom, maxZoom),
             PmTilesScheme => CreatePmTilesSource(source),
+            VersaTilesScheme => CreateVersaTilesSource(source),
             _ => throw new ArgumentException($"Scheme '{scheme}' of '{source}' is not supported"),
         };
     }
@@ -83,5 +88,10 @@ public static class DefaultTileDataSourceFactory
     private static ITileDataSource CreatePmTilesSource(string source)
     {
         return new PmTiles.PmTilesTileDataSource(source);
+    }
+
+    private static ITileDataSource CreateVersaTilesSource(string source)
+    {
+        return new VersaTiles.VersaTilesTileDataSource(source);
     }
 }

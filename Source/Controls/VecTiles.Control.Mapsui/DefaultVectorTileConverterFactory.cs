@@ -6,6 +6,7 @@ using VecTiles.DataSources.HttpTileDataSource;
 using VecTiles.DataSources.Mapsforge;
 using VecTiles.DataSources.MbTiles;
 using VecTiles.DataSources.PmTiles;
+using VecTiles.DataSources.VersaTiles;
 
 namespace VecTiles.Controls.Mapsui;
 
@@ -40,6 +41,7 @@ internal static class DefaultVectorTileConverterFactory
         {
             HttpTileDataSource httpSource => httpSource.TileEncoding,
             PmTilesTileDataSource { TileEncoding: { } tileEncoding } => tileEncoding,
+            VersaTilesTileDataSource { TileEncoding: { } versaTileEncoding } => versaTileEncoding,
             _ => null,
         };
 
@@ -51,6 +53,7 @@ internal static class DefaultVectorTileConverterFactory
         {
             MbTilesTileDataSource { Format: MbTilesFormat.Mlt } => true,
             PmTilesTileDataSource { Header.TileType: PmTilesTileType.MapLibreVector } => true,
+            VersaTilesTileDataSource { Header.TileFormat: VersaTilesTileFormat.Mlt } => true,
             // HTTP sources have no format entry of their own; the file
             // extension of the tile template is the only hint, e.g. the
             // '.mlt' tiles of the MapLibre demotiles

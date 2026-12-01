@@ -23,6 +23,8 @@ namespace VecTiles.Styles.MapboxTests
         /// Checks that the text fields of the layers showing a name are
         /// rewritten to prefer the localized name attribute with a fallback
         /// to the plain name, for the token form and the expression form.
+        /// Without a localized name reference the MapLibre scheme (colon) is
+        /// used.
         /// </summary>
         [Fact]
         public void RewriteLabelLanguageReplacesNameFieldsTest()
@@ -52,9 +54,82 @@ namespace VecTiles.Styles.MapboxTests
         }
 
         /// <summary>
+        /// Checks that text fields using the underscore scheme of localized
+        /// names ("name_en", e.g. Mapsforge tile data) are rewritten to the
+        /// same scheme with the given language code ("name_de"), not to
+        /// "name:de": the token form becomes a coalesce expression with the
+        /// plain name as fallback, an existing coalesce keeps its structure
+        /// and a plain name token uses the scheme of the style's other text
+        /// fields.
+        /// </summary>
+        [Fact]
+        public void RewriteLabelLanguageUsesUnderscoreSchemeTest()
+        {
+            var style = JsonNode.Parse(
+                """
+                {
+                  "layers": [
+                    { "id": "token", "type": "symbol", "layout": { "text-field": "{name_en}" } },
+                    { "id": "coalesce", "type": "symbol", "layout": { "text-field": ["coalesce", ["get", "name_en"], ["get", "name"]] } },
+                    { "id": "plain", "type": "symbol", "layout": { "text-field": "{name}" } }
+                  ]
+                }
+                """)!;
+
+            StyleRewrite.RewriteLabelLanguage(style, "de");
+
+            var layers = style["layers"]!.AsArray();
+
+            var tokenField = layers[0]!["layout"]!["text-field"]!.ToJsonString();
+            Assert.Contains("name_de", tokenField);
+            Assert.DoesNotContain("name:de", tokenField);
+
+            // The coalesce of the original text field is kept, only the
+            // language key is exchanged
+            Assert.Equal("""["coalesce",["get","name_de"],["get","name"]]""",
+                layers[1]!["layout"]!["text-field"]!.ToJsonString());
+
+            // The plain name token uses the scheme of the other text fields
+            var plainField = layers[2]!["layout"]!["text-field"]!.ToJsonString();
+            Assert.Contains("name_de", plainField);
+            Assert.Contains("\"get\",\"name\"", plainField.Replace(" ", string.Empty));
+        }
+
+        /// <summary>
+        /// Checks that the structure of the original text field is kept: a
+        /// format expression keeps its options with only the language key
+        /// exchanged, and a mixed token text field keeps its tokens and
+        /// literal text.
+        /// </summary>
+        [Fact]
+        public void RewriteLabelLanguageKeepsTextFieldStructureTest()
+        {
+            var style = JsonNode.Parse(
+                """
+                {
+                  "layers": [
+                    { "id": "format", "type": "symbol", "layout": { "text-field": ["format", ["get", "name:en"], { "text-font": ["Noto Sans Regular"] }] } },
+                    { "id": "mixed", "type": "symbol", "layout": { "text-field": "{name_en} ({ref})" } }
+                  ]
+                }
+                """)!;
+
+            StyleRewrite.RewriteLabelLanguage(style, "de");
+
+            var layers = style["layers"]!.AsArray();
+
+            var formatField = layers[0]!["layout"]!["text-field"]!.AsArray();
+            Assert.Equal("format", formatField[0]!.GetValue<string>());
+            Assert.Equal("name:de", formatField[1]![1]!.GetValue<string>());
+            Assert.Equal("Noto Sans Regular", formatField[2]!["text-font"]![0]!.GetValue<string>());
+
+            Assert.Equal("{name_de} ({ref})", layers[1]!["layout"]!["text-field"]!.GetValue<string>());
+        }
+
+        /// <summary>
         /// Checks that layers showing other fields (e.g. road shields with the
-        /// route number) keep their text field, and that layers without a text
-        /// field are left alone.
+        /// route number or other name-prefixed attributes) keep their text
+        /// field, and that layers without a text field are left alone.
         /// </summary>
         [Fact]
         public void RewriteLabelLanguageKeepsOtherFieldsTest()
@@ -64,6 +139,7 @@ namespace VecTiles.Styles.MapboxTests
                 {
                   "layers": [
                     { "id": "shield", "type": "symbol", "layout": { "text-field": "{ref}" } },
+                    { "id": "address", "type": "symbol", "layout": { "text-field": ["get", "housenumber"] } },
                     { "id": "water", "type": "fill" }
                   ]
                 }
@@ -73,7 +149,8 @@ namespace VecTiles.Styles.MapboxTests
 
             var layers = style["layers"]!.AsArray();
             Assert.Equal("\"{ref}\"", layers[0]!["layout"]!["text-field"]!.ToJsonString());
-            Assert.Null(layers[1]!["layout"]);
+            Assert.Equal("""["get","housenumber"]""", layers[1]!["layout"]!["text-field"]!.ToJsonString());
+            Assert.Null(layers[2]!["layout"]);
         }
 
         /// <summary>
@@ -145,7 +222,8 @@ namespace VecTiles.Styles.MapboxTests
 
             // osm-liberty has 16 name text fields (6x "{name...}", 10x
             // "{name_en...}"), which all become the same coalesce expression
-            var context = ExpressionTestsHelper.CreateContext(("name:de", "NameDe"), ("name", "Name"));
+            // with the underscore scheme of the style's name tokens
+            var context = ExpressionTestsHelper.CreateContext(("name_de", "NameDe"), ("name", "Name"));
             var localized = styleFile.Layers.Count(l => l.Layout.TextField.Evaluate(context) == "NameDe");
             Assert.Equal(16, localized);
 

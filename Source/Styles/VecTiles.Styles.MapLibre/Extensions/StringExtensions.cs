@@ -91,13 +91,13 @@ namespace VecTiles.Styles.MapLibre.Extensions
                         replacement = context.Feature.Attributes["name:" + code].ToString();
                     else if (context.Feature.Attributes.Exists("name_" + code))
                         replacement = context.Feature.Attributes["name_" + code].ToString();
-                    else
-                        // We didn't find a name in the tags, so remove this part
-                        replacement = string.Empty;
                 }
 
-                if (replacement != null)
-                    result = result.Replace(match.Groups[0].Captures[0].Value, replacement);
+                if (replacement == null)
+                    // The token has no value, so it is removed
+                    replacement = string.Empty;
+
+                result = result.Replace(match.Groups[0].Captures[0].Value, replacement);
 
                 match = match.NextMatch();
             }

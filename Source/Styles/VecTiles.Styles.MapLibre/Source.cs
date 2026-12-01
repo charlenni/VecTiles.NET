@@ -304,6 +304,12 @@ public class Source
         if (Path.IsPathRooted(path))
             return url;
 
+        // A path that exists relative to the working directory is resolved by the
+        // data source itself and is kept unchanged, so such a path is not doubled
+        // with the directory of the style file
+        if (File.Exists(path) || Directory.Exists(path))
+            return url;
+
         return $"{scheme}://{(baseDirectory.Length > 0 ? baseDirectory.TrimEnd('/') + "/" : string.Empty)}{path}";
     }
 

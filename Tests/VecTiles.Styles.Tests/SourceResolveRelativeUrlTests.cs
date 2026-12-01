@@ -89,6 +89,57 @@ public class SourceResolveRelativeUrlTests
     }
 
     /// <summary>
+    /// A file source whose relative path already exists relative to the working
+    /// directory is kept unchanged, so it is not doubled with the directory of
+    /// the style file.
+    /// </summary>
+    [Fact]
+    public void FileUrlRelativeToWorkingDirectoryIsUnchanged()
+    {
+        var relativePath = Path.Combine("Files", "VersaTiles", $"vectiles-cwd-{Guid.NewGuid():N}.versatiles");
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(relativePath)!);
+            File.WriteAllText(relativePath, string.Empty);
+
+            var source = new Source { Tiles = ["file://" + relativePath.Replace('\\', '/')] };
+
+            source.ResolveRelativeUrls("/styles/versatiles");
+
+            Assert.Equal("file://" + relativePath.Replace('\\', '/'), source.Tiles[0]);
+        }
+        finally
+        {
+            File.Delete(relativePath);
+        }
+    }
+
+    /// <summary>
+    /// A container source whose relative path already exists relative to the
+    /// working directory is kept unchanged, so it is not doubled with the
+    /// directory of the style file.
+    /// </summary>
+    [Fact]
+    public void VersaTilesUrlRelativeToWorkingDirectoryIsUnchanged()
+    {
+        var fileName = $"vectiles-cwd-{Guid.NewGuid():N}.versatiles";
+        try
+        {
+            File.WriteAllText(fileName, string.Empty);
+
+            var source = new Source { Url = "versatiles://file://" + fileName };
+
+            source.ResolveRelativeUrls("/styles/versatiles");
+
+            Assert.Equal("versatiles://file://" + fileName, source.Url);
+        }
+        finally
+        {
+            File.Delete(fileName);
+        }
+    }
+
+    /// <summary>
     /// An http(s) URL of a source is returned unchanged.
     /// </summary>
     [Fact]

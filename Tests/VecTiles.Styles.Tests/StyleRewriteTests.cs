@@ -248,7 +248,9 @@ namespace VecTiles.Styles.MapboxTests
             var styleFile = await StyleFileLoader.Load(styleSource, createSources: false,
                 vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance),
                 labelLanguage: "de",
-                tileSourceUrl: "https://tiles.openstreetmap.us/vector/openmaptiles.json");
+                tileSourcesUrls: new Dictionary<string, string> {
+                        { "openmaptiles", "https://tiles.openstreetmap.us/vector/openmaptiles.json" }
+                });
 
             Assert.All(styleFile.Sources.Values.Where(s => s.SourceType == Common.Enums.SourceType.Vector),
                 s => Assert.Equal("https://tiles.openstreetmap.us/vector/openmaptiles.json", s.Url));

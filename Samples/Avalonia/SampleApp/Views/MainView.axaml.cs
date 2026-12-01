@@ -49,10 +49,10 @@ public partial class MainView : UserControl
     {
         InitializeComponent();
                 
-        var styleSource = $"file://{_pathOMT}/osm-liberty.json";
+        //var styleSource = $"file://{_pathOMT}/osm-liberty.json";
         //var styleSource = $"file://{_pathOMT}/osm-liberty-for-mapsforge.json";
         //var styleSource = $"file://{_pathPMT}/protomaps-light-style.json";
-        //var styleSource = $"file://{_pathVT}/versatiles-en-style.json";
+        var styleSource = $"file://{_pathVT}/versatiles-en-style.json";
         //var styleSource = $"file://{_pathMLT}/MapLibre-osm-liberty.json";
         //var styleSource = $"file://{_pathMLT}/MapLibreTiles-style.json";
         //var styleSource = $"https://api.protomaps.com/styles/v5/light/en.json?key=YOUR_API_KEY";
@@ -69,10 +69,10 @@ public partial class MainView : UserControl
         // activates the script-aware font resolution of the FontCache, so the
         // labels are drawn with an installed font that covers their script
         // (e.g. a simplified Chinese font for "zh-cn") instead of tofu
-        var languageCode = "ja";
+        var languageCode = "zh-cn";
         
-        _tileSource = new MLRenderedTileSource(styleSource);
-        //_tileSource = new MLRenderedTileSource(styleSource, languageCode);
+        //_tileSource = new MLRenderedTileSource(styleSource);
+        _tileSource = new MLRenderedTileSource(styleSource, languageCode);
         //_tileSource = new MLRenderedTileSource(styleSource, languageCode, tileSourceUrl);
         //_tileSource = new MFRenderedTileSource($"file://{_pathMF}/zuerich.map", new IdentityTagsConverter("mapsforge"), $"file://{_pathMF}/mapsforge/default.xml");
         

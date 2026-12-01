@@ -15,7 +15,7 @@
 		"versatiles-shortbread": {
 			"type": "vector",
 			"tiles": [
-				"https://tiles.versatiles.org/tiles/osm-vector/{z}/{x}/{y}"
+				"versatiles://file://Files/VersaTiles/zuerich.versatiles"
 			],
 			"minzoom": 0,
 			"maxzoom": 14,

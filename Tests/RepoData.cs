@@ -139,4 +139,36 @@ public static class RepoData
     /// (MLT sample data and styles).
     /// </summary>
     public static string MapLibreTilesFiles => _mapLibreTilesFiles.Value;
+
+    private static readonly Lazy<string> _versaTilesFiles = new(() =>
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "VecTiles.NET.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        var repoRoot = directory?.FullName
+            ?? throw new InvalidOperationException(
+                $"Repository root (VecTiles.NET.sln) not found walking up from '{AppContext.BaseDirectory}' " +
+                $"(cwd: '{Directory.GetCurrentDirectory()}').");
+
+        var dataFiles = Path.Combine(repoRoot, "Files", "VersaTiles");
+
+        if (!File.Exists(Path.Combine(dataFiles, "zuerich.versatiles")))
+        {
+            throw new InvalidOperationException(
+                $"Data folder not found in '{repoRoot}'. " +
+                $"Expected '{Path.Combine(dataFiles, "zuerich.versatiles")}'.");
+        }
+
+        return dataFiles;
+    });
+
+    /// <summary>
+    /// The VersaTiles data Files folder of the repository
+    /// (versatiles containers and styles).
+    /// </summary>
+    public static string VersaTilesFiles => _versaTilesFiles.Value;
 }

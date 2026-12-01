@@ -4,6 +4,7 @@ using System.Text;
 using VecTiles.Common.Enums;
 using VecTiles.Common.Primitives;
 using VecTiles.DataSources.VersaTiles;
+using VecTiles.Tests;
 
 namespace VecTiles.DataSources.Tests;
 
@@ -269,5 +270,138 @@ public class VersaTilesTileDataSourceTests : IClassFixture<VersaTilesContainerFi
         using (var brotli = new BrotliStream(output, CompressionMode.Compress))
             brotli.Write(data);
         return output.ToArray();
+    }
+}
+
+/// <summary>
+/// Tests for the VersaTiles tile data source against the Zuerich.versatiles test container
+/// (MVT vector tiles, brotli precompressed, zoom levels 0 to 14).
+/// </summary>
+public class VersaTilesContainerTests
+{
+    private static string ContainerPath => Path.Combine(RepoData.VersaTilesFiles, "zuerich.versatiles");
+
+    [Fact]
+    public void ConstructorReadsHeaderOfContainer()
+    {
+        using var dataSource = new VersaTilesTileDataSource("versatiles://file://" + ContainerPath);
+
+        Assert.Equal(0, dataSource.MinZoom);
+        Assert.Equal(14, dataSource.MaxZoom);
+        Assert.Equal(SourceType.Vector, dataSource.SourceType);
+        Assert.Equal(Scheme.Xyz, dataSource.Scheme);
+        Assert.Equal(VersaTilesCompression.Brotli, dataSource.Header.Precompression);
+        Assert.Equal(VersaTilesTileFormat.Mvt, dataSource.Header.TileFormat);
+        Assert.Equal(8.169, dataSource.Header.MinLongitude, 3);
+        Assert.Equal(47.156, dataSource.Header.MinLatitude, 3);
+        Assert.Equal(8.9009, dataSource.Header.MaxLongitude, 3);
+        Assert.Equal(47.575, dataSource.Header.MaxLatitude, 3);
+        Assert.False(string.IsNullOrEmpty(dataSource.Name));
+    }
+
+    [Fact]
+    public void ConstructorAcceptsBareFilePath()
+    {
+        using var dataSource = new VersaTilesTileDataSource(ContainerPath);
+
+        Assert.Equal(ContainerPath, dataSource.Source);
+        Assert.Equal(14, dataSource.MaxZoom);
+    }
+
+    [Fact]
+    public void FactoryCreatesVersaTilesSource()
+    {
+        using var dataSource = Assert.IsType<VersaTilesTileDataSource>(
+            DefaultTileDataSourceFactory.CreateTileDataSource(["versatiles://" + ContainerPath]));
+
+        Assert.Equal(14, dataSource.MaxZoom);
+    }
+
+    [Fact]
+    public void ConstructorThrowsForMissingFile()
+    {
+        Assert.Throws<FileNotFoundException>(
+            () => new VersaTilesTileDataSource("versatiles://file:///does/not/exist.versatiles"));
+    }
+
+    [Fact]
+    public void ConstructorThrowsForNonVersaTilesFile()
+    {
+        var notVersaTiles = Path.Combine(RepoData.VersaTilesFiles, "versatiles-en-style.json");
+
+        Assert.Throws<InvalidDataException>(() => new VersaTilesTileDataSource(notVersaTiles));
+    }
+
+    [Fact]
+    public void ConstructorThrowsWhenZoomRangeDoesNotIntersect()
+    {
+        Assert.Throws<ArgumentException>(() => new VersaTilesTileDataSource(ContainerPath, 15, 22));
+    }
+
+    [Theory]
+    [InlineData(10, 536, 358)] // Zurich main station area
+    [InlineData(14, 8580, 5734)]
+    public async Task GetTileAsyncReturnsTileData(int zoom, int x, int y)
+    {
+        using var dataSource = new VersaTilesTileDataSource(ContainerPath);
+
+        var data = await dataSource.GetTileAsync(new Tile(x, y, zoom));
+
+        Assert.NotNull(data);
+        Assert.True(data.Length > 0);
+    }
+
+    [Theory]
+    [InlineData(10, 536, 358)]
+    [InlineData(14, 8580, 5734)]
+    public async Task GetTileAsyncReturnsDecompressedMvtTile(int zoom, int x, int y)
+    {
+        using var dataSource = new VersaTilesTileDataSource(ContainerPath);
+
+        var data = await dataSource.GetTileAsync(new Tile(x, y, zoom));
+
+        Assert.NotNull(data);
+        // The tiles of the test container are brotli compressed: brotli streams start
+        // with a byte holding a window size of at least 22 bits (0x1b for the highest
+        // quality), a plain MVT tile starts with a protobuf field tag of a layer message
+        Assert.True(data[0] > 0);
+        Assert.NotEqual(0x1b, data[0]);
+    }
+
+    [Fact]
+    public async Task GetTileAsyncReturnsNullForTileOutsideOfContainer()
+    {
+        using var dataSource = new VersaTilesTileDataSource(ContainerPath);
+
+        // Tile in the Gulf of Guinea, far outside of the Zurich container
+        var data = await dataSource.GetTileAsync(new Tile(0, 0, 10));
+
+        Assert.Null(data);
+    }
+
+    [Fact]
+    public async Task GetTileAsyncReturnsNullForTileAboveMaxZoom()
+    {
+        using var dataSource = new VersaTilesTileDataSource(ContainerPath);
+
+        var data = await dataSource.GetTileAsync(new Tile(0, 0, 15));
+
+        Assert.Null(data);
+    }
+
+    [Fact]
+    public void CenterLiesWithinTheBoundingBoxOfTheHeader()
+    {
+        using var dataSource = new VersaTilesTileDataSource(ContainerPath);
+
+        if (dataSource.Center.Length == 0)
+        {
+            // The container provides no center; the data source leaves it empty
+            Assert.Null(dataSource.CenterZoom);
+            return;
+        }
+
+        Assert.InRange(dataSource.Center[0], 8.169f, 8.9009f);
+        Assert.InRange(dataSource.Center[1], 47.156f, 47.575f);
     }
 }

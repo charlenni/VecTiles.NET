@@ -44,4 +44,12 @@ public interface ISprite : IBitmapRegion
     /// (textFitHeight entry of the sprite JSON); null when not specified.
     /// </summary>
     Enums.SpriteTextFit? TextFitHeight { get; }
+
+    /// <summary>
+    /// Gets whether the sprite is a signed distance field (sdf entry of the
+    /// sprite JSON): the distance to the icon edge is stored in the alpha
+    /// channel, so the icon is drawn with the color of icon-color and can
+    /// carry a halo (icon-halo-color, icon-halo-width).
+    /// </summary>
+    bool Sdf { get; }
 }

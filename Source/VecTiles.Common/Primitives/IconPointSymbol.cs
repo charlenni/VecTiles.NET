@@ -113,6 +113,30 @@ public class IconPointSymbol : Symbol
     public Func<EvaluationContext, float>? Opacity { get; init; }
 
     /// <summary>
+    /// Function to calculate the color an SDF icon (sprite JSON "sdf") is
+    /// drawn with from EvaluationContext (icon-color paint property)
+    /// </summary>
+    public Func<EvaluationContext, Color>? IconColor { get; init; }
+
+    /// <summary>
+    /// Function to calculate the halo color an SDF icon is drawn with from
+    /// EvaluationContext (icon-halo-color paint property)
+    /// </summary>
+    public Func<EvaluationContext, Color>? IconHaloColor { get; init; }
+
+    /// <summary>
+    /// Function to calculate the halo width of an SDF icon in style px from
+    /// EvaluationContext (icon-halo-width paint property)
+    /// </summary>
+    public Func<EvaluationContext, float>? IconHaloWidth { get; init; }
+
+    /// <summary>
+    /// Function to calculate the halo blur of an SDF icon in style px from
+    /// EvaluationContext (icon-halo-blur paint property)
+    /// </summary>
+    public Func<EvaluationContext, float>? IconHaloBlur { get; init; }
+
+    /// <summary>
     /// Function to calculate translate of symbols point from EvaluationContext in pixels
     /// </summary>
     public Func<EvaluationContext, Point>? Translate { get; init; }
@@ -157,6 +181,10 @@ public class IconPointSymbol : Symbol
             Translate = Translate,
             ColorFilter = ColorFilter,
             Opacity = Opacity,
+            IconColor = IconColor,
+            IconHaloColor = IconHaloColor,
+            IconHaloWidth = IconHaloWidth,
+            IconHaloBlur = IconHaloBlur,
             TranslateAnchor = TranslateAnchor
         };
 

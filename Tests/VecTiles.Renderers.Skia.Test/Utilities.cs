@@ -47,6 +47,11 @@ public static class Utilities
     public static string DataFiles => Path.Combine(_folders.Value.RepoRoot, "Files", "OpenMapTiles");
 
     /// <summary>
+    /// The root Files folder of the repository.
+    /// </summary>
+    public static string RepoFiles => Path.Combine(_folders.Value.RepoRoot, "Files");
+
+    /// <summary>
     /// The Files folder of the test project (golden images and test results).
     /// </summary>
     public static string TestFiles => Path.Combine(_folders.Value.ProjectDir, "Files");

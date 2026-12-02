@@ -6,6 +6,7 @@ using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Renderers.Skia.Extensions;
+using VecTiles.Renderers.Skia.Primitives;
 using VecTiles.Common.Extensions;
 
 namespace VecTiles.Renderers.Skia;
@@ -45,6 +46,15 @@ public class IconPointSymbolRenderer : ISymbolRenderer
         paint.ColorFilter = symbol.ColorFilter != null
             ? SKColorFilter.CreateColorMatrix(symbol.ColorFilter(context))
             : null;
+
+        // An SDF icon (sprite JSON "sdf") draws with its icon-color and, when
+        // the halo width is set, a halo beneath the fill
+        using SKPaint? haloPaint = SdfIconPaint.Configure(context, symbol.Icon, symbol.Scale, paint,
+            symbol.Opacity?.Invoke(context) ?? 1f,
+            symbol.IconColor?.Invoke(context),
+            symbol.IconHaloColor?.Invoke(context),
+            symbol.IconHaloWidth?.Invoke(context),
+            symbol.IconHaloBlur?.Invoke(context));
 
         // Raster icons carry their decoded image in the native slot; vector
         // icons (mapsforge SVG symbols) are drawn as pictures instead
@@ -149,6 +159,19 @@ public class IconPointSymbolRenderer : ISymbolRenderer
             var slices = StretchableImage.Slice(symbol.Icon.Width, symbol.Icon.Height,
                 symbol.Icon.StretchX, symbol.Icon.StretchY, imgWidth, imgHeight, symbol.Icon.Content);
 
+            if (haloPaint != null)
+            {
+                foreach (var slice in slices)
+                {
+                    canvas.DrawImage(image!,
+                        new SKRect(slice.SourceX, slice.SourceY,
+                            slice.SourceX + slice.SourceWidth, slice.SourceY + slice.SourceHeight),
+                        new SKRect(slice.TargetX, slice.TargetY,
+                            slice.TargetX + slice.TargetWidth, slice.TargetY + slice.TargetHeight),
+                        ScreenSampling, haloPaint);
+                }
+            }
+
             foreach (var slice in slices)
             {
                 canvas.DrawImage(image!,
@@ -161,6 +184,15 @@ public class IconPointSymbolRenderer : ISymbolRenderer
         }
         else
         {
+            if (haloPaint != null)
+            {
+                canvas.DrawImage(image!,
+                    -anchorX * imgWidth + offsetX * symbol.Icon.PixelRatio,
+                    -anchorY * imgHeight + offsetY * symbol.Icon.PixelRatio,
+                    ScreenSampling,
+                    haloPaint);
+            }
+
             canvas.DrawImage(image!,
                 -anchorX * imgWidth + offsetX * symbol.Icon.PixelRatio,
                 -anchorY * imgHeight + offsetY * symbol.Icon.PixelRatio,
@@ -324,6 +356,13 @@ public class IconPointSymbolRenderer : ISymbolRenderer
                     new SKRect(0, 0, symbol.Icon.Width, symbol.Icon.Height),
                     SamplingOptions
                 );
+
+                // SDF sprites carry the distance field in their gray color
+                // channels; the drawing reads it from the alpha channel
+                if (symbol.Icon.Sdf)
+                {
+                    SdfIconPaint.MoveDistanceFieldToAlpha(spriteBitmap);
+                }
 
                 spriteBitmap.SetImmutable();
 

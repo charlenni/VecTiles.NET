@@ -75,6 +75,15 @@ public class Sprite : ISprite
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public Enums.SpriteTextFit? TextFitHeight { get; set; }
 
+    /// <summary>
+    /// Gets or sets whether the sprite is a signed distance field (sdf entry
+    /// of the sprite JSON): the distance to the icon edge is stored in the
+    /// alpha channel, so the icon is drawn with the color of icon-color and
+    /// can carry a halo (icon-halo-color, icon-halo-width).
+    /// </summary>
+    [JsonPropertyName("sdf")]
+    public bool Sdf { get; set; }
+
     private IList<IList<float>> _stretchX = [];
 
     /// <summary>

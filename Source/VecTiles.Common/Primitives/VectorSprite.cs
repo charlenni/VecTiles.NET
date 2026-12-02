@@ -77,6 +77,9 @@ public class VectorSprite : IVectorSprite
     public Enums.SpriteTextFit? TextFitHeight => null;
 
     /// <inheritdoc />
+    public bool Sdf => false;
+
+    /// <inheritdoc />
     public byte[] VectorBinary => _source.Binary;
 
     /// <inheritdoc />

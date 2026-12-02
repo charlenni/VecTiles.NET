@@ -3,6 +3,7 @@ using SkiaSharp;
 using Svg.Skia;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
+using VecTiles.Renderers.Skia.Primitives;
 
 namespace VecTiles.Renderers.Skia.Extensions;
 
@@ -113,9 +114,29 @@ public static class VectorSpriteExtensions
         }
 
         sprite.Atlas.Native ??= SKImage.FromEncodedData(sprite.Atlas.Binary);
-        sprite.Native ??= ((SKImage)sprite.Atlas.Native).Subset(new SKRectI(
-            sprite.X, sprite.Y, sprite.X + sprite.Width, sprite.Y + sprite.Height));
+        sprite.Native ??= CreateRasterImage(sprite);
 
         return sprite.Native as SKImage;
+    }
+
+    /// <summary>
+    /// Cuts a raster sprite out of its atlas; SDF sprites get their distance
+    /// field moved from the gray color channels into the alpha channel (see
+    /// <see cref="SdfIconPaint.MoveDistanceFieldToAlpha" />).
+    /// </summary>
+    private static SKImage CreateRasterImage(ISprite sprite)
+    {
+        var image = ((SKImage)sprite.Atlas.Native).Subset(new SKRectI(
+            sprite.X, sprite.Y, sprite.X + sprite.Width, sprite.Y + sprite.Height))!;
+
+        if (!sprite.Sdf)
+        {
+            return image;
+        }
+
+        using var cutout = SKBitmap.FromImage(image);
+        SdfIconPaint.MoveDistanceFieldToAlpha(cutout);
+
+        return SKImage.FromBitmap(cutout);
     }
 }

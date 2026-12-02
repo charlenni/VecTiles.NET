@@ -40,6 +40,10 @@ namespace VecTiles.Styles.MapLibre
         private readonly float _spacing;
         private readonly Func<EvaluationContext, float[]> _colorFilter;
         private readonly Func<EvaluationContext, float> _opacity;
+        private readonly Func<EvaluationContext, Color> _iconColor;
+        private readonly Func<EvaluationContext, Color> _iconHaloColor;
+        private readonly Func<EvaluationContext, float> _iconHaloWidth;
+        private readonly Func<EvaluationContext, float> _iconHaloBlur;
         private readonly Func<EvaluationContext, Point> _translate;
         private readonly Func<EvaluationContext, MapAlignment> _translateAnchor;
         private readonly Func<EvaluationContext, Tile, double> _sortOrder;
@@ -85,6 +89,10 @@ namespace VecTiles.Styles.MapLibre
                 style.Paint.IconColorSaturation.Evaluate(ctx),
                 style.Paint.IconOpacity.Evaluate(ctx));
             _opacity = (ctx) => style.Paint.IconOpacity.Evaluate(ctx);
+            _iconColor = (ctx) => style.Paint.IconColor.Evaluate(ctx);
+            _iconHaloColor = (ctx) => style.Paint.IconHaloColor.Evaluate(ctx);
+            _iconHaloWidth = (ctx) => style.Paint.IconHaloWidth.Evaluate(ctx);
+            _iconHaloBlur = (ctx) => style.Paint.IconHaloBlur.Evaluate(ctx);
             _translate = (ctx) => style.Paint.IconTranslate.Evaluate(ctx).ToPoint();
             _translateAnchor = (ctx) => style.Paint.IconTranslateAnchor.Evaluate(ctx);
 
@@ -133,6 +141,10 @@ namespace VecTiles.Styles.MapLibre
                 TextFitPadding = GetTextFitPadding(context),
                 ColorFilter = _colorFilter,
                 Opacity = _opacity,
+                IconColor = GetColor(_style.Paint.IconColor, _iconColor, feature),
+                IconHaloColor = GetColor(_style.Paint.IconHaloColor, _iconHaloColor, feature),
+                IconHaloWidth = GetFloat(_style.Paint.IconHaloWidth, _iconHaloWidth, feature),
+                IconHaloBlur = GetFloat(_style.Paint.IconHaloBlur, _iconHaloBlur, feature),
                 Translate = _translate,
                 TranslateAnchor = _translateAnchor,
                 SortOrder = _sortOrder(context, tile),
@@ -181,6 +193,10 @@ namespace VecTiles.Styles.MapLibre
                 TextFitPadding = GetTextFitPadding(context),
                 ColorFilter = _colorFilter,
                 Opacity = _opacity,
+                IconColor = GetColor(_style.Paint.IconColor, _iconColor, feature),
+                IconHaloColor = GetColor(_style.Paint.IconHaloColor, _iconHaloColor, feature),
+                IconHaloWidth = GetFloat(_style.Paint.IconHaloWidth, _iconHaloWidth, feature),
+                IconHaloBlur = GetFloat(_style.Paint.IconHaloBlur, _iconHaloBlur, feature),
                 Translate = _translate,
                 TranslateAnchor = _translateAnchor,
                 SortOrder = _sortOrder(context, tile),
@@ -219,6 +235,28 @@ namespace VecTiles.Styles.MapLibre
         private float[] GetTextFitPadding(EvaluationContext context)
         {
             return _iconTextFitPadding.Expression != null ? _iconTextFitPadding.Evaluate(context) : _textFitPadding;
+        }
+
+        /// <summary>
+        /// Paint value of a data-driven property (an expression): evaluated with
+        /// the draw context enriched with the feature of the symbol. The draw
+        /// context of the renderer carries zoom, scale and rotation, but no
+        /// feature, so feature-dependent paint would fall back to the expression
+        /// default otherwise.
+        /// </summary>
+        private static Func<EvaluationContext, Color> GetColor(StoppedColor property,
+            Func<EvaluationContext, Color> frozen, IFeature feature)
+        {
+            return property.Expression != null ? ctx => property.Evaluate(ctx.WithFeature(feature)) : frozen;
+        }
+
+        /// <summary>
+        /// Paint value of a data-driven property (an expression); see GetColor.
+        /// </summary>
+        private static Func<EvaluationContext, float> GetFloat(StoppedFloat property,
+            Func<EvaluationContext, float> frozen, IFeature feature)
+        {
+            return property.Expression != null ? ctx => property.Evaluate(ctx.WithFeature(feature)) : frozen;
         }
 
         private bool TryGetSprite(LayerStyle style, Func<string, ISprite?> spriteFactory, EvaluationContext context, out ISprite? sprite)

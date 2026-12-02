@@ -9,6 +9,14 @@ Versions correspond to the Git tags of the same name.
 
 ### Added
 
+- SDF icons (the `sdf` entry of the sprite JSON): the icon of symbol layers
+  with SDF sprites is tinted with `icon-color` and draws a halo with
+  `icon-halo-color` within `icon-halo-width`, softened by `icon-halo-blur`,
+  like the symbol SDF shader of MapLibre GL JS (edge at the distance field
+  value 0.75, an 8 px field). SDF sprites are grayscale images; the renderer
+  moves their distance field into the alpha channel of the sprite cutout, so
+  the drawing also works for icons fitted to text and icons along lines.
+  Non-SDF icons ignore `icon-color` and keep their sprite pixels.
 - Stretchable images (9-sliced sprites): the `stretchX`/`stretchY` and
   `content` entries of the sprite JSON are read, and icons of symbol layers
   with `icon-text-fit` (width/height/both) are scaled to the box of the

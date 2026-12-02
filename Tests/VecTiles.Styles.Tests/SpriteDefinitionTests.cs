@@ -105,6 +105,24 @@ public class SpriteDefinitionTests
         Assert.True(fallbackSymbol.HasIcon);
     }
 
+    /// <summary>
+    /// Checks that the "sdf" entry of a sprite atlas JSON is read into the
+    /// sprite (StyleFileLoader reads the atlas as a dictionary of sprites).
+    /// </summary>
+    [Fact]
+    public void SpriteAtlasSdfEntryIsParsedTest()
+    {
+        var atlas = JsonSerializer.Deserialize<Dictionary<string, Sprite>>("""
+            {
+                "plain": { "width": 12, "height": 12, "x": 0, "y": 0, "pixelRatio": 1 },
+                "distance": { "width": 16, "height": 16, "x": 12, "y": 0, "pixelRatio": 2, "sdf": true }
+            }
+            """, StyleJson.Options)!;
+
+        Assert.False(atlas["plain"].Sdf);
+        Assert.True(atlas["distance"].Sdf);
+    }
+
     private static StyleFile DeserializeStyle(string json)
         => JsonSerializer.Deserialize<StyleFile>(json, StyleJson.Options)!;
 

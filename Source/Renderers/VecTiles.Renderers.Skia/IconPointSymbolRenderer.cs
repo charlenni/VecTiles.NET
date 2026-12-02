@@ -32,7 +32,9 @@ public class IconPointSymbolRenderer : ISymbolRenderer
     /// <param name="screenX">The X coordinate on the screen.</param>
     /// <param name="screenY">The Y coordinate on the screen.</param>
     /// <param name="showValidBorders">Whether to draw debug borders around the symbol.</param>
-    public static void DrawIcon(SKCanvas canvas, EvaluationContext context, IconPointSymbol symbol, double screenX, double screenY, bool showValidBorders = false)
+    /// <param name="fontSizeRatio">Ratio of the drawn font size at the fractional zoom to the layout font size
+    /// of the tile zoom; scales an icon fitted to text (icon-text-fit) like the text it is fitted to.</param>
+    public static void DrawIcon(SKCanvas canvas, EvaluationContext context, IconPointSymbol symbol, double screenX, double screenY, bool showValidBorders = false, float fontSizeRatio = 1f)
     {
         // Local paint: the color and the color filter depend on the symbol,
         // and icon drawings run concurrently (parallel style layers, parallel
@@ -50,8 +52,30 @@ public class IconPointSymbolRenderer : ISymbolRenderer
 
         var image = picture == null ? symbol.Icon.GetImage() : null;
 
-        var imgWidth = picture != null ? symbol.Icon.Width / symbol.Icon.PixelRatio : image!.Width;
-        var imgHeight = picture != null ? symbol.Icon.Height / symbol.Icon.PixelRatio : image!.Height;
+        // An icon fitted to text (icon-text-fit) draws at the size of the text box
+        // set by the placement, in layout px scaled to the drawn font size; the
+        // canvas is scaled to style px (Scale / pixel ratio), so the target is
+        // converted to canvas units (atlas pixels)
+        float imgWidth;
+        float imgHeight;
+        float offsetUnit;
+
+        if (picture == null && symbol.TextFitSize is { } fitSize)
+        {
+            var unitScale = symbol.Icon.PixelRatio * fontSizeRatio / symbol.Scale;
+
+            imgWidth = (float)fitSize.X * unitScale;
+            imgHeight = (float)fitSize.Y * unitScale;
+            offsetUnit = unitScale;
+        }
+        else
+        {
+            imgWidth = picture != null ? symbol.Icon.Width / symbol.Icon.PixelRatio : image!.Width;
+            imgHeight = picture != null ? symbol.Icon.Height / symbol.Icon.PixelRatio : image!.Height;
+            offsetUnit = symbol.Icon.PixelRatio;
+        }
+
+        var fitted = picture == null && symbol.TextFitSize is not null;
         var anchorX = (float)symbol.Anchor.X;
         var anchorY = (float)symbol.Anchor.Y;
         var offsetX = (float)symbol.Offset.X;
@@ -113,6 +137,27 @@ public class IconPointSymbolRenderer : ISymbolRenderer
             canvas.Scale(imgWidth / cullRect.Width, imgHeight / cullRect.Height);
             canvas.DrawPicture(picture, paint);
             canvas.Restore();
+        }
+        else if (fitted)
+        {
+            // A fitted raster icon is 9-sliced into the text box: the stretchable
+            // regions of the sprite (sprite JSON stretchX/stretchY) absorb the
+            // size difference, corners and edges keep their aspect
+            canvas.Translate(-anchorX * imgWidth + offsetX * offsetUnit,
+                -anchorY * imgHeight + offsetY * offsetUnit);
+
+            var slices = StretchableImage.Slice(symbol.Icon.Width, symbol.Icon.Height,
+                symbol.Icon.StretchX, symbol.Icon.StretchY, imgWidth, imgHeight);
+
+            foreach (var slice in slices)
+            {
+                canvas.DrawImage(image!,
+                    new SKRect(slice.SourceX, slice.SourceY,
+                        slice.SourceX + slice.SourceWidth, slice.SourceY + slice.SourceHeight),
+                    new SKRect(slice.TargetX, slice.TargetY,
+                        slice.TargetX + slice.TargetWidth, slice.TargetY + slice.TargetHeight),
+                    ScreenSampling, paint);
+            }
         }
         else
         {
@@ -247,9 +292,16 @@ public class IconPointSymbolRenderer : ISymbolRenderer
         }
 
         // The icon is drawn at CSS pixel dimensions (atlas pixels divided by the pixel ratio),
-        // scaled by the icon size
+        // scaled by the icon size. An icon fitted to text (icon-text-fit) draws at the
+        // fitted size of its text box instead, computed by the placement in layout px.
         var width = (int)Math.Ceiling(symbol.Icon.Width / symbol.Icon.PixelRatio * symbol.Scale);
         var height = (int)Math.Ceiling(symbol.Icon.Height / symbol.Icon.PixelRatio * symbol.Scale);
+
+        if (symbol.TextFitSize is { } fitSize)
+        {
+            width = (int)Math.Ceiling(fitSize.X);
+            height = (int)Math.Ceiling(fitSize.Y);
+        }
 
         // Vector sprites draw from their picture (parsed lazily on draw), no
         // atlas cutout is created for them
@@ -280,7 +332,11 @@ public class IconPointSymbolRenderer : ISymbolRenderer
         }
 
         var anchor = new Point(symbol.Anchor.X * width, symbol.Anchor.Y * height);
-        var offset = new Point(-anchor.X + symbol.Offset.X * symbol.Scale, -anchor.Y + symbol.Offset.Y * symbol.Scale);
+
+        // A fitted icon draws its offset in pure CSS px (icon-size does not apply
+        // to it), the natural icon scales the offset with the icon size
+        var offsetScale = symbol.TextFitSize is null ? symbol.Scale : 1f;
+        var offset = new Point(-anchor.X + symbol.Offset.X * offsetScale, -anchor.Y + symbol.Offset.Y * offsetScale);
 
         // Calculate the rough envelope of the icon
         var envelope = new Envelope(offset.X - symbol.Padding, offset.X + width + symbol.Padding,

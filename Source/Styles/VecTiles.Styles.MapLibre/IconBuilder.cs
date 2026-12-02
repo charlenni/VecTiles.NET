@@ -24,6 +24,9 @@ namespace VecTiles.Styles.MapLibre
         private readonly StoppedFloat _iconRotate;
         private readonly StoppedFloatArray _iconOffset;
         private readonly StoppedFloat _iconPadding;
+        private readonly IconTextFit _iconTextFit;
+        private readonly StoppedFloatArray _iconTextFitPadding;
+        private readonly float[] _textFitPadding;
         private readonly bool _allowOverlap;
         private readonly bool _optional;
         private readonly bool _allowOthers;
@@ -59,6 +62,8 @@ namespace VecTiles.Styles.MapLibre
             _iconRotate = style.Layout.IconRotate;
             _iconOffset = style.Layout.IconOffset;
             _iconPadding = style.Layout.IconPadding;
+            _iconTextFit = style.Layout.IconTextFit;
+            _iconTextFitPadding = style.Layout.IconTextFitPadding;
 
             _optional = style.Layout.IconOptional;
             _allowOverlap = style.Layout.IconAllowOverlap;
@@ -71,6 +76,7 @@ namespace VecTiles.Styles.MapLibre
             _keepUpright = style.Layout.IconKeepUpright;
             _anchor = style.Layout.IconAnchor.ToPoint();
             _offset = style.Layout.IconOffset.Evaluate(context).ToPoint();
+            _textFitPadding = style.Layout.IconTextFitPadding.Evaluate(context);
 
             _colorFilter = (ctx) => CreateColorFilter(
                 style.Paint.IconColorBrightnessMin.Evaluate(ctx),
@@ -123,6 +129,8 @@ namespace VecTiles.Styles.MapLibre
                 KeepUpright = _keepUpright,
                 Anchor = _anchor,
                 Offset = GetOffset(context),
+                TextFit = _iconTextFit,
+                TextFitPadding = GetTextFitPadding(context),
                 ColorFilter = _colorFilter,
                 Opacity = _opacity,
                 Translate = _translate,
@@ -204,6 +212,11 @@ namespace VecTiles.Styles.MapLibre
         private Point GetOffset(EvaluationContext context)
         {
             return _iconOffset.Expression != null ? _iconOffset.Evaluate(context).ToPoint() : _offset;
+        }
+
+        private float[] GetTextFitPadding(EvaluationContext context)
+        {
+            return _iconTextFitPadding.Expression != null ? _iconTextFitPadding.Evaluate(context) : _textFitPadding;
         }
 
         private bool TryGetSprite(LayerStyle style, Func<string, ISprite?> spriteFactory, EvaluationContext context, out ISprite? sprite)

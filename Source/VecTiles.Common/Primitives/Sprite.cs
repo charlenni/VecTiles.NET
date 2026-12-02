@@ -1,4 +1,5 @@
-﻿using VecTiles.Common.Interfaces;
+﻿using System.Text.Json.Serialization;
+using VecTiles.Common.Interfaces;
 
 namespace VecTiles.Common.Primitives;
 
@@ -49,18 +50,29 @@ public class Sprite : ISprite
     /// <inheritdoc/>
     public float PixelRatio { get; set; }
 
+    private IList<float> _content = [];
+
     /// <summary>
     /// Gets or sets the content area of the sprite as [x, y, width, height] used for symbol placement.
     /// </summary>
-    public IList<float> Content { get; set; } = [];
+    [JsonPropertyName("content")]
+    public IList<float> Content { get => _content; set => _content = value ?? []; }
+
+    private IList<IList<float>> _stretchX = [];
 
     /// <summary>
-    /// Gets or sets the horizontal stretchable pixel positions of a 9-sliced sprite.
+    /// Gets or sets the horizontal stretchable pixel positions of a 9-sliced sprite,
+    /// each as a [start, end] range.
     /// </summary>
-    public IList<float> StrechX { get; set; } = [];
+    [JsonPropertyName("stretchX")]
+    public IList<IList<float>> StretchX { get => _stretchX; set => _stretchX = value ?? []; }
+
+    private IList<IList<float>> _stretchY = [];
 
     /// <summary>
-    /// Gets or sets the vertical stretchable pixel positions of a 9-sliced sprite.
+    /// Gets or sets the vertical stretchable pixel positions of a 9-sliced sprite,
+    /// each as a [start, end] range.
     /// </summary>
-    public IList<float> StrechY { get; set; } = [];
+    [JsonPropertyName("stretchY")]
+    public IList<IList<float>> StretchY { get => _stretchY; set => _stretchY = value ?? []; }
 }

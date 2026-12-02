@@ -393,6 +393,9 @@ public class IconPointSymbolTests
             KeepUpright = true,
             Anchor = new Point(1, 1),
             Offset = new Point(8, 16),
+            TextFit = IconTextFit.Both,
+            TextFitPadding = [4f, 4f, 4f, 4f],
+            TextFitSize = new Point(40, 30),
             ColorFilter = ctx => new float[] { 1f, 0.5f, 0.25f, 1f },
             Opacity = ctx => 0.66f,
             Translate = ctx => new Point(3, 4),
@@ -448,6 +451,9 @@ public class IconPointSymbolTests
         Assert.Equal(symbol.Anchor.Y, copy.Anchor.Y);
         Assert.Equal(symbol.Offset.X, copy.Offset.X);
         Assert.Equal(symbol.Offset.Y, copy.Offset.Y);
+        Assert.Equal(symbol.TextFit, copy.TextFit);
+        Assert.Equal(symbol.TextFitPadding, copy.TextFitPadding);
+        Assert.Equal(symbol.TextFitSize, copy.TextFitSize);
 
         // Delegate properties - Copy preserves delegate references
         Assert.Same(symbol.ColorFilter, copy.ColorFilter);

@@ -1,9 +1,11 @@
+using NetTopologySuite.Geometries;
 using NetTopologySuite.Index.Quadtree;
 using SkiaSharp;
 using VecTiles.Common.Enums;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 using VecTiles.Renderers.Common.Interfaces;
+using VecTiles.Renderers.Skia.Primitives;
 
 namespace VecTiles.Renderers.Skia;
 
@@ -45,16 +47,20 @@ public class PointSymbolRenderer : ISymbolRenderer
         SymbolPlacementStatus spaceForIconAvailable = SymbolPlacementStatus.NotInitialized;
         SymbolPlacementStatus spaceForTextAvailable = SymbolPlacementStatus.NotInitialized;
 
-        if (symbol.IconSymbol is not null)
-        {
-            spaceForIconAvailable = IconPointSymbolRenderer.CheckForSpace(canvas, context, symbol.IconSymbol, tree,
-                screenX, screenY, showUnvalidBorders);
-        }
-
+        // The text is checked first: its placement shapes the text whose measured
+        // box an icon fitted to it (icon-text-fit) is sized and positioned on
         if (symbol.TextSymbol is not null)
         {
             spaceForTextAvailable = TextPointSymbolRenderer.CheckForSpace(canvas, context, symbol.TextSymbol, tree,
                 screenX, screenY, rotation, showUnvalidBorders);
+        }
+
+        ApplyTextFit(symbol);
+
+        if (symbol.IconSymbol is not null)
+        {
+            spaceForIconAvailable = IconPointSymbolRenderer.CheckForSpace(canvas, context, symbol.IconSymbol, tree,
+                screenX, screenY, showUnvalidBorders);
         }
 
         symbol.SetDrawFlags(
@@ -103,16 +109,6 @@ public class PointSymbolRenderer : ISymbolRenderer
         var spaceForIconAvailable = SymbolPlacementStatus.NotInitialized;
         var iconRotation = 0f;
 
-        if (symbol.IconSymbol is not null)
-        {
-            iconRotation = CalcRotation(symbol.IconSymbol!.Rotation, symbol.IconSymbol!.RotationAlignment,
-                rotation, symbol.IconSymbol.KeepUpright);
-
-            spaceForIconAvailable = checkForSpace
-                ? IconPointSymbolRenderer.CheckForSpace(canvas, context, symbol.IconSymbol!, tree, screenX, screenY, false)
-                : (symbol.DrawIcon ? SymbolPlacementStatus.Success : SymbolPlacementStatus.NotInitialized);
-        }
-
         var spaceForTextAvailable = SymbolPlacementStatus.NotInitialized;
         var textRotation = 0f;
         var fontSizeRatio = 1f;
@@ -134,11 +130,23 @@ public class PointSymbolRenderer : ISymbolRenderer
                 : (symbol.DrawText ? SymbolPlacementStatus.Success : SymbolPlacementStatus.NotInitialized);
         }
 
+        ApplyTextFit(symbol);
+
+        if (symbol.IconSymbol is not null)
+        {
+            iconRotation = CalcRotation(symbol.IconSymbol!.Rotation, symbol.IconSymbol!.RotationAlignment,
+                rotation, symbol.IconSymbol.KeepUpright);
+
+            spaceForIconAvailable = checkForSpace
+                ? IconPointSymbolRenderer.CheckForSpace(canvas, context, symbol.IconSymbol!, tree, screenX, screenY, false)
+                : (symbol.DrawIcon ? SymbolPlacementStatus.Success : SymbolPlacementStatus.NotInitialized);
+        }
+
         if (spaceForIconAvailable == SymbolPlacementStatus.Success && symbol.HasIcon &&
             (spaceForTextAvailable == SymbolPlacementStatus.Success || symbol.DrawIconWithoutText))
         {
             // Draw icon
-            IconPointSymbolRenderer.DrawIcon(canvas, drawCtx, symbol.IconSymbol!, drawX, drawY, showValidBorders);
+            IconPointSymbolRenderer.DrawIcon(canvas, drawCtx, symbol.IconSymbol!, drawX, drawY, showValidBorders, fontSizeRatio);
 
             iconDrawn = true;
         }
@@ -161,6 +169,49 @@ public class PointSymbolRenderer : ISymbolRenderer
         {
             tree.Insert(symbol.TextSymbol!.ScreenEnvelope, symbol.TextSymbol.Copy());
         }
+    }
+
+    /// <summary>
+    /// Sizes and positions an icon fitted to the text of the same point symbol
+    /// (icon-text-fit): the icon draws at the size of the measured text box plus
+    /// icon-text-fit-padding and is centered on the text box — per MapLibre a
+    /// fitted icon ignores its icon-anchor. The measured text box exists after
+    /// the placement of the text, which shapes it.
+    /// </summary>
+    private static void ApplyTextFit(PointSymbol symbol)
+    {
+        var icon = symbol.IconSymbol;
+        var text = symbol.TextSymbol;
+
+        if (icon is not { TextFit: not IconTextFit.None } || text is null)
+        {
+            return;
+        }
+
+        if (text.Native is not RenderedText renderedText)
+        {
+            // The text was not shaped (no text field or not placed yet);
+            // the icon keeps its natural size
+            return;
+        }
+
+        var textWidth = renderedText.MeasuredWidth;
+        var textHeight = renderedText.MeasuredHeight;
+
+        var (width, height) = StretchableImage.GetFittedSize(icon.TextFit, icon.TextFitPadding,
+            textWidth, textHeight,
+            icon.Icon.Width / icon.Icon.PixelRatio * icon.Scale,
+            icon.Icon.Height / icon.Icon.PixelRatio * icon.Scale);
+
+        icon.TextFitSize = new Point(width, height);
+
+        // Center of the text box relative to the symbol point, matching the
+        // translate of the text drawing (including the text block padding)
+        var centerX = text.Offset.X + (0.5f - (float)text.Anchor.X) * textWidth;
+        var centerY = text.Offset.Y - renderedText.Text.MeasuredPadding.Top + (0.5f - (float)text.Anchor.Y) * textHeight;
+
+        icon.Anchor = new Point(0.5, 0.5);
+        icon.Offset = new Point(centerX, centerY);
     }
 
     /// <summary>

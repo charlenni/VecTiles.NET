@@ -62,6 +62,15 @@ public class VectorSprite : IVectorSprite
     public float PixelRatio { get; }
 
     /// <inheritdoc />
+    public IList<IList<float>> StretchX => [];
+
+    /// <inheritdoc />
+    public IList<IList<float>> StretchY => [];
+
+    /// <inheritdoc />
+    public IList<float> Content => [];
+
+    /// <inheritdoc />
     public byte[] VectorBinary => _source.Binary;
 
     /// <inheritdoc />

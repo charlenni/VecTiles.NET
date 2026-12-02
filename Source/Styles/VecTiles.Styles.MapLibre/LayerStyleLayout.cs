@@ -149,9 +149,11 @@ public class LayerStyleLayout
     public StoppedFloat IconSize { get; set; } = new StoppedFloat { Default = 1.0f };
 
     /// <summary>
-    /// How the icon is scaled to fit the text; "none", "width", "height", or "both".
+    /// How the icon is scaled to fit the text; none, width, height, or both.
     /// </summary>
-    [JsonPropertyName("icon-text-fit")] public string IconTextFit { get; set; } = "none";
+    [JsonConverter(typeof(EnumConverter<IconTextFit>))]
+    [JsonPropertyName("icon-text-fit")]
+    public IconTextFit IconTextFit { get; set; } = IconTextFit.None;
 
     /// <summary>
     /// Size of the padding around the text when the icon is fitted to it, in pixels.

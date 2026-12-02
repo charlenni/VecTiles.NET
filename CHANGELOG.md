@@ -7,7 +7,15 @@ Versions correspond to the Git tags of the same name.
 
 ## [Unreleased]
 
-- _Nothing so far._
+### Added
+
+- Stretchable images (9-sliced sprites): the `stretchX`/`stretchY` and
+  `content` entries of the sprite JSON are read, and icons of symbol layers
+  with `icon-text-fit` (width/height/both) are scaled to the box of the
+  text they are fitted to, with `icon-text-fit-padding`, 9-slicing the
+  sprite so its corners and edges keep their aspect like in the MapLibre
+  "add a stretchable image" example. A fitted icon is centered on the text
+  box; `icon-size` does not apply to the fitted dimensions.
 
 ## [0.5.0] – 2026-12-01
 

@@ -286,6 +286,62 @@ public class SdfIconTests
     }
 
     /// <summary>
+    /// Renders the example SDF icon and the generated disc icon with red fill
+    /// and a white halo into the Results folder for visual inspection.
+    /// </summary>
+    [Fact]
+    public void RenderSdfIconsForVisualInspection()
+    {
+        var binary = File.ReadAllBytes(Path.Combine(Utilities.RepoFiles, "Tests", "sdf-example.png"));
+        using var source = SKBitmap.Decode(binary);
+        var results = Path.Combine(Utilities.TestFiles, "Results");
+
+        var example = new IconPointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0),
+            new Sprite(new Bitmap(binary), 0, 0, source.Width, source.Height, 1f) { Sdf = true })
+        {
+            Anchor = new Point(0.5, 0.5),
+            Padding = 0,
+            IconColor = _ => Colors.Red,
+            IconHaloColor = _ => Colors.White,
+            IconHaloWidth = _ => 2,
+        };
+
+        using var exampleBitmap = Utilities.CreateBitmap(source.Width + 100, source.Height + 100);
+        using (var canvas = new SKCanvas(exampleBitmap))
+        {
+            canvas.Clear(SKColors.Transparent);
+            var tree = new Quadtree<ISymbol>();
+            IconPointSymbolRenderer.CheckForSpace(canvas, _context, example, tree,
+                exampleBitmap.Width / 2f, exampleBitmap.Height / 2f, false);
+            IconPointSymbolRenderer.DrawIcon(canvas, _context, example,
+                exampleBitmap.Width / 2f, exampleBitmap.Height / 2f);
+        }
+
+        Utilities.SaveBitmap(exampleBitmap, Path.Combine(results, "Sdf-Example-Icon.png"));
+
+        var disc = new IconPointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0), CreateSdfDiscSprite(31, 10))
+        {
+            Anchor = new Point(0.5, 0.5),
+            Padding = 0,
+            Scale = 4,
+            IconColor = _ => Colors.Blue,
+            IconHaloColor = _ => new Color(255, 255, 0, 255),
+            IconHaloWidth = _ => 2,
+        };
+
+        using var discBitmap = Utilities.CreateBitmap(201, 201);
+        using (var canvas = new SKCanvas(discBitmap))
+        {
+            canvas.Clear(SKColors.Transparent);
+            var tree = new Quadtree<ISymbol>();
+            IconPointSymbolRenderer.CheckForSpace(canvas, _context, disc, tree, 100, 100, false);
+            IconPointSymbolRenderer.DrawIcon(canvas, _context, disc, 100, 100);
+        }
+
+        Utilities.SaveBitmap(discBitmap, Path.Combine(results, "Sdf-Disc-Icon.png"));
+    }
+
+    /// <summary>
     /// Asserts the color of a drawn pixel; the sprite resampling and the
     /// alpha decode may shift the channels by a least significant bit.
     /// </summary>

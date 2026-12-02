@@ -162,7 +162,7 @@ public static class IconLineSymbolRenderer
                 -anchorY * imgHeight + offsetY * offsetUnit);
 
             var slices = StretchableImage.Slice(symbol.Icon.Width, symbol.Icon.Height,
-                symbol.Icon.StretchX, symbol.Icon.StretchY, imgWidth, imgHeight);
+                symbol.Icon.StretchX, symbol.Icon.StretchY, imgWidth, imgHeight, symbol.Icon.Content);
 
             foreach (var slice in slices)
             {
@@ -356,9 +356,27 @@ public static class IconLineSymbolRenderer
         var offsetScale = symbol.TextFitSize is null ? symbol.Scale : 1f;
         var offset = new Point(-anchor.X + symbol.Offset.X * offsetScale, -anchor.Y + symbol.Offset.Y * offsetScale);
 
+        // A fitted stretchable sprite draws the parts of the sprite outside its
+        // content area (sprite JSON content, e.g. a drop shadow) beyond the fitted
+        // box at their natural size; the envelope covers them like the collision
+        // padding MapLibre adds for such images
+        var extraLeft = 0f;
+        var extraTop = 0f;
+        var extraRight = 0f;
+        var extraBottom = 0f;
+
+        if (symbol.TextFitSize is not null && symbol.Icon.Content is { Count: >= 4 } content &&
+            content[2] > content[0] && content[3] > content[1])
+        {
+            extraLeft = content[0] * symbol.Scale / symbol.Icon.PixelRatio;
+            extraTop = content[1] * symbol.Scale / symbol.Icon.PixelRatio;
+            extraRight = (symbol.Icon.Width - content[2]) * symbol.Scale / symbol.Icon.PixelRatio;
+            extraBottom = (symbol.Icon.Height - content[3]) * symbol.Scale / symbol.Icon.PixelRatio;
+        }
+
         // Calculate the rough envelope of the icon
-        var envelope = new Envelope(offset.X - symbol.Padding, offset.X + width + symbol.Padding,
-            offset.Y - symbol.Padding, offset.Y + height + symbol.Padding);
+        var envelope = new Envelope(offset.X - extraLeft - symbol.Padding, offset.X + width + extraRight + symbol.Padding,
+            offset.Y - extraTop - symbol.Padding, offset.Y + height + extraBottom + symbol.Padding);
 
         if (symbol.Rotation != 0.0)
         {

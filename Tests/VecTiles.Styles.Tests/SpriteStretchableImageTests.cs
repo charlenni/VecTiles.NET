@@ -1,4 +1,5 @@
 using System.Text.Json;
+using VecTiles.Common.Enums;
 using VecTiles.Common.Primitives;
 using VecTiles.Styles.MapLibre.Json;
 
@@ -38,6 +39,27 @@ public class SpriteStretchableImageTests
             "stretchX": null,
             "stretchY": null,
             "content": null
+          }
+        }
+        """;
+
+    /// <summary>
+    /// Sprite JSON with the optional text-fit behavior entries of the sprite
+    /// specification (textFitWidth/textFitHeight).
+    /// </summary>
+    private const string TextFitSpriteJson = """
+        {
+          "shield": {
+            "pixelRatio": 1,
+            "y": 0,
+            "x": 0,
+            "height": 20,
+            "width": 30,
+            "stretchX": [[5, 25]],
+            "stretchY": [[5, 15]],
+            "content": [5, 5, 25, 15],
+            "textFitWidth": "stretchOnly",
+            "textFitHeight": "proportional"
           }
         }
         """;
@@ -90,6 +112,23 @@ public class SpriteStretchableImageTests
         Assert.Empty(plain.StretchX);
         Assert.Empty(plain.StretchY);
         Assert.Empty(plain.Content);
+        Assert.Null(plain.TextFitWidth);
+        Assert.Null(plain.TextFitHeight);
+    }
+
+    /// <summary>
+    /// Checks that the text-fit behavior entries of the sprite JSON are read
+    /// into the text-fit enums.
+    /// </summary>
+    [Fact]
+    public void TextFitModesAreParsedTest()
+    {
+        var sprites = Deserialize(TextFitSpriteJson);
+
+        var shield = sprites["shield"];
+
+        Assert.Equal(SpriteTextFit.StretchOnly, shield.TextFitWidth);
+        Assert.Equal(SpriteTextFit.Proportional, shield.TextFitHeight);
     }
 
     private static Dictionary<string, Sprite> Deserialize(string json)

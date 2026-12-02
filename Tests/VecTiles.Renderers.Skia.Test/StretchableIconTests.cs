@@ -28,8 +28,9 @@ public class StretchableIconTests
     private readonly EvaluationContext _context = new(0, 1, 0);
 
     /// <summary>
-    /// Checks that an icon fitted to text (icon-text-fit both) draws at the fitted
-    /// size and occupies a collision envelope of that size.
+    /// Checks that an icon fitted to text (icon-text-fit both) draws with its
+    /// content area at the fitted size and occupies a collision envelope covering
+    /// the content area plus the sprite parts outside it.
     /// </summary>
     [Fact]
     public void FittedIconDrawsAtTextBoxSize()
@@ -44,22 +45,24 @@ public class StretchableIconTests
         Assert.Equal(SymbolPlacementStatus.Success,
             IconPointSymbolRenderer.CheckForSpace(canvas, _context, symbol, tree, 50, 50, false));
 
-        // The collision envelope must have the fitted size, not the 16x16 sprite size
-        Assert.Equal(40, symbol.Envelope!.MaxX - symbol.Envelope.MinX);
-        Assert.Equal(30, symbol.Envelope!.MaxY - symbol.Envelope.MinY);
+        // The collision envelope must cover the fitted 40x30 content area plus
+        // the 2px sprite border outside it on every side (sprite JSON content)
+        Assert.Equal(44, symbol.Envelope!.MaxX - symbol.Envelope.MinX);
+        Assert.Equal(34, symbol.Envelope!.MaxY - symbol.Envelope.MinY);
 
         IconPointSymbolRenderer.DrawIcon(canvas, _context, symbol, 50, 50);
 
         var (minX, minY, maxX, maxY) = MeasureContent(bitmap);
 
-        Assert.InRange(maxX - minX + 1, 39, 41);
-        Assert.InRange(maxY - minY + 1, 29, 31);
+        Assert.InRange(maxX - minX + 1, 43, 45);
+        Assert.InRange(maxY - minY + 1, 33, 35);
     }
 
     /// <summary>
-    /// Checks that the fitted icon is 9-sliced: the 2px corners keep their size
-    /// at the target corners, while a plain stretch would scale them up (a plain
-    /// stretch to 40px width would paint a 5px border).
+    /// Checks that the fitted icon is 9-sliced with its content area mapped onto
+    /// the text box: the 2px corners keep their size beyond the fitted box,
+    /// while a plain stretch would scale them up (a plain stretch to 40px width
+    /// would paint a 5px border).
     /// </summary>
     [Fact]
     public void FittedIconIsNineSliced()
@@ -74,11 +77,12 @@ public class StretchableIconTests
         IconPointSymbolRenderer.CheckForSpace(canvas, _context, symbol, tree, 50, 50, false);
         IconPointSymbolRenderer.DrawIcon(canvas, _context, symbol, 50, 50);
 
-        // The icon is drawn centered at (50, 50), so its top-left corner is (30, 35)
-        AssertClose(SKColors.Red, bitmap.GetPixel(31, 36));   // top-left corner piece
-        AssertClose(SKColors.Red, bitmap.GetPixel(68, 64));   // bottom-right corner piece
-        AssertClose(SKColors.Green, bitmap.GetPixel(50, 50)); // stretched center
-        AssertClose(SKColors.Green, bitmap.GetPixel(40, 44)); // inside, past the unscaled corner
+        // The content box of the icon is drawn centered at (50, 50), so it spans
+        // (30..70, 35..65) and the 2px sprite border hangs 2px beyond it
+        AssertClose(SKColors.Red, bitmap.GetPixel(29, 34));   // top-left border piece
+        AssertClose(SKColors.Red, bitmap.GetPixel(71, 66));   // bottom-right border piece
+        AssertClose(SKColors.Green, bitmap.GetPixel(50, 50)); // stretched content
+        AssertClose(SKColors.Green, bitmap.GetPixel(40, 44)); // inside, past the unscaled border
     }
 
     /// <summary>
@@ -241,14 +245,16 @@ public class StretchableIconTests
 
         var (minX, minY, maxX, maxY) = MeasureContent(bitmap);
 
-        Assert.InRange(maxX - minX + 1, 39, 41);
-        Assert.InRange(maxY - minY + 1, 29, 31);
+        // The content box draws at the fitted size, the 2px sprite border hangs
+        // 2px beyond it on every side (sprite JSON content)
+        Assert.InRange(maxX - minX + 1, 43, 45);
+        Assert.InRange(maxY - minY + 1, 33, 35);
 
-        // The 9-slice keeps the 2px corners unscaled: a plain stretch to 40px
+        // The 9-slice keeps the 2px border unscaled: a plain stretch to 40px
         // width would paint a 5px border
-        AssertClose(SKColors.Red, bitmap.GetPixel(31, 36));   // top-left corner piece
-        AssertClose(SKColors.Red, bitmap.GetPixel(68, 64));   // bottom-right corner piece
-        AssertClose(SKColors.Green, bitmap.GetPixel(50, 50)); // stretched center
+        AssertClose(SKColors.Red, bitmap.GetPixel(29, 34));   // top-left border piece
+        AssertClose(SKColors.Red, bitmap.GetPixel(71, 66));   // bottom-right border piece
+        AssertClose(SKColors.Green, bitmap.GetPixel(50, 50)); // stretched content
     }
 
     /// <summary>
@@ -378,6 +384,33 @@ public class StretchableIconTests
         var symbol = new PointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0), icon, text);
 
         Assert.True(DrawAndComparePlacement(symbol, "Icon-TextFit-Placement-Munich.png"));
+    }
+
+    /// <summary>
+    /// Draws a complete point symbol whose sprite pushes the fitted box back out
+    /// to the aspect ratio of its content area (textFitWidth/textFitHeight of the
+    /// sprite JSON, like the applyTextFit of MapLibre) and compares the result
+    /// with the original image.
+    /// </summary>
+    [Fact]
+    public void TextFitContentPlacementTest()
+    {
+        var icon = new IconPointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0), CreateProportionalSprite())
+        {
+            TextFit = IconTextFit.Both,
+            TextFitPadding = [4f, 4f, 4f, 4f],
+        };
+        var text = new TextPointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0), "Munich")
+        {
+            Anchor = new Point(0.5, 0.5),
+            Padding = 0,
+            FontNames = new[] { "Roboto" },
+            FontSize = ctx => 12,
+            MaxWidth = (ctx, fs) => 200
+        };
+        var symbol = new PointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0), icon, text);
+
+        Assert.True(DrawAndComparePlacement(symbol, "Icon-TextFit-Content-Proportional-Munich.png"));
     }
 
     /// <summary>
@@ -544,26 +577,53 @@ public class StretchableIconTests
 
     /// <summary>
     /// Creates a 16x16 sprite with 2px unscaled borders: red border, green
-    /// interior, with stretchable ranges over the interior ([2, 14] in both axes).
+    /// interior, with stretchable ranges over the interior ([2, 14] in both axes)
+    /// and the interior as content area.
     /// </summary>
     private static Sprite CreateStretchableSprite()
     {
-        using var atlas = new SKBitmap(16, 16);
+        return CreateSprite(16, 16, 2f, [[2f, 14f]], [[2f, 14f]], [2f, 2f, 14f, 14f]);
+    }
+
+    /// <summary>
+    /// Creates a 24x18 sprite with a 16x10 content area (aspect ratio 1.6) and
+    /// the sprite text-fit behavior that pushes the fitted box back out to that
+    /// aspect ratio (textFitWidth proportional, textFitHeight stretchOnly).
+    /// </summary>
+    private static Sprite CreateProportionalSprite()
+    {
+        var sprite = CreateSprite(24, 18, 4f, [[4f, 20f]], [[4f, 14f]], [4f, 4f, 20f, 14f]);
+
+        sprite.TextFitWidth = SpriteTextFit.Proportional;
+        sprite.TextFitHeight = SpriteTextFit.StretchOnly;
+
+        return sprite;
+    }
+
+    /// <summary>
+    /// Creates a sprite of the given size with an unscaled colored border of the
+    /// given width (red), a green interior, the given stretchable ranges and the
+    /// given content area.
+    /// </summary>
+    private static Sprite CreateSprite(int width, int height, float border,
+        IList<IList<float>> stretchX, IList<IList<float>> stretchY, IList<float> content)
+    {
+        using var atlas = new SKBitmap(width, height);
         using var canvas = new SKCanvas(atlas);
 
         canvas.Clear(SKColors.Red);
 
         using var paint = new SKPaint { Color = SKColors.Green };
-        canvas.DrawRect(2, 2, 12, 12, paint);
+        canvas.DrawRect(border, border, width - 2 * border, height - 2 * border, paint);
 
         using var image = SKImage.FromBitmap(atlas);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
 
-        return new Sprite(new Bitmap(data.ToArray()), 0, 0, 16, 16, 1f)
+        return new Sprite(new Bitmap(data.ToArray()), 0, 0, width, height, 1f)
         {
-            StretchX = [[2f, 14f]],
-            StretchY = [[2f, 14f]],
-            Content = [2f, 2f, 14f, 14f],
+            StretchX = stretchX,
+            StretchY = stretchY,
+            Content = content,
         };
     }
 

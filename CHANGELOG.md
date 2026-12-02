@@ -18,6 +18,15 @@ Versions correspond to the Git tags of the same name.
   and for icons placed along lines (e.g. road shields along roads). A
   fitted icon is centered on the text box; `icon-size` does not apply to
   the fitted dimensions.
+- Sprite `content` area: the content box of a stretchable sprite is mapped
+  onto the text box like the MapLibre icon quads do — the parts of the
+  sprite outside the content area (e.g. a drop shadow) are drawn beyond the
+  fitted box at their natural size and are covered by the collision
+  envelope like MapLibre's collision padding.
+- `textFitWidth`/`textFitHeight` sprite JSON entries: a sprite can push the
+  box fitted to its content area back out to the aspect ratio of the
+  content area (proportional/stretchOnly, like the applyTextFit of
+  MapLibre).
 
 ## [0.5.0] – 2026-12-01
 

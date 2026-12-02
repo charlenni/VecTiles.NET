@@ -28,8 +28,20 @@ public interface ISprite : IBitmapRegion
     IList<IList<float>> StretchY { get; }
 
     /// <summary>
-    /// Gets the content area of the sprite as [x, y, width, height]
+    /// Gets the content area of the sprite as [x1, y1, x2, y2] (left, top, right, bottom corner)
     /// (content entry of the sprite JSON).
     /// </summary>
     IList<float> Content { get; }
+
+    /// <summary>
+    /// Gets how the content area maps horizontally to its fitted box
+    /// (textFitWidth entry of the sprite JSON); null when not specified.
+    /// </summary>
+    Enums.SpriteTextFit? TextFitWidth { get; }
+
+    /// <summary>
+    /// Gets how the content area maps vertically to its fitted box
+    /// (textFitHeight entry of the sprite JSON); null when not specified.
+    /// </summary>
+    Enums.SpriteTextFit? TextFitHeight { get; }
 }

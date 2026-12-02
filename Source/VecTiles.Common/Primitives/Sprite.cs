@@ -53,10 +53,27 @@ public class Sprite : ISprite
     private IList<float> _content = [];
 
     /// <summary>
-    /// Gets or sets the content area of the sprite as [x, y, width, height] used for symbol placement.
+    /// Gets or sets the content area of the sprite as [x1, y1, x2, y2] (left, top, right,
+    /// bottom corner) used for icon-text-fit placement.
     /// </summary>
     [JsonPropertyName("content")]
     public IList<float> Content { get => _content; set => _content = value ?? []; }
+
+    /// <summary>
+    /// Gets or sets how the content area maps horizontally to its fitted box
+    /// (textFitWidth entry of the sprite JSON); null when not specified.
+    /// </summary>
+    [JsonPropertyName("textFitWidth")]
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public Enums.SpriteTextFit? TextFitWidth { get; set; }
+
+    /// <summary>
+    /// Gets or sets how the content area maps vertically to its fitted box
+    /// (textFitHeight entry of the sprite JSON); null when not specified.
+    /// </summary>
+    [JsonPropertyName("textFitHeight")]
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public Enums.SpriteTextFit? TextFitHeight { get; set; }
 
     private IList<IList<float>> _stretchX = [];
 

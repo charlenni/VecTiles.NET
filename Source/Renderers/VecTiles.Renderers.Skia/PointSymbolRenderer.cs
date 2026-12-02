@@ -203,6 +203,12 @@ public class PointSymbolRenderer : ISymbolRenderer
             icon.Icon.Width / icon.Icon.PixelRatio * icon.Scale,
             icon.Icon.Height / icon.Icon.PixelRatio * icon.Scale);
 
+        // The text-fit behavior of the sprite (textFitWidth/textFitHeight of the
+        // sprite JSON) pushes the fitted box back out to the aspect ratio of the
+        // sprite content area
+        (width, height) = StretchableImage.ApplyTextFitSize(width, height,
+            icon.Icon.Content, icon.Icon.TextFitWidth, icon.Icon.TextFitHeight);
+
         icon.TextFitSize = new Point(width, height);
 
         // Center of the text box relative to the symbol point, matching the

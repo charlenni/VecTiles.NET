@@ -206,4 +206,184 @@ public class StretchableImageTests
             Assert.Equal(17, second.TargetX, Precision);
         }
     }
+
+    public class ContentSliceTests
+    {
+        private const float Precision = 0.0001f;
+
+        /// <summary>
+        /// The content box is mapped onto the target rectangle; the sprite parts
+        /// outside the content box are drawn beyond it at their natural size.
+        /// </summary>
+        [Fact]
+        public void ContentBoxMapsToTheTargetRectangle()
+        {
+            // 16x16 sprite with a 2px border, stretchable 12px interior, content
+            // box equal to the interior; target 40x30
+            var slices = StretchableImage.Slice(16, 16, [[2f, 14f]], [[2f, 14f]],
+                40, 30, [2f, 2f, 14f, 14f]);
+
+            // The content box maps exactly onto the target
+            var content = slices.Single(s =>
+                s.SourceX == 2 && s.SourceY == 2 && s.SourceWidth == 12 && s.SourceHeight == 12);
+
+            Assert.Equal(0, content.TargetX, Precision);
+            Assert.Equal(0, content.TargetY, Precision);
+            Assert.Equal(40, content.TargetWidth, Precision);
+            Assert.Equal(30, content.TargetHeight, Precision);
+
+            // The border pieces keep their 2px size and hang beyond the target
+            var topLeft = slices.Single(s => s.SourceX == 0 && s.SourceY == 0);
+
+            Assert.Equal(2, topLeft.TargetWidth, Precision);
+            Assert.Equal(2, topLeft.TargetHeight, Precision);
+            Assert.Equal(-2, topLeft.TargetX, Precision);
+            Assert.Equal(-2, topLeft.TargetY, Precision);
+
+            var bottomRight = slices.Single(s => s.SourceX == 14 && s.SourceY == 14);
+
+            Assert.Equal(42, bottomRight.TargetX + bottomRight.TargetWidth, Precision);
+            Assert.Equal(32, bottomRight.TargetY + bottomRight.TargetHeight, Precision);
+        }
+
+        /// <summary>
+        /// Fixed parts within the content box keep their natural size while the
+        /// stretchable ranges share the target length (the layout of the MapLibre
+        /// icon quads: em offset for the stretchable position, px offset for the
+        /// fixed pixels).
+        /// </summary>
+        [Fact]
+        public void FixedPartsWithinTheContentBoxKeepTheirSize()
+        {
+            // 100px wide sprite, stretchable ranges 10..20 and 30..40, content
+            // box 0..90 (70px fixed within, 10px sprite margin outside); the
+            // content box maps to a 190px target: the fixed 70px keep their size,
+            // the two 10px stretchable ranges share the remaining 120px
+            var slices = StretchableImage.Slice(100, 10, [[10f, 20f], [30f, 40f]], null,
+                190, 10, [0f, 0f, 90f, 10f]);
+
+            Assert.Equal(10, slices.Single(s => s.SourceX == 0).TargetWidth, Precision);
+            Assert.Equal(60, slices.Single(s => s.SourceX == 10).TargetWidth, Precision);
+            Assert.Equal(10, slices.Single(s => s.SourceX == 20).TargetWidth, Precision);
+            Assert.Equal(60, slices.Single(s => s.SourceX == 30).TargetWidth, Precision);
+            Assert.Equal(60, slices.Single(s => s.SourceX == 40).TargetWidth, Precision);
+
+            // The pieces tile the drawn icon: content box 0..190 plus the 10px
+            // sprite margin beyond
+            Assert.Equal(0, slices.Single(s => s.SourceX == 0).TargetX, Precision);
+            Assert.Equal(10, slices.Single(s => s.SourceX == 10).TargetX, Precision);
+            Assert.Equal(70, slices.Single(s => s.SourceX == 20).TargetX, Precision);
+            Assert.Equal(80, slices.Single(s => s.SourceX == 30).TargetX, Precision);
+            Assert.Equal(140, slices.Single(s => s.SourceX == 40).TargetX, Precision);
+            Assert.Equal(200, slices.Single(s => s.SourceX == 40).TargetX + slices.Single(s => s.SourceX == 40).TargetWidth, Precision);
+        }
+
+        /// <summary>
+        /// Without stretchable ranges the whole axis stretches, so the sprite
+        /// parts outside the content box scale proportionally with it (the
+        /// MapLibre default of absent stretch ranges).
+        /// </summary>
+        [Fact]
+        public void WithoutStretchRangesThePartsOutsideTheContentScaleProportionally()
+        {
+            // 15px wide sprite, content box 5..10 (5px), target 45px for the
+            // content box: the whole sprite scales by 9, so the 5px margins
+            // grow to 45px beyond the content box on both sides
+            var slices = StretchableImage.Slice(15, 10, null, null, 45, 10, [5f, 0f, 10f, 10f]);
+
+            var slice = Assert.Single(slices);
+
+            Assert.Equal(0, slice.SourceX);
+            Assert.Equal(15, slice.SourceWidth);
+            Assert.Equal(-45, slice.TargetX, Precision);
+            Assert.Equal(135, slice.TargetWidth, Precision);
+        }
+
+        /// <summary>
+        /// An invalid content area is ignored: the sprite slices like without it.
+        /// </summary>
+        [Fact]
+        public void InvalidContentAreaIsIgnored()
+        {
+            var slices = StretchableImage.Slice(15, 15, [[2f, 13f]], [[2f, 13f]],
+                45, 25, [13f, 2f, 2f, 13f]);
+
+            var withoutContent = StretchableImage.Slice(15, 15, [[2f, 13f]], [[2f, 13f]], 45, 25);
+
+            Assert.Equal(withoutContent.Count, slices.Count);
+
+            foreach (var (slice, expected) in slices.Zip(withoutContent))
+            {
+                Assert.Equal(expected.SourceX, slice.SourceX);
+                Assert.Equal(expected.SourceY, slice.SourceY);
+                Assert.Equal(expected.TargetX, slice.TargetX, Precision);
+                Assert.Equal(expected.TargetY, slice.TargetY, Precision);
+                Assert.Equal(expected.TargetWidth, slice.TargetWidth, Precision);
+                Assert.Equal(expected.TargetHeight, slice.TargetHeight, Precision);
+            }
+        }
+    }
+
+    public class ApplyTextFitSizeTests
+    {
+        private const float Precision = 0.0001f;
+
+        /// <summary>
+        /// The numbers of the applyTextFit tests of MapLibre: a 100x20 sprite with
+        /// a 5,5,95,15 content box (aspect ratio 9:1) fitted to a 14x14 box.
+        /// </summary>
+        [Fact]
+        public void WithoutTextFitModesTheSizeIsKept()
+        {
+            var (width, height) = StretchableImage.ApplyTextFitSize(14, 14,
+                [5f, 5f, 95f, 15f], null, null);
+
+            Assert.Equal(14, width, Precision);
+            Assert.Equal(14, height, Precision);
+        }
+
+        [Fact]
+        public void StretchOnlyWidthAndProportionalHeightPushTheWidthToTheContentAspect()
+        {
+            var (width, height) = StretchableImage.ApplyTextFitSize(14, 14,
+                [5f, 5f, 95f, 15f], SpriteTextFit.StretchOnly, SpriteTextFit.Proportional);
+
+            Assert.Equal(126, width, Precision);
+            Assert.Equal(14, height, Precision);
+        }
+
+        [Fact]
+        public void StretchOnlyWidthAndProportionalHeightKeepASufficientWidth()
+        {
+            // The width is only pushed out when it falls below the content
+            // aspect ratio; a 126x14 box already matches the 9:1 content
+            var (width, height) = StretchableImage.ApplyTextFitSize(126, 14,
+                [5f, 5f, 95f, 15f], SpriteTextFit.StretchOnly, SpriteTextFit.Proportional);
+
+            Assert.Equal(126, width, Precision);
+            Assert.Equal(14, height, Precision);
+        }
+
+        [Fact]
+        public void ProportionalWidthAndStretchOnlyHeightPushTheHeightToTheContentAspect()
+        {
+            // The vertical case of the MapLibre tests: a 20x100 sprite with a
+            // 5,5,15,95 content box (aspect ratio 1:9) fitted to a 14x14 box
+            var (width, height) = StretchableImage.ApplyTextFitSize(14, 14,
+                [5f, 5f, 15f, 95f], SpriteTextFit.Proportional, SpriteTextFit.StretchOnly);
+
+            Assert.Equal(14, width, Precision);
+            Assert.Equal(126, height, Precision);
+        }
+
+        [Fact]
+        public void WithoutAContentAreaTheSizeIsKept()
+        {
+            var (width, height) = StretchableImage.ApplyTextFitSize(14, 14,
+                null, SpriteTextFit.Proportional, SpriteTextFit.Proportional);
+
+            Assert.Equal(14, width, Precision);
+            Assert.Equal(14, height, Precision);
+        }
+    }
 }

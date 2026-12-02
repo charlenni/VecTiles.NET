@@ -71,6 +71,12 @@ public class VectorSprite : IVectorSprite
     public IList<float> Content => [];
 
     /// <inheritdoc />
+    public Enums.SpriteTextFit? TextFitWidth => null;
+
+    /// <inheritdoc />
+    public Enums.SpriteTextFit? TextFitHeight => null;
+
+    /// <inheritdoc />
     public byte[] VectorBinary => _source.Binary;
 
     /// <inheritdoc />

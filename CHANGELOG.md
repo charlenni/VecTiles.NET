@@ -9,6 +9,16 @@ Versions correspond to the Git tags of the same name.
 
 ### Added
 
+- SDF sprite atlas for testing: `Files/OpenMapTiles/SDF-Sprites` contains the
+  osm-liberty sprite atlas (`osm-liberty`, `osm-liberty@2x`) converted to SDF
+  icons with the same icon names, so a style can switch its sprite folder to
+  try `icon-color` and the halo properties with the regular icons. The icons
+  are converted to grayscale first and split into two luminance classes: the
+  majority class becomes the shape of the distance field, the minority class
+  becomes holes, so two-colored icons keep their inner structure. The
+  generator script is `gen_sdf_sprites.py` in the repository root. The SDF
+  roundtrip (atlas file through sprite loader and renderer with
+  `icon-color`/halo) is covered by a test.
 - SDF icons (the `sdf` entry of the sprite JSON): the icon of symbol layers
   with SDF sprites is tinted with `icon-color` and draws a halo with
   `icon-halo-color` within `icon-halo-width`, softened by `icon-halo-blur`,

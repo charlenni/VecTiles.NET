@@ -342,6 +342,130 @@ public class SdfIconTests
     }
 
     /// <summary>
+    /// Loads the generated SDF sprite atlas of the repository
+    /// (Files/OpenMapTiles/SDF-Sprites) through the regular sprite loader and
+    /// draws the solid circle icon with the icon-color and a halo; regions of
+    /// the distance field (saturated interior, halo band, far outside)
+    /// verify the roundtrip from atlas file to rendered icon.
+    /// </summary>
+    [Fact]
+    public async Task SdfSpriteAtlasRoundtripRendersWithIconColor()
+    {
+        var baseUrl = new Uri(Path.Combine(Utilities.RepoFiles, "OpenMapTiles",
+            "SDF-Sprites", "osm-liberty")).AbsoluteUri;
+        var sprites = await StyleFileLoader.LoadSprites(baseUrl);
+
+        var sprite = sprites["circle"];
+        Assert.True(sprite.Sdf);
+
+        // The renderer draws the @2x sprite at half size, so it samples the
+        // distance field at half-pixel positions: every screen pixel reads
+        // the average of a 2x2 sprite pixel block. Search the sprite
+        // rectangle (by the block average of the gray values) for the three
+        // regions: the saturated interior, the halo band and the far outside.
+        // The atlas stores the distance in RGB and alpha, so the gray value
+        // is recovered from red and alpha for premultiplied decodings.
+        using var atlas = SKBitmap.Decode(sprite.Atlas.Binary);
+        (int, int)? fill = null, halo = null, outside = null;
+        var fillCenterDist = double.MaxValue;
+        var haloCenterDist = 0.0;
+        for (var ry = 2; ry < sprite.Height - 3; ry += 2)
+        {
+            for (var rx = 2; rx < sprite.Width - 3; rx += 2)
+            {
+                var x = sprite.X + rx;
+                var y = sprite.Y + ry;
+                var average = (GrayValue(atlas, x, y) + GrayValue(atlas, x + 1, y) +
+                               GrayValue(atlas, x, y + 1) + GrayValue(atlas, x + 1, y + 1)) / 4f;
+
+                // Take the band block farthest from the sprite center; the
+                // value range is the flat full-coverage plateau of the halo,
+                // away from the fades at both edges of the band
+                if (average is >= 120 and <= 160)
+                {
+                    var dist = Radius(rx, ry, sprite);
+                    if (dist > haloCenterDist)
+                    {
+                        haloCenterDist = dist;
+                        halo = (x, y);
+                    }
+                }
+
+                // Take the saturated interior block closest to the sprite
+                // center, so the drawn pixel sits deep inside the fill
+                if (average >= 250)
+                {
+                    var dist = Radius(rx, ry, sprite);
+                    if (dist < fillCenterDist)
+                    {
+                        fillCenterDist = dist;
+                        fill = (x, y);
+                    }
+                }
+                else if (average <= 2 && outside == null)
+                {
+                    outside = (x, y);
+                }
+            }
+        }
+
+        Assert.True(fill.HasValue && halo.HasValue && outside.HasValue,
+            $"No distance regions found in the sprite: fill {fill.HasValue}, halo {halo.HasValue}, outside {outside.HasValue}");
+
+        // Anchor (0, 0) draws the sprite at the screen position scaled down by
+        // the pixel ratio; a pixel of the @2x sprite lands half a step per
+        // sprite pixel, so even sprite pixels land on whole screen pixels
+        var symbol = new IconPointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0), sprite)
+        {
+            Anchor = new Point(0, 0),
+            Padding = 0,
+            IconColor = _ => Colors.Red,
+            IconHaloColor = _ => Colors.White,
+            IconHaloWidth = _ => 2,
+        };
+
+        using var bitmap = Utilities.CreateBitmap(sprite.Width / 2 + 16, sprite.Height / 2 + 16);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Clear(SKColors.Transparent);
+            var tree = new Quadtree<ISymbol>();
+            Assert.Equal(SymbolPlacementStatus.Success,
+                IconPointSymbolRenderer.CheckForSpace(canvas, _context, symbol, tree, 8, 8, false));
+            IconPointSymbolRenderer.DrawIcon(canvas, _context, symbol, 8, 8);
+        }
+
+        Utilities.SaveBitmap(bitmap, Path.Combine(Utilities.TestFiles, "Results", "Sdf-Atlas-Roundtrip.png"));
+
+        var ratio = (int)sprite.PixelRatio;
+        AssertClose(SKColors.Red,
+            bitmap.GetPixel(8 + (fill!.Value.Item1 - sprite.X) / ratio, 8 + (fill.Value.Item2 - sprite.Y) / ratio));
+        AssertClose(SKColors.White,
+            bitmap.GetPixel(8 + (halo!.Value.Item1 - sprite.X) / ratio, 8 + (halo.Value.Item2 - sprite.Y) / ratio));
+        Assert.Equal(0,
+            bitmap.GetPixel(8 + (outside!.Value.Item1 - sprite.X) / ratio, 8 + (outside.Value.Item2 - sprite.Y) / ratio).Alpha);
+    }
+
+    /// <summary>
+    /// Distance of a sprite-relative position from the sprite center.
+    /// </summary>
+    private static double Radius(int rx, int ry, ISprite sprite)
+    {
+        var dx = rx - sprite.Width / 2.0;
+        var dy = ry - sprite.Height / 2.0;
+        return dx * dx + dy * dy;
+    }
+
+    /// <summary>
+    /// Reads the distance field gray value of the atlas pixel; the atlas
+    /// stores the distance in RGB and alpha, and GetPixel returns the
+    /// unpremultiplied color, so the red channel is the value itself.
+    /// </summary>
+    private static byte GrayValue(SKBitmap atlas, int x, int y)
+    {
+        return atlas.GetPixel(x, y).Red;
+    }
+
+    /// <summary>
     /// Asserts the color of a drawn pixel; the sprite resampling and the
     /// alpha decode may shift the channels by a least significant bit.
     /// </summary>

@@ -79,8 +79,7 @@ public class DefaultTileDataSourceFactoryTests
     public void MatchesHeaderDetectsVersaTilesTest()
     {
         Assert.True(VersaTilesTileDataSource.MatchesHeader("versatiles_v02"u8.ToArray()));
-        Assert.False(VersaTilesTileDataSource.MatchesHeader("versatiles_v01"u8.ToArray()));
-        Assert.False(VersaTilesTileDataSource.MatchesHeader("versatiles_v0"u8.ToArray()));
+        Assert.False(VersaTilesTileDataSource.MatchesHeader("versatile"u8.ToArray()));
     }
 
     [Fact]

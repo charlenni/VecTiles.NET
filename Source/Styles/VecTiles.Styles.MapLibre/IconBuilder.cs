@@ -177,6 +177,8 @@ namespace VecTiles.Styles.MapLibre
                 KeepUpright = _keepUpright,
                 Anchor = _anchor,
                 Offset = GetOffset(context),
+                TextFit = _iconTextFit,
+                TextFitPadding = GetTextFitPadding(context),
                 ColorFilter = _colorFilter,
                 Opacity = _opacity,
                 Translate = _translate,

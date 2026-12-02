@@ -165,6 +165,119 @@ public class StretchableIconTests
     }
 
     /// <summary>
+    /// Checks that the placement of a line symbol sizes an icon fitted to the
+    /// line label on the measured text box and centers it on the text run.
+    /// </summary>
+    [Fact]
+    public void PlacementFitsLineIconToMeasuredTextBox()
+    {
+        var sprite = CreateStretchableSprite();
+        var icon = new IconLineSymbol(new Tile(0, 0, 0), 0,
+            new LineString(new[] { new Coordinate(0, 0), new Coordinate(300, 0) }), sprite)
+        {
+            TextFit = IconTextFit.Both,
+            TextFitPadding = [4f, 4f, 4f, 4f],
+        };
+        var text = new TextLineSymbol(new Tile(0, 0, 0), 0,
+            new LineString(new[] { new Coordinate(0, 0), new Coordinate(300, 0) }), "Munich")
+        {
+            Anchor = new Point(0.5, 0.5),
+            Padding = 0,
+            FontNames = new[] { "Roboto" },
+            FontSize = ctx => 12,
+        };
+        var symbol = new LineSymbol(new Tile(0, 0, 0), 0,
+            new LineString(new[] { new Coordinate(0, 0), new Coordinate(300, 0) }), icon, text);
+
+        using var bitmap = Utilities.CreateBitmap(401, 201);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.Transparent);
+
+        var tree = new Quadtree<ISymbol>();
+
+        Assert.Equal(SymbolPlacementStatus.Success,
+            LineSymbolRenderer.CheckForSpace(canvas, _context, symbol, tree,
+                (x, y) => (x, y), 0, false));
+
+        // The text placement shaped the text; the icon must be fitted to the
+        // measured text box plus the 4px padding on every side
+        var renderedText = (RenderedText)symbol.TextSymbol!.Native!;
+
+        Assert.NotNull(icon.TextFitSize);
+        Assert.Equal(renderedText.MeasuredWidth + 8, icon.TextFitSize!.X, 1.0);
+        Assert.Equal(renderedText.MeasuredHeight + 8, icon.TextFitSize!.Y, 1.0);
+
+        // A fitted line icon is centered on the text run (anchor 0.5/0.5)
+        // instead of using its icon-anchor
+        Assert.Equal(0.5, icon.Anchor.X);
+        Assert.Equal(0.5, icon.Anchor.Y);
+    }
+
+    /// <summary>
+    /// Checks that a line icon fitted to text draws at the fitted size like its
+    /// point counterpart (9-sliced, rotation 0 along the line).
+    /// </summary>
+    [Fact]
+    public void FittedLineIconDrawsAtTextBoxSize()
+    {
+        var symbol = new IconLineSymbol(new Tile(0, 0, 0), 0,
+            new LineString(new[] { new Coordinate(0, 0), new Coordinate(300, 0) }), CreateStretchableSprite())
+        {
+            Anchor = new Point(0.5, 0.5),
+            TextFit = IconTextFit.Both,
+            TextFitSize = new Point(40, 30),
+        };
+
+        using var bitmap = Utilities.CreateBitmap(101, 101);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.Transparent);
+
+        IconLineSymbolRenderer.DrawIcon(canvas, _context, symbol, 50, 50, 0f);
+
+        var (minX, minY, maxX, maxY) = MeasureContent(bitmap);
+
+        Assert.InRange(maxX - minX + 1, 39, 41);
+        Assert.InRange(maxY - minY + 1, 29, 31);
+
+        // The 9-slice keeps the 2px corners unscaled: a plain stretch to 40px
+        // width would paint a 5px border
+        AssertClose(SKColors.Red, bitmap.GetPixel(31, 36));   // top-left corner piece
+        AssertClose(SKColors.Red, bitmap.GetPixel(68, 64));   // bottom-right corner piece
+        AssertClose(SKColors.Green, bitmap.GetPixel(50, 50)); // stretched center
+    }
+
+    /// <summary>
+    /// Checks that icon-text-fit and icon-text-fit-padding are carried onto the
+    /// icon line symbol by the IconBuilder.
+    /// </summary>
+    [Fact]
+    public void IconBuilderAppliesTextFitToLineSymbol()
+    {
+        var style = JsonSerializer.Deserialize<LayerStyle>("""
+            {
+                "type": "symbol",
+                "layout": {
+                    "symbol-placement": "line",
+                    "icon-image": "layer-5-label-frame",
+                    "icon-text-fit": "both",
+                    "icon-text-fit-padding": [4, 4, 4, 4]
+                }
+            }
+            """, StyleJson.Options)!;
+
+        var builder = new IconBuilder(style, _ => CreateStretchableSprite(), _context);
+        var feature = new Feature(new LineString(new[] { new Coordinate(0, 0), new Coordinate(300, 0) }),
+            new AttributesTable());
+
+        var symbol = builder.Build(new Tile(0, 0, 0),
+            new LineString(new[] { new Coordinate(0, 0), new Coordinate(300, 0) }), feature);
+
+        Assert.NotNull(symbol);
+        Assert.Equal(IconTextFit.Both, symbol!.TextFit);
+        Assert.Equal(new float[] { 4, 4, 4, 4 }, symbol.TextFitPadding);
+    }
+
+    /// <summary>
     /// Creates an icon symbol with a stretchable 16x16 sprite (2px red corners,
     /// green stretchable interior), fitted to a 40x30 text box.
     /// </summary>

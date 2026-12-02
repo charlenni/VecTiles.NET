@@ -45,6 +45,20 @@ public class LineSymbolRenderer : ISymbolRenderer
                 {
                     pathMeasure.GetPositionAndTangent(pos, out var nextPosition, out var tangentVec);
 
+                    // The text is checked first: its placement shapes the text whose
+                    // measured box an icon fitted to it (icon-text-fit) is sized on
+                    var spaceForTextAvailable = SymbolPlacementStatus.NotInitialized;
+
+                    if (symbol.TextSymbol is not null)
+                    {
+                        spaceForTextAvailable = TextLineSymbolRenderer.CheckForSingleSpace(canvas, context,
+                            contour.Path, pos,
+                            symbol.TextSymbol!,
+                            tree, showUnvalidBorders, out _);
+                    }
+
+                    ApplyTextFit(symbol);
+
                     var spaceForIconAvailable = SymbolPlacementStatus.NotInitialized;
 
                     if (symbol.IconSymbol is not null)
@@ -54,16 +68,6 @@ public class LineSymbolRenderer : ISymbolRenderer
                             symbol.IconSymbol!,
                             tree, nextPosition.X,
                             nextPosition.Y, showUnvalidBorders);
-                    }
-
-                    var spaceForTextAvailable = SymbolPlacementStatus.NotInitialized;
-
-                    if (symbol.TextSymbol is not null)
-                    {
-                        spaceForTextAvailable = TextLineSymbolRenderer.CheckForSingleSpace(canvas, context,
-                            contour.Path, pos,
-                            symbol.TextSymbol!,
-                            tree, showUnvalidBorders, out _);
                     }
 
                     if ((symbol.HasIcon && spaceForIconAvailable == SymbolPlacementStatus.Success &&
@@ -120,16 +124,8 @@ public class LineSymbolRenderer : ISymbolRenderer
                 {
                     pathMeasure.GetPositionAndTangent(pos, out var nextPosition, out _);
 
-                    var spaceForIconAvailable = SymbolPlacementStatus.NotInitialized;
-
-                    if (symbol.IconSymbol is not null)
-                    {
-                        spaceForIconAvailable = IconLineSymbolRenderer.CheckForSingleSpace(canvas, context,
-                            path, pos,
-                            symbol.IconSymbol!,
-                            tree, nextPosition.X, nextPosition.Y, showUnvalidBorders);
-                    }
-
+                    // The text is checked first: its placement shapes the text whose
+                    // measured box an icon fitted to it (icon-text-fit) is sized on
                     var spaceForTextAvailable = SymbolPlacementStatus.NotInitialized;
                     PathTextPlacement? textPlacement = null;
 
@@ -138,6 +134,18 @@ public class LineSymbolRenderer : ISymbolRenderer
                         spaceForTextAvailable = TextLineSymbolRenderer.CheckForSingleSpace(canvas, context,
                             path, pos,
                             symbol.TextSymbol!, tree, showUnvalidBorders, out textPlacement);
+                    }
+
+                    ApplyTextFit(symbol);
+
+                    var spaceForIconAvailable = SymbolPlacementStatus.NotInitialized;
+
+                    if (symbol.IconSymbol is not null)
+                    {
+                        spaceForIconAvailable = IconLineSymbolRenderer.CheckForSingleSpace(canvas, context,
+                            path, pos,
+                            symbol.IconSymbol!,
+                            tree, nextPosition.X, nextPosition.Y, showUnvalidBorders);
                     }
 
                     var iconPlaced = symbol.HasIcon && spaceForIconAvailable == SymbolPlacementStatus.Success &&
@@ -261,6 +269,20 @@ public class LineSymbolRenderer : ISymbolRenderer
 
                     var tangent = 360f - Math.Atan2(drawTangentVec.Y, drawTangentVec.X) * 180 / Math.PI;
 
+                    // The text is checked first: its placement shapes the text whose
+                    // measured box an icon fitted to it (icon-text-fit) is sized on
+                    var spaceForTextAvailable = SymbolPlacementStatus.NotInitialized;
+                    PathTextPlacement? textPlacement = null;
+
+                    if (symbol.TextSymbol is not null)
+                    {
+                        spaceForTextAvailable = TextLineSymbolRenderer.CheckForSingleSpace(canvas, context,
+                            contour, pos,
+                            symbol.TextSymbol!, tree, false, out textPlacement);
+                    }
+
+                    ApplyTextFit(symbol);
+
                     var spaceForIconAvailable = SymbolPlacementStatus.NotInitialized;
                     var iconRotation = 0f;
 
@@ -276,23 +298,16 @@ public class LineSymbolRenderer : ISymbolRenderer
                             nextPosition.Y, false);
                     }
 
-                    var spaceForTextAvailable = SymbolPlacementStatus.NotInitialized;
-                    PathTextPlacement? textPlacement = null;
-
-                    if (symbol.TextSymbol is not null)
-                    {
-                        spaceForTextAvailable = TextLineSymbolRenderer.CheckForSingleSpace(canvas, context,
-                            contour, pos,
-                            symbol.TextSymbol!, tree, false, out textPlacement);
-                    }
-
                     if (symbol.HasIcon && spaceForIconAvailable == SymbolPlacementStatus.Success &&
                         (spaceForTextAvailable == SymbolPlacementStatus.Success || symbol.DrawIconWithoutText))
                     {
                         // Draw icon; the placement position is converted from
-                        // the placement space to the draw space
+                        // the placement space to the draw space. An icon fitted
+                        // to text is scaled by the font size ratio like the text
+                        var fontSizeRatio = GetFontSizeRatio(symbol.TextSymbol, context, drawCtx);
+
                         IconLineSymbolRenderer.DrawIcon(canvas, drawCtx, symbol.IconSymbol!, drawPosition.X,
-                            drawPosition.Y, iconRotation, showValidBorders);
+                            drawPosition.Y, iconRotation, showValidBorders, fontSizeRatio);
 
                         iconDrawn = true;
                     }
@@ -307,9 +322,7 @@ public class LineSymbolRenderer : ISymbolRenderer
                         // shifted accordingly, so the label stays centered on
                         // its anchor while zooming.
                         var textSymbol = symbol.TextSymbol!;
-                        var fontSizePlacement = textSymbol.FontSize.Invoke(context);
-                        var fontSizeDraw = textSymbol.FontSize.Invoke(drawCtx);
-                        var fontSizeRatio = fontSizePlacement > 0 ? fontSizeDraw / fontSizePlacement : 1f;
+                        var fontSizeRatio = GetFontSizeRatio(textSymbol, context, drawCtx);
                         var measuredWidth = ((RenderedText)textSymbol.Native).MeasuredWidth;
                         var leadPlacement = -textSymbol.Anchor.X * measuredWidth + textSymbol.Offset.X;
                         var leadDraw = (float)(-textSymbol.Anchor.X * measuredWidth * fontSizeRatio + textSymbol.Offset.X);
@@ -375,8 +388,11 @@ public class LineSymbolRenderer : ISymbolRenderer
             var iconRotation = CalcRotation(symbol.IconSymbol!.Rotation, symbol.IconSymbol!.RotationAlignment,
                 tangent, symbol.IconSymbol.KeepUpright);
 
+            // An icon fitted to text is scaled by the font size ratio like the text
+            var fontSizeRatio = GetFontSizeRatio(symbol.TextSymbol, context, drawCtx);
+
             IconLineSymbolRenderer.DrawIcon(canvas, drawCtx, symbol.IconSymbol!, drawPosition.X,
-                drawPosition.Y, iconRotation, showValidBorders);
+                drawPosition.Y, iconRotation, showValidBorders, fontSizeRatio);
         }
 
         if (placed.Text && symbol.HasText)
@@ -423,6 +439,68 @@ public class LineSymbolRenderer : ISymbolRenderer
             TextLineSymbolRenderer.DrawTextOnPath(canvas, drawCtx, textSymbol, drawContour,
                 drawPlacement!, showValidBorders, fontSizeRatio);
         }
+    }
+
+    /// <summary>
+    /// Sizes and positions an icon fitted to the text of the same line symbol
+    /// (icon-text-fit): the icon draws at the size of the measured text box plus
+    /// icon-text-fit-padding and is centered on the text box — per MapLibre a
+    /// fitted icon ignores its icon-anchor. The glyphs of the line label run
+    /// centered on the anchor along the path and their character centers sit on
+    /// the path, so the fitted icon is centered on the anchor position, shifted
+    /// along the path by the center of the text run. The measured text box
+    /// exists after the placement of the text, which shapes it.
+    /// </summary>
+    private static void ApplyTextFit(LineSymbol symbol)
+    {
+        var icon = symbol.IconSymbol;
+        var text = symbol.TextSymbol;
+
+        if (icon is not { TextFit: not IconTextFit.None } || text is null)
+        {
+            return;
+        }
+
+        if (text.Native is not RenderedText renderedText)
+        {
+            // The text was not shaped (no text field or not placed yet);
+            // the icon keeps its natural size
+            return;
+        }
+
+        var textWidth = renderedText.MeasuredWidth;
+        var textHeight = renderedText.MeasuredHeight;
+
+        var (width, height) = StretchableImage.GetFittedSize(icon.TextFit, icon.TextFitPadding,
+            textWidth, textHeight,
+            icon.Icon.Width / icon.Icon.PixelRatio * icon.Scale,
+            icon.Icon.Height / icon.Icon.PixelRatio * icon.Scale);
+
+        icon.TextFitSize = new Point(width, height);
+
+        // Center of the text run relative to the anchor position (the glyphs are
+        // centered on the anchor and sit vertically on the path)
+        var centerX = text.Offset.X + (0.5f - (float)text.Anchor.X) * textWidth;
+
+        icon.Anchor = new Point(0.5, 0.5);
+        icon.Offset = new Point(centerX, 0);
+    }
+
+    /// <summary>
+    /// Ratio of the drawn font size at the fractional zoom to the layout font
+    /// size of the tile zoom; 1 when the symbol has no text.
+    /// </summary>
+    private static float GetFontSizeRatio(TextLineSymbol? textSymbol, EvaluationContext context, EvaluationContext drawCtx)
+    {
+        if (textSymbol is null)
+        {
+            return 1f;
+        }
+
+        var fontSizePlacement = textSymbol.FontSize.Invoke(context);
+        var fontSizeDraw = textSymbol.FontSize.Invoke(drawCtx);
+
+        return fontSizePlacement > 0 ? fontSizeDraw / fontSizePlacement : 1f;
     }
 
     /// <summary>

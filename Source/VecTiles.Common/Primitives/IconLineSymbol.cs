@@ -69,14 +69,38 @@ public class IconLineSymbol : Symbol
     public bool KeepUpright { get; init; } = false;
 
     /// <summary>
-    /// Anchor of symbol given as relative position with [0..1, 0..1]
+    /// Anchor of symbol given as relative position with [0..1, 0..1].
+    /// Mutable: the placement of an icon fitted to text (icon-text-fit) centers
+    /// the icon on the text box instead.
     /// </summary>
-    public Point Anchor { get; init; } = new(0, 0);
+    public Point Anchor { get; set; } = new(0, 0);
 
     /// <summary>
-    /// Offset from point in pixels
+    /// Offset from point in pixels.
+    /// Mutable: the placement of an icon fitted to text (icon-text-fit) moves
+    /// the icon onto the text box instead.
     /// </summary>
-    public Point Offset { get; init; } = new(0, 0);
+    public Point Offset { get; set; } = new(0, 0);
+
+    /// <summary>
+    /// How the icon is scaled to fit around the text of the symbol
+    /// (icon-text-fit of the Mapbox/MapLibre Style Spec).
+    /// </summary>
+    public IconTextFit TextFit { get; init; } = IconTextFit.None;
+
+    /// <summary>
+    /// Padding around the text box when the icon is fitted to it, in pixels,
+    /// in the order [top, right, bottom, left] (icon-text-fit-padding).
+    /// </summary>
+    public IList<float> TextFitPadding { get; init; } = [0, 0, 0, 0];
+
+    /// <summary>
+    /// Fitted display size of the icon in pixels as (width, height), set by the
+    /// placement from the measured text box of the accompanying text symbol;
+    /// null draws the icon at its natural size. Mutable: the text box is only
+    /// known once the text of the symbol has been shaped.
+    /// </summary>
+    public Point? TextFitSize { get; set; }
 
     /// <summary>
     /// Function to calculate color filter to use when drawing symbol from EvaluationContext as SKColorFilter
@@ -125,6 +149,9 @@ public class IconLineSymbol : Symbol
             KeepUpright = KeepUpright,
             Anchor = Anchor,
             Offset = Offset,
+            TextFit = TextFit,
+            TextFitPadding = TextFitPadding,
+            TextFitSize = TextFitSize,
             Translate = Translate,
             ColorFilter = ColorFilter,
             Opacity = Opacity,

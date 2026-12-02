@@ -14,8 +14,10 @@ Versions correspond to the Git tags of the same name.
   with `icon-text-fit` (width/height/both) are scaled to the box of the
   text they are fitted to, with `icon-text-fit-padding`, 9-slicing the
   sprite so its corners and edges keep their aspect like in the MapLibre
-  "add a stretchable image" example. A fitted icon is centered on the text
-  box; `icon-size` does not apply to the fitted dimensions.
+  "add a stretchable image" example. This works for icons placed at points
+  and for icons placed along lines (e.g. road shields along roads). A
+  fitted icon is centered on the text box; `icon-size` does not apply to
+  the fitted dimensions.
 
 ## [0.5.0] – 2026-12-01
 

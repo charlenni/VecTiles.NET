@@ -16,10 +16,15 @@ namespace VecTiles.Renderers.Skia.Test;
 /// Tests for stretchable icons (icon-text-fit): the icon of a symbol layer is
 /// 9-sliced from the stretchable regions of its sprite and drawn at the size of
 /// the text box it is fitted to, like the MapLibre "add a stretchable image"
-/// example.
+/// example. Pixel measurements verify the fitted geometry; visual tests draw
+/// symbols with the fitted properties and compare the rendered bitmaps with the
+/// saved originals.
 /// </summary>
 public class StretchableIconTests
 {
+    private readonly string OriginalsFolder = Path.Combine(Utilities.TestFiles, "Originals");
+    private readonly string ResultsFolder = Path.Combine(Utilities.TestFiles, "Results");
+    private readonly SKFont _font = new SKFont(SKTypeface.FromFamilyName("Roboto", SKFontStyle.Bold));
     private readonly EvaluationContext _context = new(0, 1, 0);
 
     /// <summary>
@@ -275,6 +280,252 @@ public class StretchableIconTests
         Assert.NotNull(symbol);
         Assert.Equal(IconTextFit.Both, symbol!.TextFit);
         Assert.Equal(new float[] { 4, 4, 4, 4 }, symbol.TextFitPadding);
+    }
+
+    /// <summary>
+    /// Draws the point icon with the given text fit and fitted size and compares
+    /// the result with the original image.
+    /// </summary>
+    /// <param name="fit">The <see cref="IconTextFit" /> mode of the icon.</param>
+    /// <param name="width">The fitted width in pixels (unused for height and none fits).</param>
+    /// <param name="height">The fitted height in pixels (unused for width and none fits).</param>
+    [Theory]
+    [InlineData(IconTextFit.None, 0, 0)]
+    [InlineData(IconTextFit.Both, 60, 40)]
+    [InlineData(IconTextFit.Width, 60, 16)]
+    [InlineData(IconTextFit.Height, 16, 40)]
+    public void TextFitTest(IconTextFit fit, float width, float height)
+    {
+        var symbol = new IconPointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0), CreateStretchableSprite())
+        {
+            Anchor = new Point(0.5, 0.5),
+            TextFit = fit,
+            TextFitSize = fit == IconTextFit.None ? null : new Point(width, height),
+        };
+
+        Assert.True(DrawAndCompare(symbol, fit switch
+        {
+            IconTextFit.None => "Icon-TextFit-None.png",
+            IconTextFit.Both => $"Icon-TextFit-Both-{width}x{height}.png",
+            IconTextFit.Width => $"Icon-TextFit-Width-{width}.png",
+            _ => $"Icon-TextFit-Height-{height}.png"
+        }));
+    }
+
+    /// <summary>
+    /// Draws the point icon fitted to text with an icon-size of 2 and compares
+    /// the result with the original image: per MapLibre, icon-size does not
+    /// apply to the fitted dimensions, so the icon draws at its fitted size.
+    /// </summary>
+    [Fact]
+    public void TextFitWithScaleTest()
+    {
+        var symbol = new IconPointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0), CreateStretchableSprite())
+        {
+            Anchor = new Point(0.5, 0.5),
+            TextFit = IconTextFit.Both,
+            TextFitSize = new Point(60, 40),
+            Scale = 2f,
+        };
+
+        Assert.True(DrawAndCompare(symbol, "Icon-TextFit-Both-60x40-2scale.png"));
+    }
+
+    /// <summary>
+    /// Draws the line icon fitted to text at the given rotation along the line
+    /// and compares the result with the original image.
+    /// </summary>
+    /// <param name="rotation">The rotation of the icon along the line in degrees.</param>
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(45f)]
+    [InlineData(90f)]
+    public void TextFitLineTest(float rotation)
+    {
+        var symbol = new IconLineSymbol(new Tile(0, 0, 0), 0,
+            new LineString(new[] { new Coordinate(0, 0), new Coordinate(300, 0) }), CreateStretchableSprite())
+        {
+            Anchor = new Point(0.5, 0.5),
+            TextFit = IconTextFit.Both,
+            TextFitSize = new Point(60, 40),
+        };
+
+        Assert.True(DrawAndCompareLineIcon(symbol, rotation,
+            $"Icon-TextFitLine-Both-60x40-{rotation}.png"));
+    }
+
+    /// <summary>
+    /// Draws a complete point symbol (icon fitted to text and its label) with
+    /// the placement of the renderer and compares the result with the original
+    /// image, like a style layer with icon-text-fit and icon-text-fit-padding.
+    /// </summary>
+    [Fact]
+    public void TextFitPlacementTest()
+    {
+        var icon = new IconPointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0), CreateStretchableSprite())
+        {
+            TextFit = IconTextFit.Both,
+            TextFitPadding = [4f, 4f, 4f, 4f],
+        };
+        var text = new TextPointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0), "Munich")
+        {
+            Anchor = new Point(0.5, 0.5),
+            Padding = 0,
+            FontNames = new[] { "Roboto" },
+            FontSize = ctx => 12,
+            MaxWidth = (ctx, fs) => 200
+        };
+        var symbol = new PointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0), icon, text);
+
+        Assert.True(DrawAndComparePlacement(symbol, "Icon-TextFit-Placement-Munich.png"));
+    }
+
+    /// <summary>
+    /// Draws a complete line symbol (icon fitted to the line label) with the
+    /// placement of the renderer and compares the result with the original
+    /// image, like a road shield style layer with icon-text-fit.
+    /// </summary>
+    [Fact]
+    public void TextFitLinePlacementTest()
+    {
+        // The line is centered on the canvas, so the label placed at the path
+        // center (spacing 0) sits at the center of the bitmap
+        var line = new LineString(new[] { new Coordinate(-100, 0), new Coordinate(100, 0) });
+        var icon = new IconLineSymbol(new Tile(0, 0, 0), 0, line, CreateStretchableSprite())
+        {
+            TextFit = IconTextFit.Both,
+            TextFitPadding = [4f, 4f, 4f, 4f],
+        };
+        var text = new TextLineSymbol(new Tile(0, 0, 0), 0, line, "Munich")
+        {
+            Anchor = new Point(0.5, 0.5),
+            Padding = 0,
+            FontNames = new[] { "Roboto" },
+            FontSize = ctx => 12,
+            Color = ctx => Colors.Black,
+            HaloColor = ctx => Colors.Empty,
+            HaloBlur = ctx => 0,
+            HaloWidth = ctx => 0,
+        };
+        var symbol = new LineSymbol(new Tile(0, 0, 0), 0, line, icon, text)
+        {
+            // One label centered on the line instead of the distributed anchors
+            Spacing = 0
+        };
+
+        Assert.True(DrawAndComparePlacement(symbol, "Icon-TextFitLine-Placement-Munich.png"));
+    }
+
+    /// <summary>
+    /// Prepares a 201x201 canvas centered at (100, 100) with the compass lines
+    /// of the icon visual tests, draws the point icon at the center and compares
+    /// the result with the original image.
+    /// </summary>
+    private bool DrawAndCompare(IconPointSymbol symbol, string filename)
+    {
+        var bitmap = Utilities.CreateBitmap(201, 201);
+        var canvas = new SKCanvas(bitmap);
+
+        canvas.Clear(SKColors.LightGray);
+        canvas.Translate(100, 100);
+        DrawCompass(canvas);
+
+        IconPointSymbolRenderer.CheckForSpace(canvas, _context, symbol, new Quadtree<ISymbol>(), 0, 0, false);
+        IconPointSymbolRenderer.DrawIcon(canvas, _context, symbol, 0, 0);
+
+        Utilities.SaveAndDestroyBitmap(bitmap, Path.Combine(ResultsFolder, filename));
+
+        return Utilities.CompareBitmaps(Path.Combine(ResultsFolder, filename),
+            Path.Combine(OriginalsFolder, filename));
+    }
+
+    /// <summary>
+    /// Prepares a 201x201 canvas centered at (100, 100) with the compass lines
+    /// of the icon visual tests, draws the line icon rotated along its line at
+    /// the center and compares the result with the original image.
+    /// </summary>
+    private bool DrawAndCompareLineIcon(IconLineSymbol symbol, float rotation, string filename)
+    {
+        var bitmap = Utilities.CreateBitmap(201, 201);
+        var canvas = new SKCanvas(bitmap);
+
+        canvas.Clear(SKColors.LightGray);
+        canvas.Translate(100, 100);
+        DrawCompass(canvas);
+
+        IconLineSymbolRenderer.CheckForSingleSpace(canvas, _context,
+            CreateLinePath(), 100f, symbol, new Quadtree<ISymbol>(), 0, 0, false);
+        IconLineSymbolRenderer.DrawIcon(canvas, _context, symbol, 0, 0, rotation);
+
+        Utilities.SaveAndDestroyBitmap(bitmap, Path.Combine(ResultsFolder, filename));
+
+        return Utilities.CompareBitmaps(Path.Combine(ResultsFolder, filename),
+            Path.Combine(OriginalsFolder, filename));
+    }
+
+    /// <summary>
+    /// Prepares a 201x201 canvas centered at (100, 100) with the compass lines
+    /// of the icon visual tests, places and draws the complete symbol with the
+    /// placement of the renderer and compares the result with the original
+    /// image.
+    /// </summary>
+    private bool DrawAndComparePlacement(ISymbol symbol, string filename)
+    {
+        var bitmap = Utilities.CreateBitmap(201, 201);
+        var canvas = new SKCanvas(bitmap);
+
+        canvas.Clear(SKColors.LightGray);
+        canvas.Translate(100, 100);
+        DrawCompass(canvas);
+
+        var tree = new Quadtree<ISymbol>();
+
+        if (symbol is PointSymbol)
+        {
+            PointSymbolRenderer.Draw(canvas, _context, symbol, ref tree, (x, y) => (x, y), 0);
+        }
+        else
+        {
+            LineSymbolRenderer.Draw(canvas, _context, symbol, ref tree, (x, y) => (x, y), 0);
+        }
+
+        Utilities.SaveAndDestroyBitmap(bitmap, Path.Combine(ResultsFolder, filename));
+
+        return Utilities.CompareBitmaps(Path.Combine(ResultsFolder, filename),
+            Path.Combine(OriginalsFolder, filename));
+    }
+
+    /// <summary>
+    /// Draws the compass cross and cardinal direction letters of the icon
+    /// visual tests (same style as <see cref="IconPointSymbolTests" />).
+    /// </summary>
+    private void DrawCompass(SKCanvas canvas)
+    {
+        using var linePaint = new SKPaint { Color = SKColors.DarkMagenta };
+        using var textPaint = new SKPaint { Color = SKColors.DarkMagenta };
+
+        canvas.DrawLine(new SKPoint(0, -101), new SKPoint(0, 101), linePaint);
+        canvas.DrawText("N", new SKPoint(5, -89), SKTextAlign.Left, _font, textPaint);
+        canvas.DrawText("S", new SKPoint(-5, 98), SKTextAlign.Right, _font, textPaint);
+
+        linePaint.Color = SKColors.Magenta;
+
+        canvas.DrawLine(new SKPoint(-101, 0), new SKPoint(101, 0), linePaint);
+        canvas.DrawText("W", new SKPoint(-98, -5), SKTextAlign.Left, _font, textPaint);
+        canvas.DrawText("E", new SKPoint(97, 15), SKTextAlign.Right, _font, textPaint);
+    }
+
+    /// <summary>
+    /// Creates the horizontal line path of the line icon visual tests through
+    /// the canvas center (world coordinates of the identity converter).
+    /// </summary>
+    private static SKPath CreateLinePath()
+    {
+        var path = new SKPath();
+        path.MoveTo(-150, 0);
+        path.LineTo(150, 0);
+
+        return path;
     }
 
     /// <summary>

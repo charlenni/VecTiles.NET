@@ -87,9 +87,9 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
     // Do NOT call this from instance Dispose() -- other instances
     // would break.
     /// <summary>
-    /// Disposes the dash and pattern shaders created by this instance, the
-    /// dash texture image and the runtime effect. The shared white shader
-    /// stays alive for other instances.
+    /// Disposes the dash and pattern shaders created by this instance and the
+    /// dash texture image. The shared white shader and the shared runtime
+    /// effect stay alive for other instances.
     /// </summary>
     public void Dispose()
     {
@@ -99,19 +99,33 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
             _dashShader.Dispose();
         _dashImage?.Dispose();   // only if this instance created it (see below)
         _patternShader?.Dispose();
-        _effect.Dispose();
+        // The runtime effect is shared between all instances (see _sharedEffect)
+        // and disposed via DisposeSharedResources() only.
     }
 
     /// <summary>
-    /// Disposes the shared static white shader image when it was created
-    /// (e.g. in tests). Do not call it from instance Dispose().
+    /// Disposes the shared static white shader image and the shared runtime
+    /// effect when they were created (e.g. in tests). Do not call it from
+    /// instance Dispose(): other instances still use them.
     /// </summary>
     public static void DisposeSharedResources()
     {
-        if (_whiteShader.IsValueCreated) 
+        if (_whiteShader.IsValueCreated)
             _whiteShader.Value.Dispose();
+        if (_sharedEffect.IsValueCreated)
+            _sharedEffect.Value.Dispose();
     }
     
+    // One shared SKRuntimeEffect for all line shaders. SkiaSharp keeps a managed
+    // copy of every uniform name per effect (created by native marshaling, not
+    // interned), so an effect per renderer instance would duplicate every
+    // uniform name for every rendered tile. The effect is immutable after
+    // creation; creating shaders from it is safe from concurrent renderers.
+    private static readonly Lazy<SKRuntimeEffect> _sharedEffect =
+        new(() => SKRuntimeEffect.CreateShader(SkSl, out string? err)
+                  ?? throw new InvalidOperationException($"SkSL error: {err}"),
+            LazyThreadSafetyMode.ExecutionAndPublication);
+
     /// <summary>
     /// Creates the shader. Pass dashOn &lt;= 0 (or leave at 0) for a solid
     /// line; otherwise dashOn/dashOff/phase are the dash pattern in pixels,
@@ -119,9 +133,7 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
     /// </summary>
     public static LineShader Create(float maxWidth)
     {
-        var effect = SKRuntimeEffect.CreateShader(LineShader.SkSl, out string? err)
-                  ?? throw new InvalidOperationException($"SkSL error: {err}");
-        var shader = new LineShader(effect, maxWidth);
+        var shader = new LineShader(_sharedEffect.Value, maxWidth);
 
         return shader;
     }

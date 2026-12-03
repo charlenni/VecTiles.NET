@@ -72,12 +72,14 @@ public class FillShader(SKRuntimeEffect effect) : IDisposable
     }
 
     /// <summary>
-    /// Disposes the shared white shader when it was created, e.g. on
-    /// application shutdown. Do not call it from instance Dispose().
+    /// Disposes the shared white shader and the shared runtime effect when they
+    /// were created, e.g. on application shutdown. Do not call it from instance
+    /// Dispose(): other instances still use them.
     /// </summary>
     public static void DisposeSharedResources()
     {
         if (_whiteShader.IsValueCreated) _whiteShader.Value.Dispose();
+        if (_sharedEffect.IsValueCreated) _sharedEffect.Value.Dispose();
     }
 
     // Cache the child shader per sprite: ToShader() allocates a new GPU
@@ -85,15 +87,23 @@ public class FillShader(SKRuntimeEffect effect) : IDisposable
     private ISprite? _lastSprite;
     private SKShader? _spriteShader;
 
+    // One shared SKRuntimeEffect for all fill shaders. SkiaSharp keeps a managed
+    // copy of every uniform name per effect (created by native marshaling, not
+    // interned), so an effect per renderer instance would duplicate every
+    // uniform name for every rendered tile. The effect is immutable after
+    // creation; creating shaders from it is safe from concurrent renderers.
+    private static readonly Lazy<SKRuntimeEffect> _sharedEffect =
+        new(() => SKRuntimeEffect.CreateShader(SkSl, out string? err)
+                  ?? throw new InvalidOperationException($"SkSL error: {err}"),
+            LazyThreadSafetyMode.ExecutionAndPublication);
+
     /// <summary>
     /// Creates the shader. One effect handles solid and textured fills;
     /// the mode is chosen per Update call without re-tessellating.
     /// </summary>
     public static FillShader Create()
     {
-        var effect = SKRuntimeEffect.CreateShader(FillShader.SkSl, out string? err)
-                  ?? throw new InvalidOperationException($"SkSL error: {err}");
-        return new FillShader(effect);
+        return new FillShader(_sharedEffect.Value);
     }
 
     /// <summary>Solid color fill.</summary>
@@ -172,7 +182,8 @@ public class FillShader(SKRuntimeEffect effect) : IDisposable
     public void Dispose()
     {
         // Sprite images are owned by the sprites, not by this shader.
+        // The runtime effect is shared between all instances (see
+        // _sharedEffect) and disposed via DisposeSharedResources() only.
         _spriteShader?.Dispose();
-        _effect.Dispose();
     }
 }

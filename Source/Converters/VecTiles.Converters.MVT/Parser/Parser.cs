@@ -43,6 +43,8 @@ public static class Parser
         // Get tile information from Pbf format
         var pbfTile = Serializer.Deserialize<PbfTile>(data);
 
+        InternLayerStrings(pbfTile);
+
         // Create a new VectorTile to hold the parsed data
         var vectorTile = new VectorTile(pbfTile.Layers.Count)
         {
@@ -140,6 +142,34 @@ public static class Parser
         }
 
         return vectorTile;
+    }
+
+    /// <summary>
+    /// Replaces the tag keys and layer names of a deserialized tile by interned
+    /// strings. The protobuf decoder creates a fresh string for every key of every
+    /// tile, but the vocabulary of tag names and layer names is small and shared
+    /// by all features, which shows up as massive string duplication in memory
+    /// (attribute tables of all retained features reference their tile's copy).
+    /// Attribute values are intentionally not interned: they are unbounded.
+    /// </summary>
+    private static void InternLayerStrings(PbfTile? pbfTile)
+    {
+        if (pbfTile?.Layers == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < pbfTile.Layers.Count; i++)
+        {
+            var pbfLayer = pbfTile.Layers[i];
+            pbfLayer.Name = string.Intern(pbfLayer.Name);
+
+            var keys = pbfLayer.Keys;
+            for (int j = 0; j < keys.Count; j++)
+            {
+                keys[j] = string.Intern(keys[j]);
+            }
+        }
     }
 
     private static IFeature? ParseFeature(PbfFeature pbfFeature, string layerName, List<string> keys, List<PbfValue> values, Overzoom overzoom)

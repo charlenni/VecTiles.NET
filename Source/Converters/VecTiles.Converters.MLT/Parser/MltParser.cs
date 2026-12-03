@@ -103,7 +103,10 @@ public static class MltParser
         bool isIdentity, Dictionary<string, Layer>? layersByName, VectorTile vectorTile)
     {
         var reader = new MltReader(body);
-        var name = reader.String();
+
+        // The layer name is used as the key of the attributes of all features of
+        // the layer; every tile would otherwise carry its own copy of it
+        var name = string.Intern(reader.String());
         var extent = (uint)reader.Varint();
         var columnCount = (long)reader.Varint();
         var metas = ReadColumnMetas(reader, columnCount);
@@ -282,7 +285,9 @@ public static class MltParser
             string? name = null;
             if (type is not (0 or 1 or 2 or 3 or 4))
             {
-                name = reader.String();
+                // The column name is used as the key of the attributes of all features
+                // of the column; every tile would otherwise carry its own copy of it
+                name = string.Intern(reader.String());
             }
 
             var children = new List<ColumnMeta>();
@@ -292,7 +297,7 @@ public static class MltParser
                 for (var c = 0; c < childCount; c++)
                 {
                     var childType = reader.Byte();
-                    var childName = reader.String();
+                    var childName = string.Intern(reader.String());
                     children.Add(new ColumnMeta(childType, childName, []));
                 }
             }

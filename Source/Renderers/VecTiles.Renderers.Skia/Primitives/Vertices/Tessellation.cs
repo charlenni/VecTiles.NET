@@ -165,11 +165,43 @@ public static class Tessellation
         List<SKPoint> pos, List<SKPoint> uv, bool closedRing = false,
         float roundLimit = float.PositiveInfinity)
     {
+        // Shorter inputs emit no geometry (the callers skip them before);
+        // the rented arrays below require at least one segment
+        if (pts.Length < 2) return;
+
+        // Rented from the pool: tessellation runs for every line of every
+        // tile, so per-line heap arrays would pile up as GC churn
+        var normals = ArrayPool<PointF>.Shared.Rent(pts.Length - 1);
+        var cumLen = ArrayPool<float>.Shared.Rent(pts.Length);
+        try
+        {
+            TessellatePolylineCore(pts, hw, startCap, endCap,
+                join, miterLimit, normals, cumLen, pos, uv, closedRing, roundLimit);
+        }
+        finally
+        {
+            ArrayPool<PointF>.Shared.Return(normals);
+            ArrayPool<float>.Shared.Return(cumLen);
+        }
+    }
+
+    /// <summary>
+    /// Expands ONE polyline into the vertex lists, using the pooled arrays
+    /// of <see cref="TessellatePolyline"/>: normals must be at least
+    /// pts.Length - 1, cumLen at least pts.Length long.
+    /// </summary>
+    private static void TessellatePolylineCore(
+        PointF[] pts, float hw,
+        StrokeCap startCap, StrokeCap endCap,
+        StrokeJoin join, float miterLimit,
+        PointF[] normals, float[] cumLen,
+        List<SKPoint> pos, List<SKPoint> uv, bool closedRing,
+        float roundLimit)
+    {
         int pointCount = pts.Length;
 
         // --- 1. Per-segment normals -----------------------------------
         //    n_i = perpendicular to (p_{i+1} - p_i), normalized to length 1
-        var normals = new PointF[pointCount - 1];
         for (int i = 0; i < pointCount - 1; i++)
         {
             var d = new PointF(pts[i + 1].X - pts[i].X, pts[i + 1].Y - pts[i].Y);
@@ -184,7 +216,8 @@ public static class Tessellation
         //    (in pixels). cumLen[0] = 0. This makes the dash pattern a
         //    pure uniform: dash on/off lengths and phase can change at
         //    runtime WITHOUT re-tessellating the mesh.
-        var cumLen = new float[pointCount];
+        // Rented arrays are not zero-initialized: the loop below starts at i = 1
+        cumLen[0] = 0f;
         for (int i = 1; i < pointCount; i++)
         {
             float dx = pts[i].X - pts[i - 1].X;
@@ -287,51 +320,55 @@ public static class Tessellation
             // on the own inner offset edge -> u = sigma (= +-1); the
             // corner has u = 0. All start points carry v = cumLen[i]
             // (same convention as joins/caps: points "belong" to their
-            // corner).
-            var startPts = new List<(PointF P, float U)>(3);
+            // corner). Stack-allocated: at most three entries, and this
+            // runs per segment of every line of every tile.
+            Span<(PointF P, float U)> startPts = stackalloc (PointF P, float U)[3];
+            int startCount = 0;
             if (startTrimmed)
             {
                 if (sSign > 0f)     // inner side = +n: startL is outside
                 {
-                    startPts.Add((Sub(segmentStart, edgeOffset), -1f));
-                    startPts.Add((segmentStart, 0f));
-                    startPts.Add((sMiter, sSign));
+                    startPts[startCount++] = (Sub(segmentStart, edgeOffset), -1f);
+                    startPts[startCount++] = (segmentStart, 0f);
+                    startPts[startCount++] = (sMiter, sSign);
                 }
                 else                // inner side = -n: startR is outside
                 {
-                    startPts.Add((sMiter, sSign));
-                    startPts.Add((segmentStart, 0f));
-                    startPts.Add((Add(segmentStart, edgeOffset), 1f));
+                    startPts[startCount++] = (sMiter, sSign);
+                    startPts[startCount++] = (segmentStart, 0f);
+                    startPts[startCount++] = (Add(segmentStart, edgeOffset), 1f);
                 }
             }
             else
             {
-                startPts.Add((Sub(segmentStart, edgeOffset), -1f));
-                startPts.Add((Add(segmentStart, edgeOffset), 1f));
+                startPts[startCount++] = (Sub(segmentStart, edgeOffset), -1f);
+                startPts[startCount++] = (Add(segmentStart, edgeOffset), 1f);
             }
 
             // End edge (point, u), also u-ascending (appended reversed
-            // below), v = cumLen[i + 1].
-            var endPts = new List<(PointF P, float U)>(3);
+            // below), v = cumLen[i + 1]. Stack-allocated: at most three
+            // entries.
+            Span<(PointF P, float U)> endPts = stackalloc (PointF P, float U)[3];
+            int endCount = 0;
             if (endTrimmed)
             {
                 if (eSign > 0f)
                 {
-                    endPts.Add((Sub(segmentEnd, edgeOffset), -1f));
-                    endPts.Add((segmentEnd, 0f));
-                    endPts.Add((eMiter, eSign));
+                    endPts[endCount++] = (Sub(segmentEnd, edgeOffset), -1f);
+                    endPts[endCount++] = (segmentEnd, 0f);
+                    endPts[endCount++] = (eMiter, eSign);
                 }
                 else
                 {
-                    endPts.Add((eMiter, eSign));
-                    endPts.Add((segmentEnd, 0f));
-                    endPts.Add((Add(segmentEnd, edgeOffset), 1f));
+                    endPts[endCount++] = (eMiter, eSign);
+                    endPts[endCount++] = (segmentEnd, 0f);
+                    endPts[endCount++] = (Add(segmentEnd, edgeOffset), 1f);
                 }
             }
             else
             {
-                endPts.Add((Sub(segmentEnd, edgeOffset), -1f));
-                endPts.Add((Add(segmentEnd, edgeOffset), 1f));
+                endPts[endCount++] = (Sub(segmentEnd, edgeOffset), -1f);
+                endPts[endCount++] = (Add(segmentEnd, edgeOffset), 1f);
             }
 
             // v: the quad's OWN along coordinate for EVERY vertex, including
@@ -341,14 +378,17 @@ public static class Tessellation
             // lengths). The v "crack" along the trim edge is intentional
             // (matches Skia's butt-cut dash behaviour at corners).
             var direct = Normalize(Sub(segmentEnd, segmentStart));
-            var cycle = new List<(PointF P, float U, float V)>(6);
-            foreach (var (p, u) in startPts)
-                cycle.Add((p, u, cumLen[i] + Dot(Sub(p, segmentStart), direct)));
-            for (int k = endPts.Count - 1; k >= 0; k--)
-                cycle.Add((endPts[k].P, endPts[k].U,
-                    cumLen[i] + Dot(Sub(endPts[k].P, segmentStart), direct)));
+            // Stack-allocated: at most 3 start + 3 end points
+            Span<(PointF P, float U, float V)> cycle = stackalloc (PointF P, float U, float V)[6];
+            int cycleCount = 0;
+            for (int k = 0; k < startCount; k++)
+                cycle[cycleCount++] = (startPts[k].P, startPts[k].U,
+                    cumLen[i] + Dot(Sub(startPts[k].P, segmentStart), direct));
+            for (int k = endCount - 1; k >= 0; k--)
+                cycle[cycleCount++] = (endPts[k].P, endPts[k].U,
+                    cumLen[i] + Dot(Sub(endPts[k].P, segmentStart), direct));
             // Fan-triangulate the convex polygon from the first vertex:
-            for (int k = 1; k + 1 < cycle.Count; k++)
+            for (int k = 1; k + 1 < cycleCount; k++)
                 AddDistanceTri(
                     cycle[0].P, cycle[0].U, cycle[k].P, cycle[k].U,
                     cycle[k + 1].P, cycle[k + 1].U,

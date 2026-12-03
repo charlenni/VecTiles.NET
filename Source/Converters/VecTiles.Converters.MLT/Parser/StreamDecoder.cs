@@ -36,31 +36,40 @@ internal static class StreamDecoder
         {
             case LogicalRle:
             {
-                var words = DecodeWords(stream, wordBytes);
-                var values = ExpandRuns(stream, words);
+                var values = ExpandRuns(stream, DecodeWords(stream, wordBytes));
                 if (signed)
-                    values = [.. values.Select(v => MltReader.ZigZagDecode((ulong)v))];
+                {
+                    for (var i = 0; i < values.Length; i++)
+                        values[i] = MltReader.ZigZagDecode((ulong)values[i]);
+                }
+
                 return values;
             }
 
             case LogicalDeltaRle:
             {
-                var words = DecodeWords(stream, wordBytes);
-                var deltas = ExpandRuns(stream, words).Select(v => MltReader.ZigZagDecode((ulong)v));
-                return PrefixSum(deltas);
+                var values = ExpandRuns(stream, DecodeWords(stream, wordBytes));
+                for (var i = 0; i < values.Length; i++)
+                    values[i] = MltReader.ZigZagDecode((ulong)values[i]);
+                PrefixSum(values);
+                return values;
             }
 
             case LogicalDelta:
             {
                 var words = DecodeWords(stream, wordBytes);
-                return PrefixSum(words.Select(w => MltReader.ZigZagDecode(w)));
+                var values = new long[words.Length];
+                for (var i = 0; i < words.Length; i++)
+                    values[i] = MltReader.ZigZagDecode(words[i]);
+                PrefixSum(values);
+                return values;
             }
 
             case LogicalComponentwiseDelta:
             {
                 // The words are interleaved (x, y) coordinate deltas; the x and y
                 // predecessors are separate and both start at 0
-                var words = DecodeWords(stream, wordBytes).Select(MltReader.ZigZagDecode).ToArray();
+                var words = DecodeWords(stream, wordBytes);
                 var values = new long[words.Length];
                 long x = 0;
                 long y = 0;
@@ -68,12 +77,12 @@ internal static class StreamDecoder
                 {
                     if ((i & 1) == 0)
                     {
-                        x += words[i];
+                        x += MltReader.ZigZagDecode(words[i]);
                         values[i] = x;
                     }
                     else
                     {
-                        y += words[i];
+                        y += MltReader.ZigZagDecode(words[i]);
                         values[i] = y;
                     }
                 }
@@ -107,9 +116,19 @@ internal static class StreamDecoder
             case LogicalNone:
             {
                 var words = DecodeWords(stream, wordBytes);
+                var values = new long[words.Length];
                 if (signed)
-                    return [.. words.Select(MltReader.ZigZagDecode)];
-                return [.. words.Select(w => (long)w)];
+                {
+                    for (var i = 0; i < words.Length; i++)
+                        values[i] = MltReader.ZigZagDecode(words[i]);
+                }
+                else
+                {
+                    for (var i = 0; i < words.Length; i++)
+                        values[i] = (long)words[i];
+                }
+
+                return values;
             }
 
             default:
@@ -154,10 +173,10 @@ internal static class StreamDecoder
             return doubles;
         }
 
-        var floats = new float[stream.NumValues];
+        var floats = new double[stream.NumValues];
         for (var i = 0; i < stream.NumValues; i++)
             floats[i] = BitConverter.UInt32BitsToSingle(BitConverter.ToUInt32(stream.Payload, i * 4));
-        return [.. floats.Select(f => (double)f)];
+        return floats;
     }
 
     /// <summary>
@@ -192,34 +211,34 @@ internal static class StreamDecoder
         if (words.Length < 2 * runs)
             throw new InvalidDataException($"RLE stream holds {words.Length} words for {runs} runs");
 
-        var values = new List<long>((int)expected);
+        var values = new long[expected];
+        var count = 0;
         for (var i = 0; i < runs; i++)
         {
             var runLength = (long)words[i];
             var value = (long)words[runs + i];
+            if (runLength < 0 || count + runLength > expected)
+                throw new InvalidDataException($"RLE stream expands beyond {expected} values");
             for (var j = 0; j < runLength; j++)
-                values.Add(value);
+                values[count++] = value;
         }
 
-        if (values.Count != expected)
-            throw new InvalidDataException($"RLE stream expands to {values.Count} values, {expected} expected");
-        return [.. values];
+        if (count != expected)
+            throw new InvalidDataException($"RLE stream expands to {count} values, {expected} expected");
+        return values;
     }
 
     /// <summary>
-    /// Sums up ZigZag decoded deltas to values; the first predecessor is 0.
+    /// Sums up ZigZag decoded deltas to values in place; the first predecessor is 0.
     /// </summary>
-    private static long[] PrefixSum(IEnumerable<long> deltas)
+    private static void PrefixSum(long[] deltas)
     {
-        var values = new List<long>();
         long sum = 0;
-        foreach (var delta in deltas)
+        for (var i = 0; i < deltas.Length; i++)
         {
-            sum += delta;
-            values.Add(sum);
+            sum += deltas[i];
+            deltas[i] = sum;
         }
-
-        return [.. values];
     }
 
     /// <summary>

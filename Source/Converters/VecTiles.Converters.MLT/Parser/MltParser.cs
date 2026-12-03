@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using NetTopologySuite.Features;
 using NetTopologySuite.Geometries;
 using VecTiles.Common.Interfaces;
@@ -52,7 +53,7 @@ public static class MltParser
         var layersByName = isIdentity ? null : new Dictionary<string, Layer>();
 
         var vectorTile = new VectorTile { TileId = requestedTile.Id };
-        var reader = new MltReader(data.ToArray());
+        var reader = new MltReader(TryGetArray(data) ?? data.ToArray());
 
         // A tile is a sequence of frames, each a varint size, a tag byte and a body;
         // frames with the layer tag hold a layer
@@ -78,6 +79,19 @@ public static class MltParser
         }
 
         return vectorTile;
+    }
+
+    /// <summary>
+    /// Returns the array behind the memory when the memory wraps an array exactly, so the
+    /// tile data can be read without a copy.
+    /// </summary>
+    private static byte[]? TryGetArray(ReadOnlyMemory<byte> data)
+    {
+        return MemoryMarshal.TryGetArray(data, out var segment) &&
+               segment.Offset == 0 &&
+               segment.Count == data.Length
+            ? segment.Array
+            : null;
     }
 
     /// <summary>
@@ -191,7 +205,7 @@ public static class MltParser
                     continue;
                 }
 
-                var value = column.Values[i];
+                var value = column.GetValue(i);
                 if (value != null)
                 {
                     attributes.Add(column.Name, value);
@@ -246,9 +260,13 @@ public static class MltParser
 
     /// <summary>
     /// One decoded attribute column: its name, the presence bits of a nullable column and
-    /// the values.
+    /// the values. The values are held in a typed array of their column type; boxing to
+    /// object happens only when a value is written to the attributes of a feature.
     /// </summary>
-    private sealed record AttributeColumn(string Name, bool[]? Present, object?[] Values);
+    private sealed record AttributeColumn(string Name, bool[]? Present, Array Values)
+    {
+        public object? GetValue(int index) => Values.GetValue(index);
+    }
 
     private sealed record ColumnMeta(int Type, string? Name, List<ColumnMeta> Children);
 
@@ -389,36 +407,29 @@ public static class MltParser
         }
 
         var data = MltStream.Read(reader, boolean: meta.Type is 10 or 11);
-        object?[] values;
+        Array values;
         switch (meta.Type)
         {
             case 10 or 11: // Bool
-                values = [.. StreamDecoder.DecodeBooleanStream(data).Select(b => (object?)b)];
+                values = StreamDecoder.DecodeBooleanStream(data);
                 break;
 
             case 16 or 17: // Int32
-                values = [.. StreamDecoder.DecodeIntegerStream(data, signed: true).Select(v => (object?)v)];
-                break;
-
             case 18 or 19: // UInt32
-                values = [.. StreamDecoder.DecodeIntegerStream(data).Select(v => (object?)v)];
-                break;
-
             case 20 or 21: // Int64
-                values = [.. StreamDecoder.DecodeIntegerStream(data, signed: true, 8).Select(v => (object?)v)];
-                break;
-
             case 22 or 23: // UInt64
-                values = [.. StreamDecoder.DecodeIntegerStream(data, signed: false, 8).Select(v => (object?)v)];
+                values = StreamDecoder.DecodeIntegerStream(data,
+                    signed: meta.Type is 16 or 17 or 20 or 21,
+                    meta.Type is 20 or 21 or 22 or 23 ? 8 : 4);
                 break;
 
             case 24 or 25: // Float
-                values = [.. StreamDecoder.DecodeFloatStream(data, doublePrecision: false).Select(v => (object?)v)];
+            case 26 or 27: // Double
+                values = StreamDecoder.DecodeFloatStream(data, doublePrecision: meta.Type is 26 or 27);
                 break;
 
-            default: // 26 or 27, Double
-                values = [.. StreamDecoder.DecodeFloatStream(data, doublePrecision: true).Select(v => (object?)v)];
-                break;
+            default:
+                throw new InvalidDataException($"Unassigned MLT scalar column type {meta.Type}");
         }
 
         return new AttributeColumn(meta.Name!, present, values);

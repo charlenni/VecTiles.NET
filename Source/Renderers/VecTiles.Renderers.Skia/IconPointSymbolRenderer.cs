@@ -43,9 +43,13 @@ public class IconPointSymbolRenderer : ISymbolRenderer
         // icon blended with the alpha of another concurrently drawn symbol
         using var paint = new SKPaint { IsAntialias = true };
         paint.Color = SKColors.White.WithAlpha((byte)(symbol.Opacity?.Invoke(context) * 255 ?? 255));
-        paint.ColorFilter = symbol.ColorFilter != null
+        // The filter is kept in a local: it is replaced when the icon is an
+        // SDF icon (see SdfIconPaint.Configure) and disposed after the draw,
+        // so it does not end up in the finalizer queue
+        var colorFilter = symbol.ColorFilter != null
             ? SKColorFilter.CreateColorMatrix(symbol.ColorFilter(context))
             : null;
+        paint.ColorFilter = colorFilter;
 
         // An SDF icon (sprite JSON "sdf") draws with its icon-color and, when
         // the halo width is set, a halo beneath the fill
@@ -201,6 +205,16 @@ public class IconPointSymbolRenderer : ISymbolRenderer
         }
 
         canvas.Restore();
+
+        // SkiaSharp does not release the color filters with the paint, so one
+        // or two filters per drawn icon would pile up in the finalizer queue
+        if (!ReferenceEquals(paint.ColorFilter, colorFilter))
+        {
+            colorFilter?.Dispose();
+        }
+
+        paint.ColorFilter?.Dispose();
+        haloPaint?.ColorFilter?.Dispose();
 
         if (showValidBorders)
         {

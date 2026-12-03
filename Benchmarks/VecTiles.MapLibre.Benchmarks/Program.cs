@@ -19,6 +19,6 @@ switch (suite)
         BenchmarkRunner.Run<ConverterBenchmarks>(args: benchmarkArgs);
         break;
     default:
-        BenchmarkRunner.Run<RenderBenchmarks>(args: benchmarkArgs);
+        BenchmarkRunner.Run<ConverterBenchmarks>(args: benchmarkArgs);
         break;
 }

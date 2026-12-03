@@ -1,93 +1,99 @@
 ﻿using BenchmarkDotNet.Attributes;
-using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
+using VecTiles.Converters.MLT;
 using VecTiles.Converters.MVT;
 using VecTiles.DataSources.MbTiles;
-using VecTiles.Renderers.Common;
-using VecTiles.Styles.MapLibre;
+using VecTiles.DataSources.PmTiles;
 
 namespace VecTiles.MapLibre.Benchmarks;
 
 /// <summary>
-/// Benchmarks for MVT vector tile conversion: reads raw vector
-/// tiles from an MBTiles data source at several zoom levels and converts them
-/// with an <see cref="MvtTileConverter"/> into transcoded <c>VectorTile</c>s.
+/// Benchmarks comparing MVT and MLT vector tile conversion: reads the same
+/// Zuerich tiles as raw MVT from an OpenMapTiles MBTiles container and as raw
+/// MLT from a MapLibre Tiles PMTiles container in the global setup and converts
+/// them with the <see cref="MvtTileConverter"/> and the <see cref="MltTileConverter"/>
+/// into transcoded <c>VectorTile</c>s.
 /// </summary>
+/// <remarks>
+/// The MVT and MLT sources are different providers (OpenMapTiles vs. MapLibre
+/// Tiles), so the tile contents are similar but not identical; the comparison
+/// measures the conversion cost per format for equivalent Zuerich tiles.
+/// </remarks>
 [MemoryDiagnoser]
 public class ConverterBenchmarks
 {
-    private const string _path = "Files/OpenMapTiles/";
+    // Zuerich tiles that exist in both the MVT (OpenMapTiles) and the MLT
+    // (MapLibre Tiles) source; both contain vector tiles for zoom levels 0 to 14.
+    private static readonly Tile[] _tiles =
+    [
+        new Tile(67, 44, 7),
+        new Tile(536, 358, 10),
+        new Tile(4290, 2868, 13),
+        new Tile(8580, 5737, 14),
+    ];
 
-    private ITileDataSource? _dataSource;
-    ITileConverter? _tileConverter;
-    Renderer? _renderer;
-    
-    List<Tile> _tiles = new List<Tile> { 
-        new Tile(67, 44, 7), 
-        new Tile(536, 358, 10), 
-        new Tile(4290, 2868, 13), 
-        new Tile(8580, 5737, 14), 
-        new Tile(137291, 91799, 18) 
-    };
+    private static readonly Lazy<string> _repoRoot = new(() =>
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
 
-    private List<byte[]?> _data = [null, null, null, null];
-    
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "VecTiles.NET.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName
+            ?? throw new InvalidOperationException(
+                $"Repository root (VecTiles.NET.sln) not found walking up from '{AppContext.BaseDirectory}'");
+    });
+
+    private static string MvtSourcePath => Path.Combine(_repoRoot.Value, "Files", "Benchmarks", "zuerich-gzip-mvt.mbtiles");
+    private static string MltSourcePath => Path.Combine(_repoRoot.Value, "Files", "Benchmarks", "zuerich-gzip-mlt.mbtiles");
+
+    private readonly MvtTileConverter _mvtConverter = new();
+    private readonly MltTileConverter _mltConverter = new();
+
+    private byte[]?[] _mvtData = new byte[]?[_tiles.Length];
+    private byte[]?[] _mltData = new byte[]?[_tiles.Length];
+
     /// <summary>
-    /// Loads the style file, creates the MBTiles data source and the tile
-    /// converter and prefetches the raw tile data for all benchmark tiles.
+    /// Index into the benchmark tile set; the same Zuerich tile is converted
+    /// from MVT and from MLT.
+    /// </summary>
+    [Params(0, 1, 2, 3)]
+    public int TileIndex { get; set; }
+
+    /// <summary>
+    /// Reads the raw tile data of all benchmark tiles from both sources and
+    /// checks that every tile is available in each of them.
     /// </summary>
     [GlobalSetup]
     public void Setup()
     {
-        var styleSource = $"file://{_path}osm-liberty.json";
-        var styleFile = StyleFileLoader.Load(styleSource).Result;
+        var mvtSource = new MbTilesTileDataSource(MvtSourcePath);
+        var mltSource = new MbTilesTileDataSource(MltSourcePath);
 
-        _dataSource = new MbTilesTileDataSource(Path.Combine(_path, "zurich.mbtiles"));
-        _tileConverter = new MvtTileConverter();
-        
-        for (var i = 0; i < _data.Count; i++)
+        for (var i = 0; i < _tiles.Length; i++)
         {
-            _data[i] = _dataSource.GetTileAsync(_tiles[i]).GetAwaiter().GetResult();
+            _mvtData[i] = mvtSource.GetTileAsync(_tiles[i]).GetAwaiter().GetResult()
+                ?? throw new InvalidOperationException($"Tile {_tiles[i]} is not available in {MvtSourcePath}");
+            _mltData[i] = mltSource.GetTileAsync(_tiles[i]).GetAwaiter().GetResult()
+                ?? throw new InvalidOperationException($"Tile {_tiles[i]} is not available in {MltSourcePath}");
         }
     }
 
-    /*[Benchmark]
-    [Arguments(0)]
-    [Arguments(1)]
-    [Arguments(2)]
-    [Arguments(3)]*/
     /// <summary>
-    /// Reads the raw vector tile data of one benchmark tile from the MBTiles
-    /// data source.
-    /// </summary>
-    /// <param name="i">Index of the benchmark tile to read.</param>
-    /// <returns>The MVT byte data of the tile, or null if it is not available.</returns>
-    public async Task<byte[]?> ReadVectorTile(int i)
-    {
-        return await _dataSource.GetTileAsync(_tiles[i]);
-    }
-
-    /// <summary>
-    /// Converts the prefetched raw tile data of one benchmark tile into a
+    /// Converts the prefetched raw MVT data of one benchmark tile into a
     /// <c>VectorTile</c> with the MVT tile converter.
     /// </summary>
-    /// <param name="i">Index of the prefetched raw tile data to convert.</param>
-    /// <param name="j">Index of the benchmark tile that defines the target tile.</param>
-    /// <returns>The converted <c>VectorTile</c>, or null if the converter is not initialized.</returns>
     [Benchmark]
-    //[Arguments(0, 0)]
-    //[Arguments(1, 1)]
-    //[Arguments(2, 2)]
-    [Arguments(3, 3)]
-    [Arguments(3, 4)]
-    public async Task<VectorTile?> ConvertVectorTile(int i, int j)
-    {
-        return await _tileConverter?.Convert(_tiles[j], _tiles[i], _data[i]);
-    }
+    public Task<VectorTile?> ConvertMvtTile() =>
+        _mvtConverter.Convert(_tiles[TileIndex], _tiles[TileIndex], _mvtData[TileIndex]!);
 
-    /// <summary>Cleans up the benchmark resources.</summary>
-    [GlobalCleanup]
-    public void Cleanup()
-    {
-    }
+    /// <summary>
+    /// Converts the prefetched raw MLT data of one benchmark tile into a
+    /// <c>VectorTile</c> with the MLT tile converter.
+    /// </summary>
+    [Benchmark]
+    public Task<VectorTile?> ConvertMltTile() =>
+        _mltConverter.Convert(_tiles[TileIndex], _tiles[TileIndex], _mltData[TileIndex]!);
 }

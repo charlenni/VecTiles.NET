@@ -1,4 +1,5 @@
 using BenchmarkDotNet.Attributes;
+using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 using VecTiles.DataSources.MbTiles;
 using VecTiles.DataSources.PmTiles;
@@ -10,9 +11,19 @@ namespace VecTiles.DataSources.Benchmarks;
 /// Paths of the container files and the benchmark tile set shared by all
 /// data source container benchmarks.
 /// </summary>
+/// <remarks>
+/// The benchmark containers follow the naming convention
+/// <c>zuerich-{compression}-mvt.{extension}</c>; they were all created from the
+/// same MBTiles file and contain MVT vector tiles for zoom levels 0 to 14.
+/// The zstd containers are excluded: the data sources do not support zstd
+/// decompression yet, and the PMTiles zstd file actually holds gzip compressed
+/// tiles, so it is identical to the gzip file. The MBTiles container is only
+/// benchmarked with its gzip variant, because the file with the 'none'
+/// compression metadata also stores all tiles gzip compressed.
+/// </remarks>
 internal static class ContainerFiles
 {
-    // Tiles of the Zuerich region that exist in all three containers
+    // Tiles of the Zuerich region that exist in all containers
     // (all contain MVT vector tiles for zoom levels 0 to 14).
     internal static readonly Tile[] Tiles =
     [
@@ -36,30 +47,58 @@ internal static class ContainerFiles
                 $"Repository root (VecTiles.NET.sln) not found walking up from '{AppContext.BaseDirectory}'");
     });
 
-    internal static string MbTilesPath => Path.Combine(_repoRoot.Value, "Files", "OpenMapTiles", "zurich.mbtiles");
-    internal static string PmTilesPath => Path.Combine(_repoRoot.Value, "Files", "Protomaps", "zuerich.pmtiles");
-    internal static string VersaTilesPath => Path.Combine(_repoRoot.Value, "Files", "VersaTiles", "zuerich.versatiles");
+    internal static string MbTilesPath => Path.Combine(_repoRoot.Value, "Files", "Benchmarks", "zuerich-gzip-mvt.mbtiles");
+
+    internal static string PmTilesPath(string compression) =>
+        Path.Combine(_repoRoot.Value, "Files", "Benchmarks", $"zuerich-{compression}-mvt.pmtiles");
+
+    internal static string VersaTilesPath(string compression) =>
+        Path.Combine(_repoRoot.Value, "Files", "Benchmarks", $"zuerich-{compression}-mvt.versatiles");
+
+    /// <summary>
+    /// Verifies that every benchmark tile is available in the container, so all
+    /// benchmarks read the same tiles.
+    /// </summary>
+    internal static void VerifyTiles(string source, Func<Tile, Task<byte[]?>> getTile)
+    {
+        foreach (var tile in Tiles)
+        {
+            if (getTile(tile).GetAwaiter().GetResult() is null)
+            {
+                throw new InvalidOperationException($"Tile {tile} is not available in {source}");
+            }
+        }
+    }
 }
 
 /// <summary>
-/// Benchmarks for the tile data source containers: reads exactly the same
-/// vector tiles from an MBTiles (SQLite), a PMTiles and a VersaTiles container
-/// of the Zuerich region. Each container is opened once in the global setup,
-/// which also verifies that every benchmark tile is available in each
-/// container; the benchmarks measure the time and allocations to fetch the
-/// tile bytes through <c>ITileDataSource.GetTileAsync</c>.
+/// Benchmarks for the tile data source containers: reads the same Zuerich tiles
+/// from MBTiles (SQLite), PMTiles and VersaTiles containers of the supported
+/// compressions, so all variants can be compared in a single table. The
+/// container and its compression are selected together by the
+/// <see cref="Container"/> parameter, because not every combination exists
+/// (MBTiles files only come in none and gzip, and the 'none' MBTiles file of
+/// the benchmark set also stores its tiles gzip compressed); the zstd
+/// containers are excluded, because the data sources do not support zstd
+/// decompression yet. Each container is opened in the global setup, which also
+/// verifies that every benchmark tile is available; the benchmark measures the
+/// time and allocations to fetch one tile through
+/// <c>ITileDataSource.GetTileAsync</c>. All data sources decompress container
+/// compression themselves, so all benchmarks measure the same: the delivery of
+/// uncompressed MVT tile data for a tile coordinate.
 /// </summary>
 [MemoryDiagnoser]
 public class TileDataSourceBenchmarks
 {
-    private MbTilesTileDataSource _mbTiles = null!;
-    private PmTilesTileDataSource _pmTiles = null!;
-    private VersaTilesTileDataSource _versaTiles = null!;
+    private ITileDataSource? _dataSource;
 
     /// <summary>
-    /// The tile read in the single tile benchmarks, selected by <see cref="TileIndex"/>.
+    /// The container and its compression to read from, matched by the file name
+    /// of the container.
     /// </summary>
-    public Tile Tile => ContainerFiles.Tiles[TileIndex];
+    [Params("mbtiles-gzip", "pmtiles-none", "pmtiles-gzip", "pmtiles-brotli",
+        "versatiles-none", "versatiles-gzip", "versatiles-brotli")]
+    public string Container { get; set; } = "pmtiles-gzip";
 
     /// <summary>
     /// Index into the benchmark tile set; the same tile is read from every container.
@@ -68,148 +107,48 @@ public class TileDataSourceBenchmarks
     public int TileIndex { get; set; }
 
     /// <summary>
-    /// Opens all three containers and checks that every benchmark tile is
-    /// available in each of them, so all benchmarks read the same tiles.
+    /// The tile read by the benchmark, selected by <see cref="TileIndex"/>.
+    /// </summary>
+    public Tile Tile => ContainerFiles.Tiles[TileIndex];
+
+    /// <summary>
+    /// Opens the selected container and checks that every benchmark tile is
+    /// available in it.
     /// </summary>
     [GlobalSetup]
     public void Setup()
     {
-        _mbTiles = new MbTilesTileDataSource(ContainerFiles.MbTilesPath);
-        _pmTiles = new PmTilesTileDataSource(ContainerFiles.PmTilesPath);
-        _versaTiles = new VersaTilesTileDataSource(ContainerFiles.VersaTilesPath);
-
-        foreach (var tile in ContainerFiles.Tiles)
+        var source = Container switch
         {
-            if (_mbTiles.GetTileAsync(tile).GetAwaiter().GetResult() is null)
-            {
-                throw new InvalidOperationException($"Tile {tile} is not available in {ContainerFiles.MbTilesPath}");
-            }
+            "mbtiles-gzip" => ContainerFiles.MbTilesPath,
+            "pmtiles-none" => ContainerFiles.PmTilesPath("none"),
+            "pmtiles-gzip" => ContainerFiles.PmTilesPath("gzip"),
+            "pmtiles-brotli" => ContainerFiles.PmTilesPath("brotli"),
+            "versatiles-none" => ContainerFiles.VersaTilesPath("none"),
+            "versatiles-gzip" => ContainerFiles.VersaTilesPath("gzip"),
+            "versatiles-brotli" => ContainerFiles.VersaTilesPath("brotli"),
+            _ => throw new ArgumentException($"Unknown container '{Container}'", nameof(Container))
+        };
 
-            if (_pmTiles.GetTileAsync(tile).GetAwaiter().GetResult() is null)
-            {
-                throw new InvalidOperationException($"Tile {tile} is not available in {ContainerFiles.PmTilesPath}");
-            }
+        _dataSource = Container switch
+        {
+            "mbtiles-gzip" => new MbTilesTileDataSource(source),
+            "pmtiles-none" or "pmtiles-gzip" or "pmtiles-brotli" => new PmTilesTileDataSource(source),
+            _ => new VersaTilesTileDataSource(source)
+        };
 
-            if (_versaTiles.GetTileAsync(tile).GetAwaiter().GetResult() is null)
-            {
-                throw new InvalidOperationException($"Tile {tile} is not available in {ContainerFiles.VersaTilesPath}");
-            }
-        }
+        ContainerFiles.VerifyTiles(source, _dataSource.GetTileAsync);
     }
 
+    /// <summary>
+    /// Releases the resources of the container opened by the setup.
+    /// </summary>
     [GlobalCleanup]
-    public void Cleanup()
-    {
-        _pmTiles.Dispose();
-        _versaTiles.Dispose();
-    }
+    public void Cleanup() => (_dataSource as IDisposable)?.Dispose();
 
     /// <summary>
-    /// Reads one benchmark tile from the MBTiles (SQLite) container.
+    /// Reads one benchmark tile from the selected container.
     /// </summary>
     [Benchmark]
-    public Task<byte[]?> MbTiles() => _mbTiles.GetTileAsync(Tile);
-
-    /// <summary>
-    /// Reads one benchmark tile from the PMTiles container.
-    /// </summary>
-    [Benchmark]
-    public Task<byte[]?> PmTiles() => _pmTiles.GetTileAsync(Tile);
-
-    /// <summary>
-    /// Reads one benchmark tile from the VersaTiles container.
-    /// </summary>
-    [Benchmark]
-    public Task<byte[]?> VersaTiles() => _versaTiles.GetTileAsync(Tile);
-}
-
-/// <summary>
-/// Benchmarks that read the whole benchmark tile set (four Zuerich tiles of
-/// the zoom levels 7, 10, 13 and 14) once per operation from each container.
-/// </summary>
-[MemoryDiagnoser]
-public class TileDataSourceBatchBenchmarks
-{
-    private MbTilesTileDataSource _mbTiles = null!;
-    private PmTilesTileDataSource _pmTiles = null!;
-    private VersaTilesTileDataSource _versaTiles = null!;
-
-    /// <summary>
-    /// Opens all three containers and checks that every benchmark tile is
-    /// available in each of them, so all benchmarks read the same tiles.
-    /// </summary>
-    [GlobalSetup]
-    public void Setup()
-    {
-        _mbTiles = new MbTilesTileDataSource(ContainerFiles.MbTilesPath);
-        _pmTiles = new PmTilesTileDataSource(ContainerFiles.PmTilesPath);
-        _versaTiles = new VersaTilesTileDataSource(ContainerFiles.VersaTilesPath);
-
-        foreach (var tile in ContainerFiles.Tiles)
-        {
-            if (_mbTiles.GetTileAsync(tile).GetAwaiter().GetResult() is null ||
-                _pmTiles.GetTileAsync(tile).GetAwaiter().GetResult() is null ||
-                _versaTiles.GetTileAsync(tile).GetAwaiter().GetResult() is null)
-            {
-                throw new InvalidOperationException(
-                    $"Tile {tile} is not available in all three containers; "
-                    + "the containers must cover the same tiles for the benchmarks.");
-            }
-        }
-    }
-
-    [GlobalCleanup]
-    public void Cleanup()
-    {
-        _pmTiles.Dispose();
-        _versaTiles.Dispose();
-    }
-
-    /// <summary>
-    /// Reads all benchmark tiles once from the MBTiles (SQLite) container.
-    /// </summary>
-    [Benchmark]
-    public async Task<int> MbTilesAllTiles()
-    {
-        var bytes = 0;
-
-        foreach (var tile in ContainerFiles.Tiles)
-        {
-            bytes += (await _mbTiles.GetTileAsync(tile).ConfigureAwait(false))?.Length ?? 0;
-        }
-
-        return bytes;
-    }
-
-    /// <summary>
-    /// Reads all benchmark tiles once from the PMTiles container.
-    /// </summary>
-    [Benchmark]
-    public async Task<int> PmTilesAllTiles()
-    {
-        var bytes = 0;
-
-        foreach (var tile in ContainerFiles.Tiles)
-        {
-            bytes += (await _pmTiles.GetTileAsync(tile).ConfigureAwait(false))?.Length ?? 0;
-        }
-
-        return bytes;
-    }
-
-    /// <summary>
-    /// Reads all benchmark tiles once from the VersaTiles container.
-    /// </summary>
-    [Benchmark]
-    public async Task<int> VersaTilesAllTiles()
-    {
-        var bytes = 0;
-
-        foreach (var tile in ContainerFiles.Tiles)
-        {
-            bytes += (await _versaTiles.GetTileAsync(tile).ConfigureAwait(false))?.Length ?? 0;
-        }
-
-        return bytes;
-    }
+    public Task<byte[]?> GetTile() => _dataSource!.GetTileAsync(Tile);
 }

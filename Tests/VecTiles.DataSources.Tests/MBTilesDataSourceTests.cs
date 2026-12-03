@@ -1,4 +1,5 @@
-﻿using VecTiles.Common.Primitives;
+﻿using VecTiles.Common.Compression;
+using VecTiles.Common.Primitives;
 using VecTiles.DataSources.MbTiles;
 using SQLite;
 
@@ -92,6 +93,21 @@ public class MBTilesDataSourceTests
 
         var tileData = await dataSource.GetTileAsync(new Tile(8580, 5738, 14));
 
-        Assert.True(tileData?.Length == 197662);
+        Assert.True(tileData?.Length == 330135);
+    }
+
+    /// <summary>
+    /// Verifies that gzipped tiles are decompressed by the data source, so the tile
+    /// converters receive uncompressed data no matter which container stores the tiles.
+    /// </summary>
+    [Fact]
+    public async Task CheckTileDataIsDecompressedTest()
+    {
+        var dataSource = new MbTilesTileDataSource(_path, determineZoomLevelsFromTilesTable: true, determineTileRangeFromTilesTable: true);
+
+        var tileData = await dataSource.GetTileAsync(new Tile(8580, 5738, 14));
+
+        Assert.NotNull(tileData);
+        Assert.False(GZip.IsGZipped(tileData));
     }
 }

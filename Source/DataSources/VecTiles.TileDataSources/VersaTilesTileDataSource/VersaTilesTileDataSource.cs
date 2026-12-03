@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
+using VecTiles.Common.Compression;
 using VecTiles.Common.Enums;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
@@ -368,7 +369,7 @@ public class VersaTilesTileDataSource : ITileDataSource, IDisposable
         return compression switch
         {
             VersaTilesCompression.None => data,
-            VersaTilesCompression.Gzip => Decompress(data, static stream => new GZipStream(stream, CompressionMode.Decompress)),
+            VersaTilesCompression.Gzip => GZip.Decompress(data),
             VersaTilesCompression.Brotli => Decompress(data, static stream => new BrotliStream(stream, CompressionMode.Decompress)),
             _ => throw new NotSupportedException($"The versatiles precompression '{compression}' is not supported")
         };

@@ -2,6 +2,7 @@
 using BruTile;
 using BruTile.Predefined;
 using SQLite;
+using VecTiles.Common.Compression;
 using VecTiles.Common.Enums;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
@@ -227,7 +228,9 @@ public class MbTilesTileDataSource : ITileDataSource
             return null;
         }
 
-        return result == null || result.Length == 0 ? null : result;
+        // Compression is a responsibility of the container, so gzipped tiles are decompressed
+        // here and the tile converters always receive uncompressed data
+        return result == null || result.Length == 0 ? null : GZip.DecompressIfGZipped(result);
     }
 
     private static ITileSchema ReadSchemaFromDatabase(SQLiteConnection connection, bool determineZoomLevelsFromTilesTable)

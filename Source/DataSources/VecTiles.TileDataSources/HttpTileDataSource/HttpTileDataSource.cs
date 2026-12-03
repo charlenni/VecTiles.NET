@@ -25,7 +25,14 @@ public class HttpTileDataSource : ITileDataSource
     public HttpTileDataSource(string[] sources, int minZoom, int maxZoom)
     {
         _httpTileSource = new HttpTileSource(new GlobalSphericalMercator(minZoom, maxZoom), sources[0]);
-        _httpHandler = new HttpClientHandler { AllowAutoRedirect = true };
+        // Compression is a responsibility of the transport: servers that answer with a
+        // 'Content-Encoding' header get their responses decompressed here, so tile
+        // converters always receive uncompressed data
+        _httpHandler = new HttpClientHandler
+        {
+            AllowAutoRedirect = true,
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
+        };
         _httpClient = new HttpClient(_httpHandler);
         _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"user-agent-of-{Path.GetFileNameWithoutExtension(System.AppDomain.CurrentDomain.FriendlyName)}");
         // Expose the zoom range of the source: the overzoom fallback of the

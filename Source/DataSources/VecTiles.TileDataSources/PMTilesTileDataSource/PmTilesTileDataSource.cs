@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
+using VecTiles.Common.Compression;
 using VecTiles.Common.Enums;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
@@ -370,7 +371,7 @@ public class PmTilesTileDataSource : ITileDataSource, IDisposable
         return compression switch
         {
             PmTilesCompression.None or PmTilesCompression.Unknown => data,
-            PmTilesCompression.Gzip => Decompress(data, static stream => new GZipStream(stream, CompressionMode.Decompress)),
+            PmTilesCompression.Gzip => GZip.Decompress(data),
             PmTilesCompression.Brotli => Decompress(data, static stream => new BrotliStream(stream, CompressionMode.Decompress)),
             _ => throw new NotSupportedException($"The pmtiles compression '{compression}' is not supported")
         };

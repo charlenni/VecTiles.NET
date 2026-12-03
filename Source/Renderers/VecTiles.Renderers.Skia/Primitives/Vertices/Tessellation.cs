@@ -75,8 +75,13 @@ public static class Tessellation
         {
             var coords = array.AsSpan(0, numOfCoords * 2);
             var offset = 0;
-            
-            var ringStartIndices = new List<int>();
+
+            // Only the triangulation with holes needs the ring start
+            // indices; the common case of a holeless polygon skips the
+            // list entirely
+            List<int>? ringStartIndices = holes is { Count: > 0 }
+                ? new List<int>(1 + holes.Count)
+                : null;
 
             void AppendRing(Coordinate[] ring, Span<double> coords)
             {
@@ -88,7 +93,7 @@ public static class Tessellation
                 if (length < 3)
                     return;
                 //ring = SanitizeRing(ring);
-                ringStartIndices.Add(offset >> 1);
+                ringStartIndices?.Add(offset >> 1);
                 for (var i = 0; i < length; i++)
                 {
                     coords[offset++] = ring[i].X;
@@ -104,7 +109,7 @@ public static class Tessellation
             // Vertex indices returned by the triangulator refer to the flat
             // coordinate list (x = coords[i * 2], y = coords[i * 2 + 1]).
             int[] indices = holes is { Count: > 0 }
-                ? PolygonTriangulator.TriangulateWithHoles(coords, ringStartIndices)
+                ? PolygonTriangulator.TriangulateWithHoles(coords, ringStartIndices!)
                 : PolygonTriangulator.Triangulate(coords);
 
             for (int i = 0; i + 2 < indices.Length; i += 3)
@@ -929,7 +934,7 @@ public static class Tessellation
         
         foreach (var hole in holes)
         {
-            length = hole.Length - (hole[0].X == hole[^1].X && hole[^1].Y == hole[^1].Y ? 1 : 0);
+            length = hole.Length - (hole[0].X == hole[^1].X && hole[0].Y == hole[^1].Y ? 1 : 0);
             if (length > 2)
                 result += length;
         }

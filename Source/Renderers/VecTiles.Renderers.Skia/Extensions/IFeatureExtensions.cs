@@ -195,16 +195,25 @@ public static class IFeatureExtensions
     {
         // Outer ring
         var outer = polygon.ExteriorRing.Coordinates;
-        var holes = new List<Coordinate[]>();
-        
-        // Inner ring (holes)
+
+        // The common case of a polygon without holes passes no list at
+        // all; with holes the ring list goes in directly as the
+        // IReadOnlyList of AddFill, without an intermediate array copy
+        if (polygon.NumInteriorRings == 0)
+        {
+            builder.AddFill(outer);
+
+            return builder;
+        }
+
+        var holes = new List<Coordinate[]>(polygon.NumInteriorRings);
         for (int i = 0; i < polygon.NumInteriorRings; i++)
         {
             holes.Add(polygon.GetInteriorRingN(i).Coordinates);
         }
 
-        builder.AddFill(outer, holes.ToArray());
-        
+        builder.AddFill(outer, holes);
+
         return builder;
     }
     

@@ -7,6 +7,8 @@ Versions correspond to the Git tags of the same name.
 
 ## [Unreleased]
 
+## [0.5.1] – 2026-12-04
+
 ### Added
 
 - SDF sprite atlas for testing: `Files/OpenMapTiles/SDF-Sprites` contains the

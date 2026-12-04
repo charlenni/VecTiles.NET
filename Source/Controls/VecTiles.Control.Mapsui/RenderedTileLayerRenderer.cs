@@ -57,19 +57,6 @@ public static class RenderedTileLayerRenderer
         var tileWorldSize = 512.0 * viewport.Resolution;
         var placementExtent = screenExtent.Grow(tileWorldSize);
 
-        var screenTileInfos = schema.GetTileInfos(screenExtent, viewport.Resolution);
-
-        if (!screenTileInfos.Any())
-        {
-            // No tiles are visible on screen: keep the last fully drawn frame
-            // on the screen (not the cleared canvas), e.g. while zooming out
-            // and the bigger tiles of the new view have not arrived yet
-            renderedLayer.DrawRetainedGeometryFrame(canvas, viewport);
-            return;
-        }
-
-        var placementTileInfos = schema.GetTileInfos(placementExtent, viewport.Resolution).ToArray();
-
         // Snap the zoom level to the canonical integer level: computing the
         // zoom from the resolution is subject to rounding (a canonical
         // resolution can evaluate to 19 - 1e-14), which would push the whole
@@ -114,6 +101,26 @@ public static class RenderedTileLayerRenderer
                 var p = viewport.WorldToScreen(x, y);
                 return (p.X, p.Y);
             };
+
+        var screenTileInfos = schema.GetTileInfos(screenExtent, viewport.Resolution);
+
+        if (!screenTileInfos.Any())
+        {
+            // No tiles are visible on screen: keep the last fully drawn frame
+            // on the screen (not the cleared canvas), e.g. while zooming out
+            // and the bigger tiles of the new view have not arrived yet. The
+            // live tiles of the previous zoom level are preferred: the
+            // mapped raster frame would over-scale the roads (zoom flash)
+            if (!TryDrawZoomTransitionUnderlay(renderedLayer, canvas, viewport, screenExtent,
+                    rotation, drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context))
+            {
+                renderedLayer.DrawRetainedGeometryFrame(canvas, viewport);
+            }
+
+            return;
+        }
+
+        var placementTileInfos = schema.GetTileInfos(placementExtent, viewport.Resolution).ToArray();
 
         // Updates the placement service with the current view and returns the
         // (possibly empty) placement result together with the arrived tiles:
@@ -181,7 +188,15 @@ public static class RenderedTileLayerRenderer
         // change
         if (!view.Tiles.Any(t => t.Info.Extent.Intersects(screenExtent)))
         {
-            renderedLayer.DrawRetainedGeometryFrame(canvas, viewport);
+            // The live tiles of the previous zoom level fill the background
+            // (preferred over the mapped raster frame, see the transition
+            // underlay), the placed symbols are drawn on top of it
+            if (!TryDrawZoomTransitionUnderlay(renderedLayer, canvas, viewport, screenExtent,
+                    rotation, drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context))
+            {
+                renderedLayer.DrawRetainedGeometryFrame(canvas, viewport);
+            }
+
             DrawInStyleLayerOrder(canvas, viewport, view, screenExtent, rotation, renderedLayer,
                 drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context,
                 fadeOutPlacement: placementFade.Old, fadeOutAlpha: placementFade.OldAlpha,
@@ -214,7 +229,9 @@ public static class RenderedTileLayerRenderer
                 surface.Canvas.Clear(SKColors.Transparent);
                 surface.Canvas.Save();
                 surface.Canvas.Scale(densityX, densityY);
-                DrawRetainedFrameUnderlay(renderedLayer, surface.Canvas, viewport, view.Placement.Incomplete);
+                DrawFrameUnderlay(renderedLayer, surface.Canvas, viewport, view.Placement.Incomplete,
+                    screenExtent, rotation, drawContext, placementWorldToScreen,
+                    drawWorldToScreen, placementScale, context);
                 DrawInStyleLayerOrder(surface.Canvas, viewport, view, screenExtent, rotation, renderedLayer,
                     drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context,
                     fadeOutPlacement: placementFade.Old, fadeOutAlpha: placementFade.OldAlpha,
@@ -238,7 +255,9 @@ public static class RenderedTileLayerRenderer
                     surface.Canvas.Clear(SKColors.Transparent);
                     surface.Canvas.Save();
                     surface.Canvas.Scale(densityX, densityY);
-                    DrawRetainedFrameUnderlay(renderedLayer, surface.Canvas, viewport, view.Placement.Incomplete);
+                    DrawFrameUnderlay(renderedLayer, surface.Canvas, viewport, view.Placement.Incomplete,
+                        screenExtent, rotation, drawContext, placementWorldToScreen,
+                        drawWorldToScreen, placementScale, context);
                     DrawInStyleLayerOrder(surface.Canvas, viewport, view, screenExtent, rotation, renderedLayer,
                         drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context,
                         drawSymbols: false);
@@ -258,7 +277,9 @@ public static class RenderedTileLayerRenderer
         // the not yet arrived tile areas show the old map content scaled to
         // the new view (pixelated, but the image never falls back to a
         // cleared background and does not flicker)
-        DrawRetainedFrameUnderlay(renderedLayer, canvas, viewport, view.Placement.Incomplete);
+        DrawFrameUnderlay(renderedLayer, canvas, viewport, view.Placement.Incomplete,
+            screenExtent, rotation, drawContext, placementWorldToScreen,
+            drawWorldToScreen, placementScale, context);
 
         DrawInStyleLayerOrder(canvas, viewport, view, screenExtent, rotation, renderedLayer,
             drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context,
@@ -267,20 +288,57 @@ public static class RenderedTileLayerRenderer
     }
 
     /// <summary>
-    /// Draws the geometry-only frame of the previous view as the underlay of
-    /// the current draw, but only while the placement of the current view is
-    /// still incomplete (tiles missing); with a complete view the tiles
-    /// cover the whole screen and the underlay would only be overdrawn.
-    /// No symbols: the labels of the old zoom are invalid after a zoom
-    /// change and would show scaled inside the mapped image.
+    /// Draws the background of a frame whose view is incomplete (tiles of
+    /// the view are still missing, e.g. right after a zoom change): first
+    /// choice are the live tiles of the transition view (the last view whose
+    /// tiles covered the screen), whose world-anchored geometry and style
+    /// widths evaluated at the current fractional zoom keep the map
+    /// continuous; the mapped raster frame of the last complete draw is the
+    /// fallback (cold start without a transition view). Not drawn with a
+    /// complete view: the tiles then cover the whole screen and the underlay
+    /// would only be overdrawn.
     /// </summary>
-    private static void DrawRetainedFrameUnderlay(RenderedTileLayer renderedLayer, SKCanvas canvas,
-        Viewport viewport, bool incomplete)
+    private static void DrawFrameUnderlay(RenderedTileLayer renderedLayer, SKCanvas canvas,
+        Viewport viewport, bool incomplete, BruTile.Extent screenExtent, double rotation,
+        EvaluationContext drawContext, Func<double, double, (double, double)> placementWorldToScreen,
+        Func<double, double, (double, double)> drawWorldToScreen, float placementScale, EvaluationContext context)
     {
-        if (incomplete && renderedLayer.HasRetainedGeometryFrame)
+        if (!incomplete)
+        {
+            return;
+        }
+
+        if (!TryDrawZoomTransitionUnderlay(renderedLayer, canvas, viewport, screenExtent,
+                rotation, drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context))
         {
             renderedLayer.DrawRetainedGeometryFrame(canvas, viewport);
         }
+    }
+
+    /// <summary>
+    /// Draws the tiles of the transition view (the last view whose tiles
+    /// covered the screen) live onto the canvas as the background of a
+    /// transition frame: geometry only, no symbols (the labels of the old
+    /// zoom are invalid after the zoom change and are drawn from the
+    /// holdover placement on top). Returns false when no transition view
+    /// exists, so the caller can fall back to the raster frame.
+    /// </summary>
+    private static bool TryDrawZoomTransitionUnderlay(RenderedTileLayer renderedLayer, SKCanvas canvas,
+        Viewport viewport, BruTile.Extent screenExtent, double rotation,
+        EvaluationContext drawContext, Func<double, double, (double, double)> placementWorldToScreen,
+        Func<double, double, (double, double)> drawWorldToScreen, float placementScale, EvaluationContext context)
+    {
+        if (!renderedLayer.TryGetTransitionView(out var transitionView) ||
+            transitionView is not { Tiles.Count: > 0 })
+        {
+            return false;
+        }
+
+        DrawInStyleLayerOrder(canvas, viewport,
+            new PlacementView(transitionView.Tiles, PlacementResult.Empty()),
+            screenExtent, rotation, renderedLayer, drawContext, placementWorldToScreen,
+            drawWorldToScreen, placementScale, context, drawSymbols: false);
+        return true;
     }
 
     /// <summary>

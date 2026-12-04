@@ -66,6 +66,19 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
     // blitted atomically instead of drawn directly
     private object? _lastViewportSignature;
 
+    // The last placement view whose tiles covered the screen, kept while a
+    // changed view (zoom level change, or the tile level switch inside a
+    // level, which BruTile performs at half the level distance) is still
+    // missing its tiles: the tiles of this view are drawn live as the
+    // background of the transition frames (world-anchored geometry, style
+    // widths evaluated at the current fractional zoom), which replaces the
+    // upscaled geometry-only raster frame — the raster blurs and over-scales
+    // the roads while zooming ("zoom flash"). The tiles are pinned with a
+    // reference each, so they survive their eviction from the tile cache.
+    // Replaced whenever a view covers the screen again, released on
+    // clear/dispose
+    private PlacementView? _transitionView;
+
     // Placement crossfade: when the holdover of the previous zoom is
     // replaced by the finished placement of the new zoom, the old symbols
     // fade out while the new ones fade in, so no label set pops between the
@@ -395,6 +408,8 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
         _retainedGeometryFrameViewport = null;
         oldGeometryFrame?.Dispose();
 
+        ReleaseTransitionView();
+
         ResetPlacementFade();
 
         DataHasChanged();
@@ -431,7 +446,71 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
     {
         var view = _placementService.Update(tileInfos, zoomLevel, worldToScreen, centerWorld, screenTileInfos);
         CurrentPlacement = view;
+
+        // When the view covers the screen, it becomes the transition view:
+        // its tiles are pinned with a reference each (right here they are
+        // still pinned by the placement service too; the pin taken now
+        // survives that service's release of the previous view in the next
+        // Update call — a pin taken only afterwards could reference a tile
+        // the tile cache has evicted and disposed in between). A view that
+        // does not cover the screen (its tiles are still arriving) keeps the
+        // previous transition view as the live background
+        if (CoversScreen(view, screenTileInfos))
+        {
+            SetTransitionView(view);
+        }
+
         return view;
+    }
+
+    /// <summary>
+    /// Whether the tiles of the view cover all tile positions of the screen.
+    /// </summary>
+    private static bool CoversScreen(PlacementView view, IReadOnlyList<TileInfo>? screenTileInfos)
+    {
+        if (screenTileInfos == null || screenTileInfos.Count == 0 || view.Tiles.Count == 0)
+        {
+            return false;
+        }
+
+        var present = new HashSet<TileIndex>(view.Tiles.Select(tileInView => tileInView.Info.Index));
+        return screenTileInfos.All(info => present.Contains(info.Index));
+    }
+
+    /// <summary>
+    /// Stores the given view as the transition view; pins every of its tiles
+    /// with a reference first, then releases the pins of the previous
+    /// transition view (so a tile contained in both never loses its last
+    /// reference in between).
+    /// </summary>
+    private void SetTransitionView(PlacementView view)
+    {
+        var previous = _transitionView;
+        _transitionView = view;
+
+        foreach (var tileInView in view.Tiles)
+        {
+            tileInView.Tile.AddRef();
+        }
+
+        if (previous != null)
+        {
+            foreach (var tileInView in previous.Tiles)
+            {
+                tileInView.Tile.Release();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns the transition view (the last view whose tiles covered the
+    /// screen): it is drawn live while the tiles of a changed view are still
+    /// missing. Null when no transition view exists or it has no tiles.
+    /// </summary>
+    internal bool TryGetTransitionView(out PlacementView? transitionView)
+    {
+        transitionView = _transitionView;
+        return transitionView is { Tiles.Count: > 0 };
     }
 
     /// <summary>
@@ -724,7 +803,26 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
             _retainedGeometryFrame = null;
             _retainedGeometryFrameViewport = null;
             _lastViewportSignature = null;
+            ReleaseTransitionView();
             ResetPlacementFade();
         }
+    }
+
+    /// <summary>
+    /// Releases the pins of the transition view (if any).
+    /// </summary>
+    private void ReleaseTransitionView()
+    {
+        if (_transitionView == null)
+        {
+            return;
+        }
+
+        foreach (var tileInView in _transitionView.Tiles)
+        {
+            tileInView.Tile.Release();
+        }
+
+        _transitionView = null;
     }
 }

@@ -12,9 +12,6 @@ switch (suite)
     case "expressions":
         BenchmarkRunner.Run<ExpressionBenchmarks>(args: benchmarkArgs);
         break;
-    case "drawtile":
-        BenchmarkRunner.Run<DrawTileBenchmarks>(args: benchmarkArgs);
-        break;
     case "converter":
         BenchmarkRunner.Run<ConverterBenchmarks>(args: benchmarkArgs);
         break;

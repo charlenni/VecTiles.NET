@@ -6,7 +6,7 @@ using VecTiles.Controls.Mapsui;
 using MapRenderer = Mapsui.Rendering.Skia.MapRenderer;
 using Viewport = Mapsui.Viewport;
 
-namespace VecTiles.MapLibre.Benchmarks;
+namespace VecTiles.Renderers.Benchmarks;
 
 /// <summary>
 /// Measures the drawing speed of the tile rendering used by
@@ -14,7 +14,9 @@ namespace VecTiles.MapLibre.Benchmarks;
 /// (Z19, X274582, Y183615) is drawn on a canvas, its surrounding tiles (3x3)
 /// and finally the full layer path with the placed symbols. The vector tiles
 /// are rendered once in the setup and the placement pass is run once
-/// synchronously, so the benchmarks measure only the drawing.
+/// synchronously, so the benchmarks measure only the drawing. With the
+/// <see cref="Gpu"/> parameter the drawing runs on a GPU surface of a
+/// headless EGL context instead of a CPU bitmap canvas.
 /// </summary>
 [MemoryDiagnoser]
 public class DrawTileBenchmarks
@@ -31,7 +33,13 @@ public class DrawTileBenchmarks
     private RenderedTileLayer _tileLayer = null!;
     private Mapsui.Rendering.RenderService _renderService = null!;
     private Viewport _viewport = new();
+    private Viewport _tileViewport = new();
     private TileInfo[] _tileInfos = null!;
+    private HeadlessGpuContext? _gpu;
+
+    /// <summary>When true, the drawing targets are GPU surfaces instead of CPU bitmaps.</summary>
+    [Params(true, false)]
+    public bool Gpu { get; set; }
 
     static DrawTileBenchmarks()
     {
@@ -46,6 +54,11 @@ public class DrawTileBenchmarks
     [GlobalSetup]
     public async Task Setup()
     {
+        // The GPU context must exist before the first draw: the shader and
+        // program compilation of the first draw is paid once in the warmup
+        // below, not in the benchmark iterations
+        _gpu = Gpu ? HeadlessGpuContext.Create() : null;
+
         var styleSource = $"file://{_path}osm-liberty.json";
         _tileSource = new MLRenderedTileSource(styleSource);
         _tileLayer = new RenderedTileLayer(_tileSource)
@@ -61,6 +74,12 @@ public class DrawTileBenchmarks
         double centerXWorld = -WorldHalf + (CenterX + 0.5) * tileSpan;
         double centerYWorld = WorldHalf - (CenterY + 0.5) * tileSpan;
         _viewport = new Viewport(centerXWorld, centerYWorld, resolution, 0, size, size);
+
+        // Dedicated viewport of the center tile alone: with the 3x3 viewport
+        // the center tile maps to screen (512..1024), which lies outside a
+        // 512x512 bitmap - the geometry would be clipped away entirely and
+        // the benchmark would only measure draw call overhead
+        _tileViewport = new Viewport(centerXWorld, centerYWorld, resolution, 0, TileSize, TileSize);
 
         _tileInfos = new TileInfo[9];
         int index = 0;
@@ -79,34 +98,42 @@ public class DrawTileBenchmarks
             await _tileSource.GetTileAsync(tileInfo);
         }
 
-        using var warmup = new SKBitmap(3 * TileSize, 3 * TileSize);
-        using var warmupCanvas = new SKCanvas(warmup);
-        RenderedTileLayerRenderer.Draw(warmupCanvas, _viewport, _tileLayer, _renderService);
+        using var warmup = BenchmarkCanvas.Create(_gpu, 3 * TileSize, 3 * TileSize);
+        warmup.Canvas.Clear(SKColors.Beige);
+        RenderedTileLayerRenderer.Draw(warmup.Canvas, _viewport, _tileLayer, _renderService);
+        warmup.Finish();
+    }
+
+    [GlobalCleanup]
+    public void Cleanup()
+    {
+        _gpu?.Dispose();
+        _gpu = null;
     }
 
     /// <summary>Draws one single rendered tile, without neighbors and symbols.</summary>
     [Benchmark]
     public void DrawCenterTile()
     {
-        using var bitmap = new SKBitmap(TileSize, TileSize);
-        using var canvas = new SKCanvas(bitmap);
-        canvas.Clear(SKColors.Beige);
+        using var target = BenchmarkCanvas.Create(_gpu, TileSize, TileSize);
+        target.Canvas.Clear(SKColors.Beige);
 
         var tile = _tileSource.GetTileAsync(_tileInfos[4]).Result;
 
         if (tile != null)
         {
-            RenderedTileLayerRenderer.DrawGeometryTile(canvas, _viewport, _tileInfos[4], tile);
+            RenderedTileLayerRenderer.DrawGeometryTile(target.Canvas, _tileViewport, _tileInfos[4], tile);
         }
+
+        target.Finish();
     }
 
     /// <summary>Draws the 3x3 surrounding tiles, as in <c>RenderedTileTests</c>.</summary>
     [Benchmark]
     public void DrawSurroundingTiles3x3()
     {
-        using var bitmap = new SKBitmap(3 * TileSize, 3 * TileSize);
-        using var canvas = new SKCanvas(bitmap);
-        canvas.Clear(SKColors.Beige);
+        using var target = BenchmarkCanvas.Create(_gpu, 3 * TileSize, 3 * TileSize);
+        target.Canvas.Clear(SKColors.Beige);
 
         foreach (var tileInfo in _tileInfos)
         {
@@ -114,20 +141,23 @@ public class DrawTileBenchmarks
 
             if (tile != null)
             {
-                RenderedTileLayerRenderer.DrawGeometryTile(canvas, _viewport, tileInfo, tile);
+                RenderedTileLayerRenderer.DrawGeometryTile(target.Canvas, _viewport, tileInfo, tile);
             }
         }
+
+        target.Finish();
     }
 
     /// <summary>Draws the full path of <c>RenderedTileTests</c>: 3x3 tiles plus the placed symbols of the placement run.</summary>
     [Benchmark]
     public void DrawTileWithSymbols3x3()
     {
-        using var bitmap = new SKBitmap(3 * TileSize, 3 * TileSize);
-        using var canvas = new SKCanvas(bitmap);
-        canvas.Clear(SKColors.Beige);
+        using var target = BenchmarkCanvas.Create(_gpu, 3 * TileSize, 3 * TileSize);
+        target.Canvas.Clear(SKColors.Beige);
 
-        RenderedTileLayerRenderer.Draw(canvas, _viewport, _tileLayer, _renderService);
+        RenderedTileLayerRenderer.Draw(target.Canvas, _viewport, _tileLayer, _renderService);
+
+        target.Finish();
     }
 
     private static TileInfo CreateTileInfo(int tileX, int tileY)

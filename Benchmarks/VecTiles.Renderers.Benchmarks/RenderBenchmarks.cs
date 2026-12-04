@@ -8,12 +8,14 @@ using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Renderers.Skia;
 using VecTiles.Styles.MapLibre;
 
-namespace VecTiles.MapLibre.Benchmarks;
+namespace VecTiles.Renderers.Benchmarks;
 
 /// <summary>
 /// Benchmarks for JSON style vector tile rendering: reads raw vector
 /// tiles from an MBTiles data source at several zoom levels and renders them
-/// through the style renderer into <c>IRenderedTile</c>s.
+/// through the style renderer into <c>IRenderedTile</c>s. This measures the
+/// tile building only - it does not rasterize to a canvas. The full path
+/// including the drawing is covered by <see cref="RenderAndDrawBenchmarks"/>.
 /// </summary>
 [MemoryDiagnoser]
 public class RenderBenchmarks
@@ -42,7 +44,8 @@ public class RenderBenchmarks
     public void Setup()
     {
         var styleSource = $"file://{_path}osm-liberty.json";
-        var styleFile = StyleFileLoader.Load(styleSource).Result;
+        var styleFile = StyleFileLoader.Load(styleSource,
+            vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance)).Result;
 
         _dataSource = new MbTilesTileDataSource(Path.Combine(_path, "zurich.mbtiles"));
         _tileConverter = new MvtTileConverter();

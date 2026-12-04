@@ -183,6 +183,42 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
         StopPlacementFade();
     }
 
+    // Coalescing state of the arrival repaints (0 = none scheduled)
+    private int _arrivalRepaintScheduled;
+
+    /// <summary>
+    /// Coalesces the TileArrived-triggered repaints: the first arrival of a
+    /// coalescing window schedules one <see cref="DataHasChanged"/> at the
+    /// end of the window; further arrivals within the window are absorbed
+    /// (the repaint then picks up all of them at once).
+    /// </summary>
+    private void ScheduleArrivalRepaint()
+    {
+        if (ArrivalRepaintCoalesceMs <= 0)
+        {
+            DataHasChanged();
+            return;
+        }
+
+        if (Interlocked.CompareExchange(ref _arrivalRepaintScheduled, 1, 0) != 0)
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(ArrivalRepaintCoalesceMs).ConfigureAwait(false);
+                DataHasChanged();
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _arrivalRepaintScheduled, 0);
+            }
+        });
+    }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="RenderedTileLayer"/> class.
     /// </summary>
@@ -205,8 +241,13 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
     /// globally by <see cref="FontCache"/>; the resolver of the last created
     /// layer wins.
     /// </param>
+    /// <param name="maxConcurrentFetches">
+    /// Maximum number of tiles fetched (and hence rendered/tessellated) in
+    /// parallel per placement pass. Higher values use more CPU cores at the
+    /// cost of more concurrent work; the default is 4.
+    /// </param>
     public RenderedTileLayer(IRenderedTileSource tileSource, Func<string, string?>? fontSourceResolver = null,
-        Func<string, string?>? fontNameResolver = null)
+        Func<string, string?>? fontNameResolver = null, int maxConcurrentFetches = 4)
     {
         MapRenderer.RegisterLayerRenderer(_customLayerRendererName, RenderedTileLayerRenderer.Draw);
 
@@ -217,11 +258,18 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
         Attribution.Url = TileSource.Attribution.Url;
         
         CustomLayerRendererName = _customLayerRendererName;
-        _placementService = new PlacementService(tileSource);
+        _placementService = new PlacementService(tileSource, maxConcurrentFetches);
 
         // The arrived tiles and the placement steps redraw the map without
-        // the map having to move
-        _placementService.TileArrived += _ => DataHasChanged();
+        // the map having to move. Arrivals are COALESCED: while many tiles
+        // stream in (zoom change, fast pan), every single tile would trigger
+        // a full re-rasterization of the offscreen frame (the retained-frame
+        // blit cannot be used, the tile set changed). That blocks the UI
+        // thread for the duration of each rasterization and starves the pan
+        // input. One repaint per coalescing window keeps the loading progress
+        // visible without locking the map; a pan redraw picks up the arrived
+        // tiles anyway, so nothing is lost during interaction.
+        _placementService.TileArrived += _ => ScheduleArrivalRepaint();
         _placementService.PlacementCompleted += DataHasChanged;
 
         FontSourceResolver = fontSourceResolver;
@@ -291,6 +339,14 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
         get => _placementService.SynchronousPlacement;
         set => _placementService.SynchronousPlacement = value;
     }
+
+    /// <summary>
+    /// The window in milliseconds over which tile arrivals are coalesced into
+    /// one map repaint. While many tiles stream in, every arrival would
+    /// otherwise force a full re-rasterization of the offscreen frame on the
+    /// UI thread and starve the pan input. 0 repaints on every arrival.
+    /// </summary>
+    public int ArrivalRepaintCoalesceMs { get; set; } = 300;
 
     /// <inheritdoc />
     public override IReadOnlyList<double> Resolutions => TileSource.Schema.Resolutions.Select(r => r.Value.UnitsPerPixel).ToList();

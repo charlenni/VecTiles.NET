@@ -71,9 +71,15 @@ public class FillLayerRenderer : ILayerRenderer, IDisposable
 
         // Draw features that belong to a fill style
 
-        _skPaint.Shader = _paint.Pattern is not null
+        // A pattern overrides the fill color (Mapbox spec). The shader is
+        // disposed with the draw: ToShader creates a new native shader
+        // (with its uniform data) per call, which would otherwise pile up
+        // in the finalizer queue. Draw can run concurrently for the same
+        // renderer, so the shader stays local.
+        using var fillDrawShader = _paint.Pattern is not null
             ? _fillShader.Update(_paint.Pattern, true)
             : _fillShader.Update(_paint.Color.ToSKColor());
+        _skPaint.Shader = fillDrawShader;
 
         _skPaint.Color = SKColors.White; // If we don't do this, we use alpha twice
 
@@ -87,7 +93,8 @@ public class FillLayerRenderer : ILayerRenderer, IDisposable
 
         if (_paint.OutlineColor != _paint.Color && _lineBuffer is not null && _lineBuffer.Vertices is { } lineVertices)
         {
-            _skPaint.Shader = _lineShader?.Update(_paint.StrokeWidth, _paint.OutlineColor.ToSKColor());
+            using var lineDrawShader = _lineShader?.Update(_paint.StrokeWidth, _paint.OutlineColor.ToSKColor());
+            _skPaint.Shader = lineDrawShader;
             _skPaint.Color = SKColors.White;
 
             skCanvas.DrawVertices(lineVertices, SKBlendMode.SrcOver, _skPaint);
@@ -103,5 +110,6 @@ public class FillLayerRenderer : ILayerRenderer, IDisposable
         _lineBuffer?.Dispose();
         _fillShader?.Dispose();
         _lineShader?.Dispose();
+        _skPaint.Dispose();
     }
 }

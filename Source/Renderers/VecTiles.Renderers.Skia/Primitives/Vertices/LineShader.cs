@@ -255,7 +255,7 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
             ["uPattern"]     = _patternShader ?? WhiteShader,
         };
 
-        return _effect.ToShader(uniforms, children);
+        return RuntimeEffectShader.Create(_effect, uniforms, children);
     }
     
     // Build the pattern texture in PATTERN UNITS (not pixels).

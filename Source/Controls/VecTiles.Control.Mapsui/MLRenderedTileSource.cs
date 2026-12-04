@@ -17,7 +17,7 @@ namespace VecTiles.Controls.Mapsui;
 public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
 {
     private readonly Renderer _renderer;
-    private readonly MemoryCache<IRenderedTile> _cache;
+    private readonly RenderedTileCache _cache;
     private readonly StyleFile _styleFile;
 
     /// <summary>
@@ -63,7 +63,7 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
 
         _renderer = new Renderer(omtStyleFile.Sources.Where(s => s.Value.DataSource != null).Select(s => new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource!)), omtStyleFile.Layers, new RenderFactory(omtStyleFile.Layers, new PaintFactory(omtStyleFile.Sprites), new SymbolFactory(omtStyleFile.Sprites)));
         SourceWarnings.ReportSourcesWithoutDataSource(omtStyleFile.Name, omtStyleFile);
-        _cache = new MemoryCache<IRenderedTile>(200, 300);
+        _cache = new RenderedTileCache(200, 300);
 
         // The missing font check runs in RenderedTileLayer after the font
         // resolvers passed to it were registered (see IFontChecker)

@@ -7,8 +7,13 @@ namespace VecTiles.Renderers.Common;
 /// Default implementation of <see cref="IRenderedTile" />. Collects the
 /// rendered layer entries of a tile in style file order.
 /// </summary>
-public class RenderedTile : IRenderedTile
+public class RenderedTile : IRenderedTile, IDisposable
 {
+    // Reference count of the current holders: the creator starts with one
+    // reference, the tile cache, the placement view and every other holder
+    // add one each (see IRenderedTile.AddRef)
+    private int _refs = 1;
+    private int _disposed;
     /// <summary>
     /// Create a rendered tile for the given tile.
     /// </summary>
@@ -44,6 +49,41 @@ public class RenderedTile : IRenderedTile
             if (entry is RenderedGeometryLayer geometryLayer)
             {
                 geometryLayer.Renderer.Draw(canvas, context);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Disposes the renderers of the geometry layers, which hold the native
+    /// resources of the tile (vertex buffers, paints, shaders), when the last
+    /// reference is released. The layer list itself is kept: a draw in flight
+    /// may still enumerate it.
+    /// </summary>
+    public void Dispose() => Release();
+
+    /// <inheritdoc />
+    public void AddRef() => Interlocked.Increment(ref _refs);
+
+    /// <inheritdoc />
+    public void Release()
+    {
+        if (Interlocked.Decrement(ref _refs) != 0)
+        {
+            return;
+        }
+
+        // A second release race loses against the first: the guard keeps the
+        // disposal idempotent
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        foreach (var entry in Layers)
+        {
+            if (entry is RenderedGeometryLayer { Renderer: IDisposable disposable })
+            {
+                disposable.Dispose();
             }
         }
     }

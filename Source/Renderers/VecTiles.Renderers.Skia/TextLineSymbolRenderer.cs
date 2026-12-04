@@ -104,11 +104,12 @@ public static class TextLineSymbolRenderer
         var drawPath = path;
         var start = placement.DrawStart;
 
-        if (placement.Reversed)
+        using SKPath? reversedPath = placement.Reversed ? path.Reverse() : null;
+        if (reversedPath is not null)
         {
             // Draw against the path direction, so the text keeps upright; the
             // draw start was already mirrored to the reversed path
-            drawPath = path.Reverse();
+            drawPath = reversedPath;
         }
 
         canvas.DrawTextOnPath(symbol.Text, drawPath, start, offsetFromPath, font, haloPaint, fillPaint);

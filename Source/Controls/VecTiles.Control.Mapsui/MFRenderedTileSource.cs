@@ -40,7 +40,7 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
     private const string TempFolderName = "VecTilesMapsforge";
 
     private readonly Renderer _renderer;
-    private readonly MemoryCache<IRenderedTile> _cache;
+    private readonly RenderedTileCache _cache;
     private readonly ILayerStyle[] _styles;
     private readonly string _name;
     private readonly float[] _center = [];
@@ -148,7 +148,7 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
             }
         }
 
-        _cache = new MemoryCache<IRenderedTile>(200, 300);
+        _cache = new RenderedTileCache(200, 300);
 
         Schema = new GlobalSphericalMercator512(YAxis.OSM, 0, 24);  // Default format in VecTiles.NET
         Name = _name;

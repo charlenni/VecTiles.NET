@@ -93,6 +93,12 @@ public sealed class PlacementService
     /// </summary>
     private readonly Dictionary<ulong, TileInView> _viewTiles = new();
 
+    // The tiles of the last handed-out placement view, pinned with a
+    // reference each: a view is drawn by the map until the next Update
+    // replaces it, so its tiles must survive their eviction from the tile
+    // cache (the cache releases evicted tiles instead of disposing them)
+    private List<IRenderedTile>? _pinnedViewTiles;
+
     /// <summary>
     /// The view the placement was started for; a change cancels the run in
     /// progress and starts the next one.
@@ -316,6 +322,27 @@ public sealed class PlacementService
 
             TrimPlacementCache();
 
+            // Pin the tiles of the handed-out view and release the pin of
+            // the previous one (pinned first, so a tile contained in both
+            // views never loses its last reference in between)
+            var pinned = new List<IRenderedTile>(tiles.Count);
+            foreach (var tileInView in tiles)
+            {
+                tileInView.Tile.AddRef();
+                pinned.Add(tileInView.Tile);
+            }
+
+            var previousPinned = _pinnedViewTiles;
+            _pinnedViewTiles = pinned;
+
+            if (previousPinned is not null)
+            {
+                foreach (var pinnedTile in previousPinned)
+                {
+                    pinnedTile.Release();
+                }
+            }
+
             return new PlacementView(tiles, placement);
         }
     }
@@ -337,17 +364,38 @@ public sealed class PlacementService
 
         if (previousKey is null || previousKey.Value.Zoom != key.Zoom)
         {
+            // The creator references of the old zoom are dropped; the tiles
+            // stay alive as long as the pinned placement view or the tile
+            // cache still hold them
+            foreach (var tileInView in _viewTiles.Values)
+            {
+                tileInView.Tile.Release();
+            }
+
             _viewTiles.Clear();
             return;
         }
 
         var keep = new HashSet<TileIndex>(tileInfos.Select(info => info.Index));
-        var retained = _viewTiles.Values.Where(tileInView => keep.Contains(tileInView.Info.Index)).ToList();
+        var retained = new Dictionary<ulong, TileInView>();
+
+        foreach (var tileInView in _viewTiles.Values)
+        {
+            if (keep.Contains(tileInView.Info.Index))
+            {
+                retained[tileInView.Tile.Tile.Id] = tileInView;
+            }
+            else
+            {
+                // Dropped by the pan: release the creator reference
+                tileInView.Tile.Release();
+            }
+        }
 
         _viewTiles.Clear();
-        foreach (var tileInView in retained)
+        foreach (var (id, tileInView) in retained)
         {
-            _viewTiles[tileInView.Tile.Tile.Id] = tileInView;
+            _viewTiles[id] = tileInView;
         }
     }
 
@@ -362,7 +410,21 @@ public sealed class PlacementService
             _placements.Clear();
             _inFlight.Clear();
             _incompleteAttempts.Clear();
+            foreach (var tileInView in _viewTiles.Values)
+            {
+                tileInView.Tile.Release();
+            }
+
             _viewTiles.Clear();
+            var pinned = _pinnedViewTiles;
+            _pinnedViewTiles = null;
+            if (pinned is not null)
+            {
+                foreach (var pinnedTile in pinned)
+                {
+                    pinnedTile.Release();
+                }
+            }
             // The retired symbol set is invalidated too: after an explicit
             // clear (style reload) nothing obsolete is drawn anymore
             _lastResult = PlacementResult.Empty();
@@ -776,6 +838,10 @@ public sealed class PlacementService
         {
             if (_currentKey != key || _viewTiles.ContainsKey(tile.Tile.Id))
             {
+                // A tile of a superseded view or a duplicate fetch is not
+                // stored: its reference is dropped here (the tile cache
+                // still holds its own)
+                tile.Release();
                 return;
             }
 

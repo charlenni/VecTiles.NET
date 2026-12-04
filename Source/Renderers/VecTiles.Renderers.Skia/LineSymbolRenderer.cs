@@ -36,7 +36,11 @@ public class LineSymbolRenderer : ISymbolRenderer
             return SymbolPlacementStatus.NotInitialized;
         }
 
-        foreach (var contour in CreateContourPaths(symbol, worldToScreenConverter))
+        // The placement below can exit the loop early (first fitting
+        // anchor); all contour paths are disposed afterwards
+        var contours = CreateContourPaths(symbol, worldToScreenConverter);
+        var status = SymbolPlacementStatus.Collision;
+        foreach (var contour in contours)
         {
             using (contour.Path)
             using (var pathMeasure = new SKPathMeasure(contour.Path))
@@ -76,13 +80,23 @@ public class LineSymbolRenderer : ISymbolRenderer
                         (spaceForIconAvailable == SymbolPlacementStatus.Success || symbol.DrawTextWithoutIcon))
                     {
                         // There is space for at least one of icon or text at any position of the path
-                        return SymbolPlacementStatus.Success;
+                        status = SymbolPlacementStatus.Success;
+                        break;
                     }
                 }
+
+                if (status == SymbolPlacementStatus.Success) break;
             }
         }
 
-        return SymbolPlacementStatus.Collision;
+        // The placement above can exit the loop early (first fitting
+        // anchor), which would leave the remaining paths undisposed
+        foreach (var contour in contours)
+        {
+            contour.Path.Dispose();
+        }
+
+        return status;
     }
 
     /// <summary>

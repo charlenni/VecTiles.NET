@@ -60,14 +60,18 @@ public class LineLayerRenderer : ILayerRenderer, IDisposable
         }
         */
 
-        // Draw features that belong to a line style.
         // A pattern overrides dash array and color (Mapbox spec). The dash
         // array arrives in tile-space px (converters scale their style units
         // themselves), so no further stroke width multiplication happens.
-        _skPaint.Shader = _shader.Update(_paint.StrokeWidth,
+        // The shader is disposed with the draw: ToShader creates a new
+        // native shader (with its uniform data) per call, which would
+        // otherwise pile up in the finalizer queue. Draw can run
+        // concurrently for the same renderer, so the shader stays local.
+        using var drawShader = _shader.Update(_paint.StrokeWidth,
             _paint.Color.ToSKColor(),
             _paint.DashArray,
             pattern: _paint.Pattern);
+        _skPaint.Shader = drawShader;
         // An empty buffer has no native vertices (SKVertices.CreateCopy returns null for
         // empty arrays) and nothing to draw
         if (_lineBuffer.Vertices is { } lineVertices)
@@ -83,5 +87,6 @@ public class LineLayerRenderer : ILayerRenderer, IDisposable
     {
         _lineBuffer?.Dispose();
         _shader?.Dispose();
+        _skPaint.Dispose();
     }
 }

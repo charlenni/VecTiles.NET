@@ -6,7 +6,7 @@ namespace VecTiles.Renderers.Common.Interfaces;
 /// A tile that has been rendered for the current zoom level. It holds the
 /// tile it was rendered for and the rendered layer entries in style file order.
 /// </summary>
-public interface IRenderedTile
+public interface IRenderedTile : IDisposable
 {
     /// <summary>
     /// Gets the tile this rendered tile was created for.
@@ -20,4 +20,19 @@ public interface IRenderedTile
     /// and drawing of symbols relies on it.
     /// </summary>
     public IList<IRenderedLayerEntry> Layers { get; }
+
+    /// <summary>
+    /// Adds a reference of a holder that keeps the tile beyond the call that
+    /// handed it out (e.g. the placement view that draws the tile). A tile is
+    /// disposed when the last reference is released, so a tile that leaves
+    /// the tile cache while it is still placed and drawn is never disposed
+    /// under a running draw.
+    /// </summary>
+    public void AddRef();
+
+    /// <summary>
+    /// Releases one reference. The tile disposes its native resources (the
+    /// renderers of its geometry layers) when the last reference is gone.
+    /// </summary>
+    public void Release();
 }

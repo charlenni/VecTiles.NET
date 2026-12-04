@@ -120,7 +120,7 @@ public class FillShader(SKRuntimeEffect effect) : IDisposable
         {
             ["uTexture"] = WhiteShader,   // bound but unused in solid mode
         };
-        return _effect.ToShader(uniforms, children);
+        return RuntimeEffectShader.Create(_effect, uniforms, children);
     }
 
     /// <summary>Textured fill from an atlas sprite.</summary>
@@ -172,7 +172,7 @@ public class FillShader(SKRuntimeEffect effect) : IDisposable
             // No scale matrix: uPattern fully controls the world size.
             ["uTexture"] = _spriteShader!,
         };
-        return _effect.ToShader(uniforms, children);
+        return RuntimeEffectShader.Create(_effect, uniforms, children);
     }
 
     /// <summary>

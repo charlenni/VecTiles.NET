@@ -15,7 +15,7 @@
 		"versatiles-shortbread": {
 			"type": "vector",
 			"tiles": [
-				"versatiles://file://Files/VersaTiles/zuerich.versatiles"
+				"file://Files/VersaTiles/zuerich.versatiles"
 			],
 			"minzoom": 0,
 			"maxzoom": 14,

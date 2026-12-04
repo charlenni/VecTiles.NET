@@ -665,6 +665,18 @@
     <Content Include="..\..\..\Files\OpenMapTiles\osm-liberty.json" Link="Files\OpenMapTiles\osm-liberty.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <None Include="..\..\..\Files\OpenMapTiles\SDF-Sprites\osm-liberty.json">
+      <Link>Files/OpenMapTiles/SDF-Sprites/osm-liberty.json</Link>
+    </None>
+    <None Include="..\..\..\Files\OpenMapTiles\SDF-Sprites\osm-liberty.png">
+      <Link>Files/OpenMapTiles/SDF-Sprites/osm-liberty.png</Link>
+    </None>
+    <None Include="..\..\..\Files\OpenMapTiles\SDF-Sprites\osm-liberty@2x.json">
+      <Link>Files/OpenMapTiles/SDF-Sprites/osm-liberty@2x.json</Link>
+    </None>
+    <None Include="..\..\..\Files\OpenMapTiles\SDF-Sprites\osm-liberty@2x.png">
+      <Link>Files/OpenMapTiles/SDF-Sprites/osm-liberty@2x.png</Link>
+    </None>
     <Content Include="..\..\..\Files\OpenMapTiles\zuerich.map">
       <Link>Files/OpenMapTiles/zuerich.map</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

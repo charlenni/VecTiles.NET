@@ -45,6 +45,66 @@ Versions correspond to the Git tags of the same name.
   box fitted to its content area back out to the aspect ratio of the
   content area (proportional/stretchOnly, like the applyTextFit of
   MapLibre).
+- Data source container benchmarks: BenchmarkDotNet suites comparing the
+  MBTiles, PMTiles and VersaTiles data sources (metadata read, random tile
+  and sequential tile reads) and, in a second suite, the compression of the
+  containers against each other (gzip, brotli per block and per tile). The
+  Zuerich test data is generated into `Files/Benchmarks`. ([0b05c6e], [d04a34a], [cfe1332])
+- Renderer benchmark project: BenchmarkDotNet suites for the renderers,
+  measuring tile drawing (center tile, 3x3 surrounding tiles, tiles with
+  symbols) and tessellation (polylines and filled polygons, holeless and
+  with holes). ([ae04ce2])
+- `maxConcurrentFetches` parameter of `RenderedTileLayer`: the number of
+  tiles fetched (and rendered) in parallel per placement pass is
+  configurable from the app. ([6e48e63])
+- Coalesced tile-arrival repaints: while many tiles stream in, every single
+  arrival forced a full offscreen re-rasterization on the UI thread and
+  starved the pan input, so the map could not be moved during loading. The
+  arrivals of a coalescing window (`ArrivalRepaintCoalesceMs`, default
+  300 ms) now trigger one repaint at the end of the window; a pan redraw
+  picks up the arrived tiles anyway. ([6e48e63])
+
+### Fixed
+
+- Zoom flash at the tile level switch: when zooming, the map grew shortly
+  before the next zoom level and collapsed back when the level switched
+  (the roads flashed up thick and blurred). The tile level of the requested
+  tiles changes at half the level distance (BruTile rounding), while the
+  tiles of the new level are still missing; the layer then drew the
+  geometry-only raster frame of the previous state, mapped and upscaled up
+  to 2x into the current viewport. The layer now keeps the last placement
+  view whose tiles covered the screen (pinned via reference counting) and
+  draws these tiles live as the background of transition frames:
+  world-anchored geometry at the correct position, style widths evaluated
+  at the current fractional zoom, so the map grows continuously. The mapped
+  raster frame remains the fallback for the cold start. ([bc7ed35])
+- Holdover symbols are revalidated at the target zoom: after a zoom change,
+  the retained labels of the previous zoom were rescaled into the new
+  placement space without re-checking their space, so zooming out drew them
+  overlapping until the new placement replaced them. ([ed2566b])
+- Rendered tiles dispose their native resources (vertex buffers, paints,
+  shaders) via reference counting: the tile cache releases evicted tiles
+  instead of dropping them, so the resources no longer pile up in the
+  finalizer queue. ([a005989])
+- Icon color filters are disposed after drawing. ([ee06457])
+
+### Changed
+
+- Tile decompression moved from the converters into the containers and the
+  transport: compression is a responsibility of the tile container or the
+  transport, so tile converters always receive uncompressed data. The
+  MBTiles data source decompresses gzipped tiles when reading them, the
+  HTTP data source lets the transport decompress content-encoded responses,
+  and the gzip handling was removed from the MVT and MLT converters. ([7d41fa9])
+- Reduced memory allocations of the render pipeline: the MLT parser
+  reuses its buffers instead of allocating per element ([fc69464]), tag
+  names and shader uniform strings are deduplicated in memory ([80fcd32]),
+  the polyline tessellation allocates nothing on the heap ([e79211a]), the
+  filled polygon tessellation no longer allocates per polygon ([1568795]),
+  and the holeless polygon triangulation takes a convex fan fast path. ([5d3a5b3])
+- The sample app uses the MapLibreTiles-osm-liberty style with the
+  SDF sprite files shipped with the app, and the VersaTiles style
+  references its tile source via the plain file:// URL. ([7850ebc])
 
 ## [0.5.0] – 2026-12-01
 

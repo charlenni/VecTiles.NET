@@ -318,7 +318,7 @@ public sealed class PlacementService
                 ? new List<TileInView>()
                 : _viewTiles.Values.OrderBy(t => t.Tile.Tile.Id).ToList();
 
-            var placement = CurrentPlacement(key, zoomLevel, cached);
+            var placement = CurrentPlacement(key, zoomLevel, cached, worldToScreen);
 
             TrimPlacementCache();
 
@@ -448,10 +448,13 @@ public sealed class PlacementService
     /// The placement result of the current call: a complete cached result,
     /// otherwise the retained set of the same zoom as holdover, otherwise
     /// the retained set of the previous zoom (rescaled into the current
-    /// placement space, so labels stay on their lines), otherwise an empty
-    /// result (the drawing needs no null check).
+    /// placement space and re-checked for space, so labels that no longer
+    /// fit are dropped instead of being drawn overlapping, see
+    /// <see cref="SymbolPlacementEngine.RevalidateHoldover"/>), otherwise an
+    /// empty result (the drawing needs no null check).
     /// </summary>
-    private PlacementResult CurrentPlacement((TilesKey Tiles, int Zoom) key, int zoomLevel, PlacementResult? cached)
+    private PlacementResult CurrentPlacement((TilesKey Tiles, int Zoom) key, int zoomLevel, PlacementResult? cached,
+        Func<double, double, (double, double)> worldToScreen)
     {
         // Complete results are handed out directly; they also become the
         // retained set for the time of the next computation
@@ -470,7 +473,17 @@ public sealed class PlacementService
             // underlay active while tiles of the new zoom are missing
             if (!ReferenceEquals(_holdoverSource, _lastResult) || _holdoverZoom != zoomLevel)
             {
-                _holdoverResult = _lastResult.Rescaled(zoomLevel) with
+                // Holdover of the previous zoom: hand out a rescaled copy
+                // whose symbols are re-checked for space at their (now
+                // closer) anchors — zooming out moves the anchors together
+                // while the labels keep their pixel size, so the retained
+                // set would be drawn overlapping until the new pass replaces
+                // it. One copy per source result and target zoom, so the
+                // drawing phase receives a stable reference and the frame
+                // keys again. Incomplete keeps the retained frame underlay
+                // active while tiles of the new zoom are missing
+                _holdoverResult = SymbolPlacementEngine.RevalidateHoldover(
+                        _lastResult.Rescaled(zoomLevel), zoomLevel, worldToScreen) with
                 {
                     Incomplete = true,
                     IsHoldover = true,

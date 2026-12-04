@@ -722,6 +722,166 @@ public static class SymbolPlacementEngine
     }
 
     /// <summary>
+    /// Re-checks the placed symbols of a holdover (the retained set of the
+    /// previous zoom that stays on the screen while the pass of the new zoom
+    /// runs, see <see cref="PlacementService"/>) for space in the placement
+    /// space of the target zoom and drops every entry that no longer fits:
+    /// zooming out moves the anchors closer together while the labels keep
+    /// their pixel size, so the retained set would be drawn overlapping
+    /// until the pass of the new zoom replaces it. Point symbols are checked
+    /// again at their (now closer) anchors; line symbols with text are placed
+    /// again, which both checks their space and yields the run in the space
+    /// of the target zoom. The checks run in the same order as a pass (top
+    /// style layer first), so an overlapping symbol of a higher style layer
+    /// keeps its place. The collision boxes of the labels are the layout
+    /// boxes of the zoom they were placed at (text sizes change little
+    /// between adjacent zoom levels; the positions are what changes when
+    /// zooming).
+    /// </summary>
+    /// <param name="holdover">The rescaled holdover of the previous zoom.</param>
+    /// <param name="zoomLevel">The canonical integer zoom level of the target space.</param>
+    /// <param name="worldToScreen">
+    /// Converts world coordinates into the canonical placement space of the
+    /// target zoom.
+    /// </param>
+    /// <returns>A copy of the holdover whose entries all fit at the target zoom.</returns>
+    public static PlacementResult RevalidateHoldover(PlacementResult holdover, int zoomLevel,
+        Func<double, double, (double, double)> worldToScreen)
+    {
+        using var recorder = new SKPictureRecorder();
+        var canvas = recorder.BeginRecording(
+            new SKRect(-TestingCanvasHalfExtent, -TestingCanvasHalfExtent,
+                TestingCanvasHalfExtent, TestingCanvasHalfExtent));
+
+        var tree = new Quadtree<ISymbol>();
+        var context = new EvaluationContext(zoomLevel);
+
+        // The icon-only line symbols (oneway arrows of a mapsforge theme)
+        // claim no label space; they avoid their own kind over a separate
+        // tree, like in Compute
+        Quadtree<ISymbol>? lineIconTree = holdover.MapsforgeDrawOrder ? new Quadtree<ISymbol>() : null;
+
+        using var placementSemantics = new PlacementSemanticsScope(
+            holdover.MapsforgeDrawOrder ? GetMapsforgeDisplayClass : null);
+
+        // Top style layer first (like the pass); the filtered lists are
+        // copied over in the ascending style order of the input afterwards
+        var filtered = new Dictionary<string, List<PlacementEntry>>(holdover.PlacedByLayer.Count);
+
+        foreach (var (name, entries) in holdover.PlacedByLayer.Reverse())
+        {
+            var list = new List<PlacementEntry>(entries.Count);
+
+            foreach (var entry in entries)
+            {
+                switch (entry.Symbol)
+                {
+                    case PointSymbol point:
+                        if (PointHasSpace(point, canvas, context, tree, worldToScreen))
+                        {
+                            list.Add(entry);
+                        }
+
+                        break;
+
+                    case LineSymbol line:
+                    {
+                        var iconOnly = line.IconSymbol is not null && !line.HasText;
+                        var checkTree = iconOnly && lineIconTree is not null ? lineIconTree : tree;
+
+                        var run = LineSymbolRenderer.Place(canvas, context, CloneLine(line), checkTree,
+                            worldToScreen, showUnvalidBorders: false);
+
+                        if (run.HasPlacements)
+                        {
+                            // The re-placed run sits at the anchors of the
+                            // target zoom and its boxes are the ones the
+                            // tree holds (like the re-run of a pinned line
+                            // decision in Compute)
+                            list.Add(entry with { Run = run });
+                        }
+
+                        break;
+                    }
+
+                    default:
+                        list.Add(entry);
+                        break;
+                }
+            }
+
+            filtered.Add(name, list);
+        }
+
+        // Restore the ascending style order of the input (the loop above
+        // iterated top first)
+        var placedByLayer = new Dictionary<string, List<PlacementEntry>>(holdover.PlacedByLayer.Count);
+        foreach (var (name, _) in holdover.PlacedByLayer)
+        {
+            placedByLayer.Add(name, filtered[name]);
+        }
+
+        return holdover with { PlacedByLayer = placedByLayer, Tree = tree };
+    }
+
+    /// <summary>
+    /// Checks whether a point symbol of a holdover has space at its anchor in
+    /// the target placement space. The check shapes text and sets draw flags
+    /// and envelopes on the symbol, so it runs on a clone: the cached result
+    /// the entry belongs to keeps its state for the zoom it was placed at.
+    /// </summary>
+    private static bool PointHasSpace(PointSymbol point, SKCanvas canvas, EvaluationContext context,
+        Quadtree<ISymbol> tree, Func<double, double, (double, double)> worldToScreen)
+    {
+        var clone = new PointSymbol(point.Tile, point.Id, point.Point,
+            point.IconSymbol?.Copy(), point.TextSymbol?.Copy());
+
+        var status = PointSymbolRenderer.CheckForSpace(canvas, context, clone, tree, worldToScreen, 0,
+            showUnvalidBorders: false);
+
+        if (status != SymbolPlacementStatus.Success)
+        {
+            return false;
+        }
+
+        if (clone.IconSymbol is { } icon && clone.DrawIcon)
+        {
+            tree.Insert(icon.ScreenEnvelope!, icon.Copy());
+        }
+
+        if (clone.TextSymbol is { } text && clone.DrawText)
+        {
+            tree.Insert(text.ScreenEnvelope!, text.Copy());
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// A clone of a line symbol for the re-placement of a holdover entry: the
+    /// placement shapes text and sets envelopes on the symbol, so the cached
+    /// result the entry belongs to keeps its state for the zoom it was placed
+    /// at. The geometry is shared (read-only during the checks).
+    /// </summary>
+    private static LineSymbol CloneLine(LineSymbol line)
+    {
+        return new LineSymbol(line.Tile, line.Id, line.Geometry,
+            line.IconSymbol?.Copy(), line.TextSymbol?.Copy())
+        {
+            Name = line.Name,
+            StyleName = line.StyleName,
+            SortOrder = line.SortOrder,
+            Class = line.Class,
+            Subclass = line.Subclass,
+            SourceClass = line.SourceClass,
+            SourceSubclass = line.SourceSubclass,
+            Rank = line.Rank,
+            AllowOthers = line.AllowOthers,
+            Spacing = line.Spacing,
+        };
+    }
+
+    /// <summary>
     /// Gets or sets the mapsforge display class accessor of the running
     /// placement pass (2 = "always", 1 = "order", 0 = "ifspace"), or null for
     /// the default MapLibre semantics. Set by

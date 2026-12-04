@@ -980,9 +980,16 @@ public static class PolygonTriangulator
     /// <summary>Triangulates a polygon without holes.</summary>
     public static int[] Triangulate(ReadOnlySpan<double> coords)
     {
-        // Earcut implementations work on doubles.
-        //var doubles = new double[coords.Count];
-        //for (int i = 0; i < coords.Count; i++) doubles[i] = coords[i];
+        // Fast path: a holeless ring whose consecutive turns all share one
+        // sign is (weakly) convex and triangulates as a fan from vertex 0.
+        // Most building footprints are rectangles or otherwise convex, so
+        // this skips the earcut machinery entirely for the dominant case.
+        int vertexCount = coords.Length >> 1;
+        if (vertexCount >= 3)
+        {
+            var fan = TryTriangulateConvex(coords, vertexCount);
+            if (fan != null) return fan;
+        }
 
         // ADAPT to your earcut package, e.g. (oberbichler/earcut.net):
         //   return Earcut.Tessellate(doubles);
@@ -990,6 +997,51 @@ public static class PolygonTriangulator
         //   return Earcut.Triangulate(doubles);
         //return Earcut.Triangulate(doubles);
         return Earcut.Triangulate(coords);
+    }
+
+    /// <summary>
+    /// Fan-triangulates a holeless CONVEX ring, or returns null when the ring
+    /// is not convex. Weak convexity suffices: collinear turns (cross == 0,
+    /// e.g. from duplicate or straight-through points) do not break the fan
+    /// from vertex 0. The turn-sign test assumes a SIMPLE ring -- the same
+    /// assumption every earcut port makes for its own fast paths; NaN
+    /// coordinates count as degenerate (cross == 0).
+    /// </summary>
+    private static int[]? TryTriangulateConvex(ReadOnlySpan<double> coords, int vertexCount)
+    {
+        int orientation = 0;
+        for (int i = 0; i < vertexCount; i++)
+        {
+            int j = i + 1 == vertexCount ? 0 : i + 1;
+            int k = j + 1 == vertexCount ? 0 : j + 1;
+            double ax = coords[i * 2], ay = coords[i * 2 + 1];
+            double bx = coords[j * 2], by = coords[j * 2 + 1];
+            double cx = coords[k * 2], cy = coords[k * 2 + 1];
+            double cross = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+            if (cross > 0)
+            {
+                if (orientation < 0) return null;
+                orientation = 1;
+            }
+            else if (cross < 0)
+            {
+                if (orientation > 0) return null;
+                orientation = -1;
+            }
+        }
+
+        // All turns degenerate: no area, nothing to triangulate
+        if (orientation == 0) return null;
+
+        var result = new int[3 * (vertexCount - 2)];
+        int w = 0;
+        for (int i = 2; i < vertexCount; i++)
+        {
+            result[w++] = 0;
+            result[w++] = i - 1;
+            result[w++] = i;
+        }
+        return result;
     }
 
     /// <summary>Triangulates a polygon with holes.</summary>

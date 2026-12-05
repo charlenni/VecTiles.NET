@@ -75,7 +75,8 @@ public partial class MainView : UserControl
         // (e.g. a simplified Chinese font for "zh-cn") instead of tofu
         var languageCode = "zh";
         
-        _tileSource = new MLRenderedTileSource(styleSource, useMesh: true);
+        _tileSource = new MLRenderedTileSource(styleSource);
+        //_tileSource = new MLRenderedTileSource(styleSource, useMesh: true);
         //_tileSource = new MLRenderedTileSource(styleSource, languageCode);
         //_tileSource = new MLRenderedTileSource(styleSource, languageCode, tileSourcesUrls: tileSourcesUrls);
         //_tileSource = new MFRenderedTileSource($"file://{_pathMF}/zuerich.map", new IdentityTagsConverter("mapsforge"), $"file://{_pathMF}/mapsforge/default.xml");

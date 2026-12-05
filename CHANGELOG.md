@@ -34,7 +34,11 @@ Versions correspond to the Git tags of the same name.
   compiling; the `RenderFactory` constructor gained the pipeline parameter.
   The Mapsui tile sources (`MLRenderedTileSource`, `MFRenderedTileSource`)
   choose the pipeline per call via the new `useMesh` parameter (default:
-  classic vertex pipeline).
+  classic vertex pipeline). Note that with the current Skia version the mesh
+  draw does not merge adjacent ops (Skia's `MeshOp` only combines meshes that
+  came from `SKVertices`), so scenes with many small mesh draws pay a per-draw
+  cost that the classic pipeline avoids; the mesh pipeline currently wins on
+  tile build time, not on frame draw time.
 
 ### Fixed
 

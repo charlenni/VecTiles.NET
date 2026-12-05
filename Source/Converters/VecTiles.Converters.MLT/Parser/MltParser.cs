@@ -34,16 +34,42 @@ public static class MltParser
     /// <returns>A VectorTile containing layers and features parsed from the data.</returns>
     public static VectorTile Parse(ReadOnlyMemory<byte> data, Tile requestedTile, Tile providedTile, ITagsConverter? tagsConverter = null)
     {
+        // The data is decoded once in the tile space of the provided tile; an overzoom
+        // child is derived from it by filtering and transforming the features (see
+        // VectorTileOverzoom.DeriveChild), so all overzoom children of a tile share the
+        // expensive decode instead of repeating it per child
+        var vectorTile = Decode(data, tagsConverter);
+
+        if (requestedTile.Zoom == providedTile.Zoom)
+        {
+            vectorTile.TileId = requestedTile.Id;
+            return vectorTile;
+        }
+
+        return VectorTileOverzoom.DeriveChild(vectorTile, requestedTile, providedTile);
+    }
+
+    /// <summary>
+    /// Decodes an unzipped tile in MLT format into the normalized 512x512 tile space of the
+    /// tile the data belongs to, without any overzoom transformation.
+    /// </summary>
+    /// <param name="data">Binary array with the tile data in MLT format</param>
+    /// <param name="tagsConverter">Optional converter for the tags and source layers of the
+    /// features to the conventions of the style rendering the converted tile. When null, or a
+    /// strict <see cref="IdentityTagsConverter"/>, the tags and source layers of the data are
+    /// kept unchanged (identity conversion).</param>
+    /// <returns>A VectorTile containing layers and features parsed from the data.</returns>
+    public static VectorTile Decode(ReadOnlyMemory<byte> data, ITagsConverter? tagsConverter = null)
+    {
         if (data.Length == 0)
         {
             // If the data is empty, return an empty VectorTile
-            return new VectorTile { TileId = requestedTile.Id };
+            return new VectorTile();
         }
 
-        // Overzoom transformation if needed
-        var overzoom = requestedTile.Zoom == providedTile.Zoom
-            ? Overzoom.None
-            : Overzoom.CreateFromTiles(requestedTile, providedTile);
+        // The features are decoded in the 512-space of the provided tile; overzoom children
+        // are derived from the decoded tile (see Parse)
+        var overzoom = Overzoom.None;
 
         // A strict identity tags converter keeps the source layer of a feature as delivered by
         // the data, like no converter at all, so the features can stay in the layers of the
@@ -52,7 +78,7 @@ public static class MltParser
         var isIdentity = tagsConverter == null || tagsConverter is IdentityTagsConverter { FallbackSourceLayer: null };
         var layersByName = isIdentity ? null : new Dictionary<string, Layer>();
 
-        var vectorTile = new VectorTile { TileId = requestedTile.Id };
+        var vectorTile = new VectorTile();
         var reader = new MltReader(TryGetArray(data) ?? data.ToArray());
 
         // A tile is a sequence of frames, each a varint size, a tag byte and a body;

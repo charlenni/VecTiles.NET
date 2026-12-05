@@ -41,30 +41,4 @@ internal record Overzoom(double Scale, long OffsetX, long OffsetY, double Extent
         // Transform from 0..extent-1 to 0..511 and from provided tile to requested tile
         return new Coordinate(x * ExtentFactor * Scale - OffsetX, y * ExtentFactor * Scale - OffsetY);
     }
-
-    internal static Overzoom CreateFromTiles(Tile requestedTile, Tile providedTile)
-    {
-        var scale = 1 << (requestedTile.Zoom - providedTile.Zoom);
-        var offsetX = (requestedTile.X - providedTile.X * scale) * 512;
-        var offsetY = (requestedTile.Y - providedTile.Y * scale) * 512;
-        
-        var minX = offsetX;
-        var maxX = offsetX + 512;
-        var minY = offsetY;
-        var maxY = offsetY + 512;
-        
-        //var partOfProvidedTile = GeometryFactory.Default.ToGeometry(new Envelope(offsetX, offsetX + 512, offsetY, offsetY + 512));
-
-        if (offsetX < 0 || offsetY < 0)
-        {
-            throw new ArgumentException("Offset cannot be negative. Ensure that requestedTile is a child of providedTile.");
-        }
-        
-        if (offsetX >= 512 * scale || offsetY >= 512 * scale)
-        {
-            throw new ArgumentException("Offset exceeds the scale. Ensure that requestedTile is a child of providedTile.");
-        }
-
-        return new Overzoom(scale, offsetX, offsetY, TileSize / DefaultExtent);
-    }
 }

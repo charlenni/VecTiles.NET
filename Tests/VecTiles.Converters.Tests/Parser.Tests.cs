@@ -149,4 +149,57 @@ public class ParserTests
         Assert.Equal(256, point.Coordinate.X, 6);
         Assert.Equal(256, point.Coordinate.Y, 6);
     }
+
+    /// <summary>
+    /// Builds a tile with point features at the given layer coordinates (default extent).
+    /// </summary>
+    private static PbfTile BuildMultiPointTile(params (long X, long Y)[] points)
+    {
+        var layer = new PbfLayer { Name = "test", Version = 2, Extent = 4096 };
+
+        // The geometry command cursor starts at the origin for every feature
+        foreach (var (x, y) in points)
+        {
+            layer.Features.Add(new PbfFeature
+            {
+                Type = PbfGeomType.Point,
+                Geometry = { 9, ZigZag(x), ZigZag(y) },
+            });
+        }
+
+        var tile = new PbfTile();
+        tile.Layers.Add(layer);
+        return tile;
+    }
+
+    /// <summary>
+    /// Overzoom: features of the provided tile outside of the area of the requested child
+    /// tile are dropped, like a direct parse of the child tile would drop them.
+    /// </summary>
+    [Fact]
+    public void OverzoomDropsFeaturesOutsideOfChildWindow()
+    {
+        // Raw layer coordinates: (256, 256) lies in the top-left quarter of the provided
+        // tile, (3584, 256) in its right half
+        var tile = BuildMultiPointTile((256, 256), (3584, 256));
+        var vectorTile = OmtParser.Parse(Serialize(tile), new Tile(4, 2, 15), new Tile(2, 1, 14));
+
+        var feature = Assert.Single(vectorTile.Layers[0].Features);
+        var point = (Point)feature.Geometry;
+        Assert.Equal(64, point.Coordinate.X, 6);
+        Assert.Equal(64, point.Coordinate.Y, 6);
+    }
+
+    /// <summary>
+    /// Overzoom: the derived child tile carries the tile id of the requested child tile.
+    /// </summary>
+    [Fact]
+    public void OverzoomSetsTileIdOfRequestedTile()
+    {
+        var tile = BuildPointTile(4096, 256, 256);
+        var requested = new Tile(4, 2, 15);
+        var vectorTile = OmtParser.Parse(Serialize(tile), requested, new Tile(2, 1, 14));
+
+        Assert.Equal(requested.Id, vectorTile.TileId);
+    }
 }

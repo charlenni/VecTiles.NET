@@ -12,7 +12,15 @@ namespace VecTiles.Converters.MLT;
 /// </remarks>
 public class MltTileConverter : ITileConverter
 {
+    /// <summary>
+    /// Default number of decoded tiles held for the overzoom derivation. Only tiles that
+    /// serve as data tiles for overzoom requests are cached; a decoded tile keeps the
+    /// geometries of all its features, so the cache stays small on purpose.
+    /// </summary>
+    public const int DefaultDecodedTileCacheSize = 16;
+
     private readonly ITagsConverter? _tagsConverter;
+    private readonly LruCache<Tile, VectorTile> _decodedTiles;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MltTileConverter"/> class.
@@ -23,9 +31,12 @@ public class MltTileConverter : ITileConverter
     /// source layers of the data unchanged (identity conversion); pass
     /// <c>new IdentityTagsConverter(...)</c> with a fallback source layer for render themes
     /// that do not match the source layer and tag conventions of the data.</param>
-    public MltTileConverter(ITagsConverter? tagsConverter = null)
+    /// <param name="decodedTileCacheSize">Number of decoded tiles held for the overzoom
+    /// derivation (see <see cref="DefaultDecodedTileCacheSize"/>).</param>
+    public MltTileConverter(ITagsConverter? tagsConverter = null, int decodedTileCacheSize = DefaultDecodedTileCacheSize)
     {
         _tagsConverter = tagsConverter;
+        _decodedTiles = new LruCache<Tile, VectorTile>(decodedTileCacheSize);
     }
 
     /// <summary>
@@ -39,6 +50,21 @@ public class MltTileConverter : ITileConverter
     {
         // Compression is a responsibility of the container or the transport, so the data
         // sources deliver uncompressed tiles and no decompression is done here
+
+        // Overzoom: the data tile is decoded once in its own tile space and cached, so all
+        // overzoom children rendered above the max zoom of the source are derived from one
+        // shared decode instead of repeating the full parse per child tile
+        if (requestedTile.Zoom != providedTile.Zoom)
+        {
+            if (!_decodedTiles.TryGet(providedTile, out var decoded))
+            {
+                decoded = Parser.MltParser.Decode(data, _tagsConverter);
+                _decodedTiles.Add(providedTile, decoded);
+            }
+
+            return Task.FromResult<VectorTile?>(VectorTileOverzoom.DeriveChild(decoded, requestedTile, providedTile));
+        }
+
         return Task.FromResult<VectorTile?>(Parser.MltParser.Parse(data, requestedTile, providedTile, _tagsConverter));
     }
 }

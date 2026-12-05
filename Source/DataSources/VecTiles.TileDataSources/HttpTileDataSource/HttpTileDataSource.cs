@@ -12,9 +12,19 @@ namespace VecTiles.DataSources.HttpTileDataSource;
 /// </summary>
 public class HttpTileDataSource : ITileDataSource
 {
+    /// <summary>
+    /// Number of tiles held in the byte cache. The cache avoids refetching a tile for every
+    /// request; above the max zoom of the source every visible overzoom tile requests the
+    /// bytes of its ancestor tile, so the cache should hold several screens of data tiles.
+    /// Vector tiles of 512x512 pixels weigh roughly 0.1 to 0.5 MB, so the cache stays in the
+    /// range of tens of megabytes.
+    /// </summary>
+    public const int DefaultTileCacheCapacity = 256;
+
     HttpTileSource _httpTileSource;
     HttpClientHandler _httpHandler;
     HttpClient _httpClient;
+    LruCache<Tile, byte[]?> _tileCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HttpTileDataSource"/> class for the given tile source URL.
@@ -22,7 +32,9 @@ public class HttpTileDataSource : ITileDataSource
     /// <param name="sources">List of possible tile source URLs; the first one is used.</param>
     /// <param name="minZoom">Minimum zoom level supported by the source.</param>
     /// <param name="maxZoom">Maximum zoom level supported by the source.</param>
-    public HttpTileDataSource(string[] sources, int minZoom, int maxZoom)
+    /// <param name="tileCacheCapacity">Number of tiles held in the byte cache
+    /// (see <see cref="DefaultTileCacheCapacity"/>).</param>
+    public HttpTileDataSource(string[] sources, int minZoom, int maxZoom, int tileCacheCapacity = DefaultTileCacheCapacity)
     {
         _httpTileSource = new HttpTileSource(new GlobalSphericalMercator(minZoom, maxZoom), sources[0]);
         // Compression is a responsibility of the transport: servers that answer with a
@@ -42,6 +54,7 @@ public class HttpTileDataSource : ITileDataSource
         // Expose the tile URL templates: consumers like the tile converter factory derive
         // the tile format (e.g. MLT tiles) from them
         Sources = sources;
+        _tileCache = new LruCache<Tile, byte[]?>(tileCacheCapacity);
     }
 
     /// <summary>
@@ -87,14 +100,26 @@ public class HttpTileDataSource : ITileDataSource
     /// <inheritdoc/>
     public async Task<byte[]?> GetTileAsync(Tile tile)
     {
+        if (_tileCache.TryGet(tile, out var cached))
+        {
+            return cached;
+        }
+
         try
         {
-            return await _httpTileSource.GetTileAsync(_httpClient,
+            var data = await _httpTileSource.GetTileAsync(_httpClient,
                 new BruTile.TileInfo { Index = new BruTile.TileIndex(tile.X, tile.Y, tile.Zoom) }).ConfigureAwait(false);
+
+            // Cache also the miss (null): sparse tiles answered with 404 are looked up
+            // repeatedly by the overzoom fallback of the VectorTileDataSource
+            _tileCache.Add(tile, data);
+
+            return data;
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             // Tile doesn't exist on the server, e.g. zoom level above the server's maxzoom
+            _tileCache.Add(tile, null);
             return null;
         }
     }

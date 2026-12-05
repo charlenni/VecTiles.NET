@@ -9,6 +9,31 @@ Versions correspond to the Git tags of the same name.
 
 ### Added
 
+- Overzoom tiles are no longer re-parsed per tile: above the max zoom of a
+  source the converters (`MvtTileConverter`, `MltTileConverter`) decode the
+  ancestor tile once in its own tile space and cache the decoded tile (LRU,
+  16 tiles, configurable via the new optional `decodedTileCacheSize`
+  constructor parameter; only tiles that serve overzoom requests are cached).
+  The requested child tile is derived from the shared decode by the new
+  `VectorTileOverzoom.DeriveChild`: features outside of the area of the child
+  tile are dropped via an envelope prefilter, the remaining features are
+  transformed by an affine transformation and validated like a direct parse
+  would validate them (same result, a fraction of the work per zoom step).
+- `HttpTileDataSource` caches fetched tiles (LRU, 256 tiles, configurable via
+  the new optional `tileCacheCapacity` constructor parameter), so overzoom
+  children do not refetch the bytes of their ancestor tile per tile. Tiles
+  answered with 404 are cached as misses, like the overzoom fallback of the
+  `VectorTileDataSource` looks them up repeatedly.
+- `LruCache<TKey, TValue>` in `VecTiles.Common`: thread-safe
+  least-recently-used cache used by the overzoom decode cache and the HTTP
+  byte cache.
+- New `OverzoomRenderBenchmarks` suite in the renderer benchmarks
+  (`--suite overzoom`): loads and renders overzoom children of the Zuerich
+  data tile at zoom differences 1 to 4 while the parent was already loaded.
+  The suite contrasts the child load with the cached decode of the parent
+  against a load without the decode cache, so the saving of the cache is
+  directly visible in the table.
+
 - `RenderAndDrawBenchmarks` gained the `Mesh` parameter: on GPU surfaces the
   benchmark switches between the classic vertex pipeline and the mesh
   pipeline, so the tile render cost and the per-frame draw cost of both can

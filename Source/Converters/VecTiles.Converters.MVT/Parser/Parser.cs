@@ -23,7 +23,7 @@ public static class Parser
     /// <summary>
     /// Parses an unzipped tile in MVT format.
     /// </summary>
-    /// <param name="stream">Stream containing tile data in Pbf format.</param>
+    /// <param name="data">Data containing tile data in Pbf format.</param>
     /// <param name="requestedTile">The tile being requested.</param>
     /// <param name="providedTile">The tile provided in the data stream.</param>
     /// <param name="tagsConverter">Optional converter for the tags and source layers of the
@@ -33,11 +33,38 @@ public static class Parser
     /// <returns>A VectorTile containing layers and features parsed from the stream.</returns>
     public static VectorTile Parse(ReadOnlyMemory<byte> data, Tile requestedTile, Tile providedTile, ITagsConverter? tagsConverter = null)
     {
+        // The data is decoded once in the tile space of the provided tile; an overzoom
+        // child is derived from it by filtering and transforming the features (see
+        // VectorTileOverzoom.DeriveChild), so all overzoom children of a tile share the
+        // expensive decode instead of repeating it per child
+        var vectorTile = Decode(data, tagsConverter);
+
+        if (requestedTile.Zoom == providedTile.Zoom)
+        {
+            vectorTile.TileId = requestedTile.Id;
+            return vectorTile;
+        }
+
+        return VectorTileOverzoom.DeriveChild(vectorTile, requestedTile, providedTile);
+    }
+
+    /// <summary>
+    /// Decodes an unzipped tile in MVT format into the normalized 512x512 tile space of the
+    /// tile the data belongs to, without any overzoom transformation.
+    /// </summary>
+    /// <param name="data">Data containing tile data in Pbf format.</param>
+    /// <param name="tagsConverter">Optional converter for the tags and source layers of the
+    /// features to the conventions of the style rendering the converted tile. When null, or a
+    /// strict <see cref="IdentityTagsConverter"/>, the tags and source layers of the data are
+    /// kept unchanged (identity conversion).</param>
+    /// <returns>A VectorTile containing layers and features parsed from the data.</returns>
+    public static VectorTile Decode(ReadOnlyMemory<byte> data, ITagsConverter? tagsConverter = null)
+    {
         // Check if data is null or empty
         if (data.Length == 0)
         {
             // If the stream is empty, return an empty VectorTile
-            return new VectorTile { TileId = requestedTile.Id };
+            return new VectorTile();
         }
 
         // Get tile information from Pbf format
@@ -46,10 +73,7 @@ public static class Parser
         InternLayerStrings(pbfTile);
 
         // Create a new VectorTile to hold the parsed data
-        var vectorTile = new VectorTile(pbfTile.Layers.Count)
-        {
-            TileId = requestedTile.Id,
-        };
+        var vectorTile = new VectorTile(pbfTile.Layers.Count);
 
         // If the PbfTile is null or has no layers, return an empty VectorTile
         if (pbfTile?.Layers?.Count == 0)
@@ -57,10 +81,9 @@ public static class Parser
             return vectorTile;
         }
 
-        // Overzoom transformation if needed
-        Overzoom overzoom = requestedTile.Zoom == providedTile.Zoom
-            ? Overzoom.None
-            : Overzoom.CreateFromTiles(requestedTile, providedTile);
+        // The features are decoded in the 512-space of the provided tile; overzoom children
+        // are derived from the decoded tile (see Parse)
+        Overzoom overzoom = Overzoom.None;
 
         // A strict identity tags converter keeps the source layer of a feature as delivered by
         // the data, like no converter at all, so the features can stay in the layers of the

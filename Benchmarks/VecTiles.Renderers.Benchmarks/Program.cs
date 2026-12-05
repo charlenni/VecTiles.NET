@@ -15,6 +15,9 @@ switch (suite)
     case "render":
         BenchmarkRunner.Run<RenderBenchmarks>(args: benchmarkArgs);
         break;
+    case "overzoom":
+        BenchmarkRunner.Run<OverzoomRenderBenchmarks>(args: benchmarkArgs);
+        break;
     case "renderanddraw":
         BenchmarkRunner.Run<RenderAndDrawBenchmarks>(args: benchmarkArgs);
         break;

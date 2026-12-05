@@ -10,6 +10,7 @@ using VecTiles.DataSources.Mapsforge;
 using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Renderers.Skia;
+using VecTiles.Renderers.Skia.Mesh;
 using VecTiles.Renderers.Skia.Primitives;
 using VecTiles.Styles.Mapsforge;
 using VecTiles.Styles.MapLibre;
@@ -65,7 +66,14 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
     /// leave null for an MapLibre style, which applies the MapLibre schema.</param>
     /// <param name="styleSource">The style file: a Mapsforge render theme (.xml) or an
     /// MapLibre style file (.json), as path or URL.</param>
-    public MFRenderedTileSource(string mapSource, ITagsConverter? tagConverter, string styleSource)
+    /// <param name="useMesh">
+    /// Draws fill and line layers with the GPU mesh pipeline (SKMesh with
+    /// persistent vertex buffers) instead of the classic vertex pipeline.
+    /// Only set this when the map draws on a GPU-backed surface; on a raster
+    /// (CPU) surface the mesh draw is a no-op and fill/line layers would stay
+    /// empty (see <see cref="MeshPipeline"/>).
+    /// </param>
+    public MFRenderedTileSource(string mapSource, ITagsConverter? tagConverter, string styleSource, bool useMesh = false)
     {
         // Style loaders expect URL notation; a plain file path is normalized to file://
         if (styleSource.IndexOf(':') < 0)
@@ -94,7 +102,7 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
             _renderer = new Renderer(
                 [new KeyValuePair<string, ITileDataSource>(theme.Source, vectorDataSource)],
                 _styles,
-                new RenderFactory(_styles, new MFPaintFactory(spriteFactory), new MFSymbolFactory(spriteFactory)));
+                new RenderFactory(_styles, new MFPaintFactory(spriteFactory), new MFSymbolFactory(spriteFactory), useMesh ? MeshPipeline.Instance : VerticesPipeline.Instance));
         }
         else
         {
@@ -134,7 +142,7 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
                     .Where(s => s.Value.DataSource != null)
                     .Select(s => new KeyValuePair<string, ITileDataSource>(s.Key, s.Value.DataSource!)),
                 _styles,
-                new RenderFactory(_styles, new PaintFactory(styleFile.Sprites), new SymbolFactory(styleFile.Sprites)));
+                new RenderFactory(_styles, new PaintFactory(styleFile.Sprites), new SymbolFactory(styleFile.Sprites), useMesh ? MeshPipeline.Instance : VerticesPipeline.Instance));
 
             SourceWarnings.ReportSourcesWithoutDataSource(styleFile.Name, styleFile);
 

@@ -53,9 +53,10 @@ public class RenderBenchmarks
             styleFile.Sources.Select(s => 
                 new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource)), 
             styleFile.Layers, 
-            new RenderFactory(styleFile.Layers, 
-                new PaintFactory(styleFile.Sprites), 
-                new SymbolFactory(styleFile.Sprites)));
+            new RenderFactory(styleFile.Layers,
+                new PaintFactory(styleFile.Sprites),
+                new SymbolFactory(styleFile.Sprites),
+                VerticesPipeline.Instance));
     }
 
     /// <summary>

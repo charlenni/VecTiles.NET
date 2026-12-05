@@ -57,15 +57,19 @@ public class VertexBuilder
     }
     
     /// <summary>
-    /// Build VertexBuffer for current lists
+    /// Hands out the accumulated geometry and clears the builder for reuse.
+    /// The native buffer (SKVertices or SKMesh) is built from it by the
+    /// vertex pipeline implementation (see IVertexPipeline); the Vertices
+    /// project also offers this as a Build() extension method.
     /// </summary>
-    /// <returns>A new VertexBuffer with converted SKVertices</returns>
-    public VertexBuffer Build()
+    /// <returns>The vertex positions and UVs accumulated so far.</returns>
+    public (SKPoint[] Positions, SKPoint[] UVs) TakeGeometry()
     {
-        var buffer = new VertexBuffer([.. _pos], [.. _uv]);
+        var positions = _pos.ToArray();
+        var uvs = _uv.ToArray();
         _pos.Clear();
         _uv.Clear();
-        return buffer;
+        return (positions, uvs);
     }
     
     // --------------------------------------------------------------------

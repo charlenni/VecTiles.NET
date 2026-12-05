@@ -3,6 +3,7 @@ using SkiaSharp;
 using VecTiles.Common.Enums;
 using VecTiles.Common.Primitives;
 using VecTiles.Renderers.Skia.Extensions;
+using VecTiles.Renderers.Skia.Primitives.Vertices;
 using VecTiles.Styles.Mapsforge;
 using VecTiles.Styles.Mapsforge.Expressions;
 

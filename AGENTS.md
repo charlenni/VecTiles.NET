@@ -60,7 +60,15 @@ The core pipeline is: **TileDataSource -> TileConverter -> VectorTileDataSource 
 5. **Renderers** (`Source/Renderers/`)
    - `VecTiles.Renderers.Common` — platform-independent rendering of a styled map for a bounding
      box and zoom level, using `ISymbol`, `IPaint`, `IBitmap` and related abstractions.
-   - `VecTiles.Renderers.Skia` — SkiaSharp-based implementation of those interfaces.
+   - `VecTiles.Renderers.Skia.Core` — SkiaSharp-based implementation of those interfaces: symbol,
+     text and icon rendering, tessellation (`VertexBuilder`, `Tessellation`), the shared layer
+     renderers and the `RenderFactory`, which selects fill/line drawing via the `IVertexPipeline`
+     facade (constructor argument).
+   - `VecTiles.Renderers.Skia.Vertices` — the classic vertex pipeline (`VerticesPipeline`):
+     tessellated `SKVertices` drawn with `DrawVertices`; works on raster (CPU) and GPU canvases.
+   - `VecTiles.Renderers.Skia.Mesh` — the GPU mesh pipeline (`MeshPipeline`): `SKMesh` with
+     vertex/fragment SkSL programs and persistent `SKMeshVertexBuffer`s (no vertex upload per
+     frame); draws only on GPU-backed canvases, a no-op on raster surfaces.
    - Point symbols (sprite and/or text with anchors and collision handling), line symbols (text
      along lines, merged across tiles via `LineSymbolMerger`) and polygon symbols are supported.
 6. **Controls** (`Source/Controls/`)

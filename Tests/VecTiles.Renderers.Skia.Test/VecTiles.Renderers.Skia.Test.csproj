@@ -315,7 +315,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Source\Converters\VecTiles.Converters.MVT\VecTiles.Converters.MVT.csproj" />
     <ProjectReference Include="..\..\Source\Renderers\VecTiles.Renderers.Common\VecTiles.Renderers.Common.csproj" />
-    <ProjectReference Include="..\..\Source\Renderers\VecTiles.Renderers.Skia\VecTiles.Renderers.Skia.csproj" />
+    <ProjectReference Include="..\..\Source\Renderers\VecTiles.Renderers.Skia.Core\VecTiles.Renderers.Skia.Core.csproj" />
+    <ProjectReference Include="..\..\Source\Renderers\VecTiles.Renderers.Skia.Vertices\VecTiles.Renderers.Skia.Vertices.csproj" />
+    <ProjectReference Include="..\..\Source\Renderers\VecTiles.Renderers.Skia.Mesh\VecTiles.Renderers.Skia.Mesh.csproj" />
     <ProjectReference Include="..\..\Source\Styles\VecTiles.Styles.MapLibre\VecTiles.Styles.MapLibre.csproj" />
     <ProjectReference Include="..\..\Source\Controls\VecTiles.Control.Mapsui\VecTiles.Controls.Mapsui.csproj" />
   </ItemGroup>

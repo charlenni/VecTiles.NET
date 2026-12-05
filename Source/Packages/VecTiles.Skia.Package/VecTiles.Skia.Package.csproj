@@ -6,14 +6,16 @@
     <Nullable>enable</Nullable>
     <PackageId>VecTiles.Skia</PackageId>
     <Title>VecTiles.Skia</Title>
-    <Description>Skia based renderer for the VecTiles.NET vector tile mapping stack. Provides VecTiles.Renderers.Skia, which renders styled vector tiles (fill, line and symbol layers, including text) to a bitmap using SkiaSharp and HarfBuzz shaped text.</Description>
+    <Description>Skia based renderer for the VecTiles.NET vector tile mapping stack. Provides the VecTiles.Renderers.Skia.Core, VecTiles.Renderers.Skia.Vertices and VecTiles.Renderers.Skia.Mesh assemblies, which render styled vector tiles (fill, line and symbol layers, including text) to a bitmap using SkiaSharp and HarfBuzz shaped text. Fill and line layers draw as tessellated vertices (CPU/raster) or as SKMesh with vertex/fragment shaders and persistent vertex buffers (GPU).</Description>
     <PackageTags>map;maps;geo;gis;vector-tiles;tile;tiles;openmaptiles;renderer;skia;skiasharp</PackageTags>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CopyProjectReferencesToPackage</TargetsForTfmSpecificContentInPackage>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Renderers\VecTiles.Renderers.Skia\VecTiles.Renderers.Skia.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\Renderers\VecTiles.Renderers.Skia.Core\VecTiles.Renderers.Skia.Core.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\Renderers\VecTiles.Renderers.Skia.Vertices\VecTiles.Renderers.Skia.Vertices.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\..\Renderers\VecTiles.Renderers.Skia.Mesh\VecTiles.Renderers.Skia.Mesh.csproj" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>

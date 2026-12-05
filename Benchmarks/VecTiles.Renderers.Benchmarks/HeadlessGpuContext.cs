@@ -59,7 +59,7 @@ internal sealed class HeadlessGpuContext : IDisposable
         {
             EGLSurfaceType, EGLPbufferBit,
             EGLRedSize, 8, EGLGreenSize, 8, EGLBlueSize, 8, EGLAlphaSize, 8,
-            EGLDepthSize, 0, EGLStencilSize, 0,
+            EGLDepthSize, 0, EGLStencilSize, 8,
             EGLRenderableType, EGLGles3Bit | EGLGles2Bit,
             EGLNone,
         };
@@ -90,7 +90,41 @@ internal sealed class HeadlessGpuContext : IDisposable
         var grContext = GRContext.CreateGl(glInterface)
             ?? throw new InvalidOperationException("GRContext creation failed");
 
+        // Release the context from this thread right away: the setup and the
+        // workload of a benchmark may run on different threads, and a context
+        // left current here would strand on this (possibly short-lived) thread
+        Egl.eglMakeCurrent(display, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+
         return new HeadlessGpuContext(display, context, pbuffer, grContext);
+    }
+
+    /// <summary>
+    /// Binds the EGL context to the calling thread: GL calls only work where
+    /// the context is current, and the benchmark workload may run on another
+    /// thread than the setup. A context can be current on one thread at a
+    /// time, so <see cref="ReleaseCurrent"/> must run on that thread before
+    /// another thread can take over.
+    /// </summary>
+    public void EnsureCurrent()
+    {
+        if (Egl.eglGetCurrentContext() == _context)
+        {
+            return;
+        }
+        if (!Egl.eglMakeCurrent(_display, _pbuffer, _pbuffer, _context))
+        {
+            throw new InvalidOperationException("EGL make current failed");
+        }
+    }
+
+    /// <summary>Releases the EGL context from the calling thread.</summary>
+    public void ReleaseCurrent()
+    {
+        if (Egl.eglGetCurrentContext() != _context)
+        {
+            return;
+        }
+        Egl.eglMakeCurrent(_display, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
     }
 
     /// <summary>
@@ -99,6 +133,7 @@ internal sealed class HeadlessGpuContext : IDisposable
     /// </summary>
     public SKSurface CreateSurface(int width, int height)
     {
+        EnsureCurrent();
         return SKSurface.Create(Context, true,
             new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul))
             ?? throw new InvalidOperationException("GPU surface creation failed");
@@ -107,13 +142,14 @@ internal sealed class HeadlessGpuContext : IDisposable
     /// <summary>Submits the pending GPU work of all benchmark surfaces.</summary>
     public void Flush()
     {
+        EnsureCurrent();
         Context.Flush();
     }
 
     public void Dispose()
     {
         Context.Dispose();
-        Egl.eglMakeCurrent(_display, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+        ReleaseCurrent();
         Egl.eglTerminate(_display);
     }
 
@@ -141,6 +177,9 @@ internal sealed class HeadlessGpuContext : IDisposable
 
         [DllImport("libEGL.so.1")]
         internal static extern bool eglMakeCurrent(IntPtr dpy, IntPtr draw, IntPtr read, IntPtr ctx);
+
+        [DllImport("libEGL.so.1")]
+        internal static extern IntPtr eglGetCurrentContext();
 
         [DllImport("libEGL.so.1")]
         internal static extern IntPtr eglGetProcAddress([MarshalAs(UnmanagedType.LPStr)] string name);

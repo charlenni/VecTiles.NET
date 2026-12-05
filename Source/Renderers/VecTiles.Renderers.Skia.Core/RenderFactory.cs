@@ -13,7 +13,7 @@ namespace VecTiles.Renderers.Skia;
 /// <summary>
 /// Skia implementation of <see cref="IRenderFactory" />. Converts the
 /// features of a vector tile into drawable layer renderers for the given
-/// style, creating the tessellated vertex buffers at render time.
+/// style, creating the tessellated vertex geometry at render time.
 /// </summary>
 public class RenderFactory : IRenderFactory
 {
@@ -21,6 +21,7 @@ public class RenderFactory : IRenderFactory
 
     Dictionary<string, IPaint> _paints;
     ISymbolFactory _symbolFactory;
+    private readonly IVertexPipeline _vertexPipeline;
     private ISymbolRenderer _pointSymbolRenderer = new PointSymbolRenderer();
     private ISymbolRenderer _iconPointSymbolRenderer = new IconPointSymbolRenderer();
 
@@ -30,9 +31,16 @@ public class RenderFactory : IRenderFactory
     /// <param name="styles">Styles to create paints for.</param>
     /// <param name="paintFactory">Factory to create the paints of geometry layers.</param>
     /// <param name="symbolFactory">Factory to create the symbols of symbol layers.</param>
-    public RenderFactory(IEnumerable<ILayerStyle> styles, IPaintFactory paintFactory, ISymbolFactory symbolFactory)
+    /// <param name="vertexPipeline">
+    /// The native vertex pipeline for fill and line layers:
+    /// <see cref="VerticesPipeline"/> for CPU/raster rendering,
+    /// MeshPipeline (VecTiles.Renderers.Skia.Mesh) for GPU rendering.
+    /// </param>
+    public RenderFactory(IEnumerable<ILayerStyle> styles, IPaintFactory paintFactory, ISymbolFactory symbolFactory,
+        IVertexPipeline vertexPipeline)
     {
         _symbolFactory = symbolFactory;
+        _vertexPipeline = vertexPipeline;
         _paints = new Dictionary<string, IPaint>(styles.Count());
 
         // Create for each style a IPaint, which then creates later a SKPaint for a given evaluation context
@@ -106,11 +114,11 @@ public class RenderFactory : IRenderFactory
                             groupPaint.StrokeMiter, groupPaint.StrokeRoundLimit);
                     }
 
-                    renderers.Add(new FillLayerRenderer(groupFillBuilder.Build(), groupOutlineBuilder.Build(), true, groupPaint));
+                    renderers.Add(_vertexPipeline.CreateFillLayer(groupFillBuilder, groupOutlineBuilder, true, groupPaint));
                 }
                 else
                 {
-                    renderers.Add(new FillLayerRenderer(groupFillBuilder.Build(), true, groupPaint));
+                    renderers.Add(_vertexPipeline.CreateFillLayer(groupFillBuilder, null, true, groupPaint));
                 }
             }
 
@@ -135,10 +143,10 @@ public class RenderFactory : IRenderFactory
                     paint.StrokeJoin, paint.StrokeMiter, paint.StrokeRoundLimit);
             }
 
-            return new FillLayerRenderer(fillBuilder.Build(), outlineBuilder.Build(), true, paint);
+            return _vertexPipeline.CreateFillLayer(fillBuilder, outlineBuilder, true, paint);
         }
 
-        return new FillLayerRenderer(fillBuilder.Build(), true, paint);
+        return _vertexPipeline.CreateFillLayer(fillBuilder, null, true, paint);
     }
 
     /// <inheritdoc />
@@ -184,7 +192,7 @@ public class RenderFactory : IRenderFactory
                         groupPaint.StrokeRoundLimit);
                 }
 
-                renderers.Add(new LineLayerRenderer(groupBuilder.Build(), false, groupPaint, groupMaxStrokeWidth));
+                renderers.Add(_vertexPipeline.CreateLineLayer(groupBuilder, false, groupPaint, groupMaxStrokeWidth));
             }
 
             return new CompositeLayerRenderer(renderers);
@@ -212,7 +220,7 @@ public class RenderFactory : IRenderFactory
                 paint.StrokeRoundLimit);
         }
 
-        return new LineLayerRenderer(builder.Build(), false, paint, maxStrokeWidth);
+        return _vertexPipeline.CreateLineLayer(builder, false, paint, maxStrokeWidth);
     }
 
     /// <inheritdoc />

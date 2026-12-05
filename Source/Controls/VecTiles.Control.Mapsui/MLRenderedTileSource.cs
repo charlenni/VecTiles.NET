@@ -5,6 +5,7 @@ using VecTiles.Common.Interfaces;
 using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Renderers.Skia;
+using VecTiles.Renderers.Skia.Mesh;
 using VecTiles.Renderers.Skia.Primitives;
 using VecTiles.Styles.MapLibre;
 using MapsuiLogger = Mapsui.Logging.Logger;
@@ -43,7 +44,15 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// <param name="tileSourceUrl">Optional TileJSON URL or tile URL template that replaces the
     /// URLs of the vector sources of the style, so the style draws other tile data of the same
     /// schema (see <see cref="StyleRewrite.RewriteTileSourceUrls"/>).</param>
-    public MLRenderedTileSource(string source, string? labelLanguage, IReadOnlyDictionary<string, string>? tileSourcesUrls = null)
+    /// <param name="useMesh">
+    /// Draws fill and line layers with the GPU mesh pipeline (SKMesh with
+    /// persistent vertex buffers) instead of the classic vertex pipeline.
+    /// Only set this when the map draws on a GPU-backed surface; on a raster
+    /// (CPU) surface the mesh draw is a no-op and fill/line layers would stay
+    /// empty (see <see cref="MeshPipeline"/>).
+    /// </param>
+    public MLRenderedTileSource(string source, string? labelLanguage = null, IReadOnlyDictionary<string, string>? tileSourcesUrls = null,
+        bool useMesh = false)
     {
         _styleFile = StyleFileLoader.Load(source, vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory,
             labelLanguage: labelLanguage, tileSourcesUrls: tileSourcesUrls).Result;
@@ -61,7 +70,7 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
         var minZoom = 0;
         var maxZoom = 24;
 
-        _renderer = new Renderer(omtStyleFile.Sources.Where(s => s.Value.DataSource != null).Select(s => new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource!)), omtStyleFile.Layers, new RenderFactory(omtStyleFile.Layers, new PaintFactory(omtStyleFile.Sprites), new SymbolFactory(omtStyleFile.Sprites)));
+        _renderer = new Renderer(omtStyleFile.Sources.Where(s => s.Value.DataSource != null).Select(s => new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource!)), omtStyleFile.Layers, new RenderFactory(omtStyleFile.Layers, new PaintFactory(omtStyleFile.Sprites), new SymbolFactory(omtStyleFile.Sprites), useMesh ? MeshPipeline.Instance : VerticesPipeline.Instance));
         SourceWarnings.ReportSourcesWithoutDataSource(omtStyleFile.Name, omtStyleFile);
         _cache = new RenderedTileCache(200, 300);
 

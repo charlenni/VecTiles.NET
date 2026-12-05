@@ -1,6 +1,7 @@
 using SkiaSharp;
 using VecTiles.Common.Interfaces;
 using VecTiles.Renderers.Skia.Extensions;
+using VecTiles.Renderers.Skia.Primitives;
 
 namespace VecTiles.Renderers.Skia.Primitives.Vertices;
 
@@ -215,7 +216,7 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
                 _dashShader?.Dispose();
                 _dashImage?.Dispose();
                 _dashArray = (float[])dashArray.Clone();  // caller may mutate it
-                (_dashImage, _dashTexelWidth) = CreateDashPatternImage(dashArray);
+                (_dashImage, _dashTexelWidth) = DashPatternTexture.Create(dashArray);
                 if (_dashImage is not null)
                 {
                     _dashShader = _dashImage.ToShader(SKShaderTileMode.Repeat,
@@ -256,52 +257,5 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
         };
 
         return RuntimeEffectShader.Create(_effect, uniforms, children);
-    }
-    
-    // Build the pattern texture in PATTERN UNITS (not pixels).
-    // Resolution factor k controls edge quality (e.g. k = 4 texels per unit).
-    private static (SKImage?, float) CreateDashPatternImage(float[] pattern, int texelsPerUnit = 4)
-    {
-        float dashLength = 0f;
-        foreach (var v in pattern) 
-            dashLength += MathF.Max(v, 0f);
-        if (pattern.Length < 2 || dashLength <= 0f)
-            return (null, 1);
-
-        int width = Math.Max(1, (int)MathF.Ceiling(dashLength * texelsPerUnit));
-        var info = new SKImageInfo(width, 1, SKColorType.Rgba8888);
-        using var bmp = new SKBitmap(info);
-
-        for (int x = 0; x < width; x++)
-        {
-            // We set the coverage directly in texel space!
-            // pos is between 0 and width (texel units)
-            float pos = x + 0.5f; 
-            float t = pos;
-            bool on = true;
-            float currentCoverage = 0f;
-
-            foreach (var len in pattern)
-            {
-                // Convert interval lenght into texel
-                float l = MathF.Max(len, 0f) * texelsPerUnit; 
-                if (t < l)
-                {
-                    // Smooth edge of exact 1 texel width (0.5 texel radius)
-                    float distToEdge = MathF.Min(t, l - t);
-                    float edgeFactor = Math.Clamp(distToEdge + 0.5f, 0f, 1f);
-                    currentCoverage = on ? edgeFactor : (1f - edgeFactor);
-                    break;
-                }
-                t -= l;
-                on = !on;
-            }
-
-            byte c = (byte)(currentCoverage * 255f);
-            bmp.SetPixel(x, 0, new SKColor(c, c, c, 255));
-        }
-
-        // Important: We have to tell the shader the real pixel width!
-        return (SKImage.FromBitmap(bmp), width);
     }
 }

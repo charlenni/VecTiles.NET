@@ -9,6 +9,7 @@ using VecTiles.DataSources.MbTiles;
 using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Renderers.Skia;
+using VecTiles.Renderers.Skia.Mesh;
 using VecTiles.Controls.Mapsui;
 using VecTiles.Styles.MapLibre;
 using Viewport = Mapsui.Viewport;
@@ -22,6 +23,13 @@ namespace VecTiles.Renderers.Benchmarks;
 /// a GPU surface of a headless EGL context. This measures the full path from
 /// the raw tile to the rasterized pixels, including the drawing that
 /// <see cref="RenderBenchmarks"/> leaves out.
+///
+/// With <see cref="Mesh"/> set, fill and line layers draw as SKMesh (the GPU
+/// pipeline of VecTiles.Renderers.Skia.Mesh) instead of SKVertices; the
+/// comparison Vertices vs. Mesh on a GPU surface shows the cost of the
+/// per-frame vertex upload of DrawVertices against the persistent
+/// vertex buffers of the mesh pipeline. Mesh requires Gpu: the mesh draw is
+/// a no-op on raster surfaces.
 /// </summary>
 [MemoryDiagnoser]
 public class RenderAndDrawBenchmarks
@@ -49,12 +57,26 @@ public class RenderAndDrawBenchmarks
     public bool Gpu { get; set; }
 
     /// <summary>
+    /// When true, fill and line layers draw with the GPU mesh pipeline
+    /// (SKMesh) instead of the classic vertex pipeline (SKVertices). Only
+    /// valid together with Gpu = true.
+    /// </summary>
+    [Params(false, true)]
+    public bool Mesh { get; set; }
+
+    /// <summary>
     /// Loads the style file, creates the style renderer and precomputes the
     /// tile infos and viewports of the benchmark tiles.
     /// </summary>
     [GlobalSetup]
     public void Setup()
     {
+        if (Mesh && !Gpu)
+        {
+            throw new InvalidOperationException(
+                "Mesh = true requires Gpu = true: the SKMesh draw is a no-op on raster surfaces");
+        }
+
         _gpu = Gpu ? HeadlessGpuContext.Create() : null;
 
         var styleSource = $"file://{_path}osm-liberty.json";
@@ -67,7 +89,8 @@ public class RenderAndDrawBenchmarks
             styleFile.Layers,
             new RenderFactory(styleFile.Layers,
                 new PaintFactory(styleFile.Sprites),
-                new SymbolFactory(styleFile.Sprites)));
+                new SymbolFactory(styleFile.Sprites),
+                Mesh ? MeshPipeline.Instance : VerticesPipeline.Instance));
 
         _tileInfos = new TileInfo[_tiles.Count];
         _viewports = new Viewport[_tiles.Count];

@@ -7,6 +7,45 @@ Versions correspond to the Git tags of the same name.
 
 ## [Unreleased]
 
+### Added
+
+- `RenderAndDrawBenchmarks` gained the `Mesh` parameter: on GPU surfaces the
+  benchmark switches between the classic vertex pipeline and the mesh
+  pipeline, so the tile render cost and the per-frame draw cost of both can
+  be compared (Mesh requires Gpu; the mesh draw is a no-op on raster
+  surfaces). The headless EGL context now also works on real hardware GL
+  (stencil buffer and per-thread context binding, see Fixed).
+
+### Changed
+
+- Split `VecTiles.Renderers.Skia` into three assemblies that all ship in the
+  `VecTiles.Skia` package: `VecTiles.Renderers.Skia.Core` (symbol/text/icon
+  rendering, tessellation, layer renderers and the `RenderFactory`),
+  `VecTiles.Renderers.Skia.Vertices` (the classic pipeline: tessellated
+  `SKVertices` drawn with `DrawVertices`, CPU/raster and GPU) and
+  `VecTiles.Renderers.Skia.Mesh` (new GPU pipeline: `SKMesh` with
+  vertex/fragment SkSL programs and persistent `SKMeshVertexBuffer`s, so
+  fill/line vertex data is no longer uploaded on every frame). Fill and line
+  drawing is selected at factory construction time via the new
+  `IVertexPipeline` facade: `new RenderFactory(styles, paintFactory,
+  symbolFactory, VerticesPipeline.Instance)` as before, or
+  `MeshPipeline.Instance` for GPU-backed canvases (the mesh draw is a no-op
+  on raster surfaces). Namespaces are unchanged, so existing source keeps
+  compiling; the `RenderFactory` constructor gained the pipeline parameter.
+  The Mapsui tile sources (`MLRenderedTileSource`, `MFRenderedTileSource`)
+  choose the pipeline per call via the new `useMesh` parameter (default:
+  classic vertex pipeline).
+
+### Fixed
+
+- The GPU benchmarks of `VecTiles.Renderers.Benchmarks` failed on real
+  hardware GL: the headless EGL context was created without a stencil buffer
+  (the GPU surface creation then abandoned the GRContext) and the EGL context
+  was left current on the thread that created it (BenchmarkDotNet runs setup
+  and workload on different threads, and a context left current on a finished
+  thread can no longer be acquired). The context is now created with a
+  stencil buffer and is acquired/released per benchmark phase.
+
 ## [0.5.1] – 2026-12-04
 
 ### Added

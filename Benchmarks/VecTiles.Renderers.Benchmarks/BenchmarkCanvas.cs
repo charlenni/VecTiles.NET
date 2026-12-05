@@ -53,6 +53,10 @@ internal sealed class BenchmarkCanvas : IDisposable
         {
             // The canvas belongs to the surface and is disposed with it
             _surface.Dispose();
+            // Release the EGL context from this thread so another benchmark
+            // thread can make it current (a context is current on one thread
+            // at a time, and BenchmarkDotNet may use different threads)
+            _gpu?.ReleaseCurrent();
         }
         else
         {

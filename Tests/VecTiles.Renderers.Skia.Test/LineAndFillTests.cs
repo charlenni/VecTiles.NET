@@ -4,6 +4,7 @@ using VecTiles.Common.Primitives;
 using VecTiles.Converters.MVT;
 using VecTiles.DataSources.MbTiles;
 using VecTiles.Renderers.Common;
+using VecTiles.Renderers.Skia;
 using VecTiles.Styles.MapLibre;
 using VecTiles.TileDataSources;
 
@@ -35,7 +36,7 @@ public class LineAndFillTests
         var spriteDictionary = styleFile.Sprites;
         var paintFactory = new PaintFactory(spriteDictionary);
         var symbolFactory = new SymbolFactory(spriteDictionary);
-        var renderFactory = new RenderFactory(styleFile.Layers, paintFactory, symbolFactory);
+        var renderFactory = new RenderFactory(styleFile.Layers, paintFactory, symbolFactory, VerticesPipeline.Instance);
 
         _renderer = new Renderer([new KeyValuePair<string, ITileDataSource>(vectorDataSource.Name, vectorDataSource)],  styleFile.Layers, renderFactory);
     }

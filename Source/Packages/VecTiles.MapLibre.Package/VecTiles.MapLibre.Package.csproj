@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="protobuf-net" Version="3.4.40" />
+    <PackageReference Include="protobuf-net" Version="3.4.51" />
   </ItemGroup>
 
   <!-- NuGet dependencies on the VecTiles packages, only used while packing

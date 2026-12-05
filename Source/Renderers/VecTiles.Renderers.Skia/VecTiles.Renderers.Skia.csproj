@@ -8,13 +8,13 @@
 
   <ItemGroup>
     <PackageReference Include="Earcut.NET" Version="1.2.0" />
-    <PackageReference Include="protobuf-net" Version="3.4.40" />
-    <PackageReference Include="SkiaSharp" Version="4.157.0" />
-    <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.157.0" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.157.0" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.157.0" />
-    <PackageReference Include="Svg.Skia" Version="5.2.4" />
-    <PackageReference Include="Topten.RichTextKit" Version="0.6.175" />
+    <PackageReference Include="protobuf-net" Version="3.4.51" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+    <PackageReference Include="Svg.Skia" Version="5.2.5" />
+    <PackageReference Include="Topten.RichTextKit" Version="0.7.177" />
   </ItemGroup>
 
   <ItemGroup>

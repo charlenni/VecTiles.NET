@@ -76,7 +76,12 @@ public sealed class MeshLineLayerRenderer : ILayerRenderer, IDisposable
             // scaled (context.Scale = tile px per screen px)
             0.5f * context.Scale,
             _paint.DashArray,
-            pattern: _paint.Pattern);
+            pattern: _paint.Pattern,
+            // The pattern scale (atlas px per tile px) grows with the
+            // screen px per tile px of the draw context, so a tile drawn
+            // scaled (e.g. an overzoom ancestor tile) keeps the pattern's
+            // screen size
+            patternScaleFactor: 1f / context.Scale);
         if (drawMesh is { } mesh)
         {
             // DrawMesh modulates the fragment output with the paint color,

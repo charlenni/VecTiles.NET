@@ -24,6 +24,13 @@ public static class DashPatternTexture
         if (pattern.Length < 2 || dashLength <= 0f)
             return (null, 1);
 
+        // Scale the texel density up for tiny patterns: a scaled draw (e.g.
+        // an overzoom ancestor tile) receives dash lengths far below one
+        // tile px, and a 1-2 texel texture degenerates to a constant
+        // coverage (the pattern would vanish). About 64 texels per repeat
+        // keep the pattern; large patterns keep the default density.
+        texelsPerUnit = Math.Max(texelsPerUnit, (int)MathF.Ceiling(64f / dashLength));
+
         int width = Math.Max(1, (int)MathF.Ceiling(dashLength * texelsPerUnit));
         var info = new SKImageInfo(width, 1, SKColorType.Rgba8888);
         using var bmp = new SKBitmap(info);

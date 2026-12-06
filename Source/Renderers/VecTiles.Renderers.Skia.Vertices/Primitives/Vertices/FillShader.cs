@@ -124,6 +124,11 @@ public class FillShader(SKRuntimeEffect effect) : IDisposable
     }
 
     /// <summary>Textured fill from an atlas sprite.</summary>
+    /// <param name="patternScale">
+    ///   Multiplier for the pattern period in tile px: the tile px per
+    ///   screen px of the draw context, so a tile drawn scaled (e.g. an
+    ///   overzoom ancestor tile) keeps the pattern's screen size.
+    /// </param>
     /// <param name="patternWidthWorldPx">
     ///   Pattern period in world px (tile px). Default: the sprite at its
     ///   native atlas size (one sprite per tile, sampled 1:1).
@@ -131,7 +136,8 @@ public class FillShader(SKRuntimeEffect effect) : IDisposable
     /// <param name="patternHeightWorldPx">
     ///   Vertical period; -1 means "same as patternWidthWorldPx".
     /// </param>
-    public SKShader Update(ISprite sprite, bool repeat, float alpha = 1f, 
+    public SKShader Update(ISprite sprite, bool repeat, float alpha = 1f,
+        float patternScale = 1f,
         float patternWidthWorldPx = -1f,
         float patternHeightWorldPx = -1f)
     {
@@ -155,9 +161,10 @@ public class FillShader(SKRuntimeEffect effect) : IDisposable
             _lastSprite = sprite;
         }
 
-        // Default: one sprite per tile at native size.
-        float pw = patternWidthWorldPx > 0 ? patternWidthWorldPx : sprite.Width;
-        float ph = patternHeightWorldPx > 0 ? patternHeightWorldPx : sprite.Height;
+        // Default: one sprite per tile at native size, scaled with the
+        // pattern scale of the draw context (see patternScale).
+        float pw = patternWidthWorldPx > 0 ? patternWidthWorldPx : sprite.Width * patternScale;
+        float ph = patternHeightWorldPx > 0 ? patternHeightWorldPx : sprite.Height * patternScale;
 
         var uniforms = new SKRuntimeEffectUniforms(_effect)
         {

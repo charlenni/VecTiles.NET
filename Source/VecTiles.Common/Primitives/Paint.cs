@@ -1,4 +1,5 @@
-﻿using VecTiles.Common.Enums;
+﻿using NetTopologySuite.Features;
+using VecTiles.Common.Enums;
 using VecTiles.Common.Extensions;
 using VecTiles.Common.Interfaces;
 
@@ -18,6 +19,20 @@ public class Paint : IPaint
     /// (see <see cref="GetMaxStrokeWidth"/>), 0 for paints without one.
     /// </summary>
     float _maxStrokeWidth;
+
+    /// <summary>
+    /// The feature a snapshot (<see cref="SnapshotFor"/>) was taken for: its
+    /// variable functions evaluate per draw with this feature and the zoom
+    /// of the draw context.
+    /// </summary>
+    IFeature? _snapshotFeature;
+
+    /// <summary>
+    /// The attributes a snapshot (<see cref="SnapshotFor"/>) was taken with:
+    /// evaluation functions may read the context attributes directly instead
+    /// of the feature.
+    /// </summary>
+    AttributesTable? _snapshotAttributes;
 
     float _radius;
 
@@ -92,6 +107,8 @@ public class Paint : IPaint
     /// <param name="context">The evaluation context with zoom information and feature attributes.</param>
     public void Update(EvaluationContext context)
     {
+        context = WithSnapshotFeature(context);
+
         if (_lastContext != null && context.Equals(_lastContext))
             return;
 
@@ -239,12 +256,34 @@ public class Paint : IPaint
             // the draw-time width stays the frozen value
             return _maxStrokeWidth > 0 ? _maxStrokeWidth : _strokeWidth;
         }
-        
+
         // Calc MaxStrokeWidth for variable stroke width
+        var evaluateContext = WithSnapshotFeature(context);
         return Math.Max(Math.Max(
-            funcStrokeWidth!(context),
-            funcStrokeWidth!(new EvaluationContext(context.Zoom + 1))),
+            funcStrokeWidth!(evaluateContext),
+            funcStrokeWidth!(new EvaluationContext(evaluateContext.Zoom + 1))),
             0.1f);
+    }
+
+    /// <summary>
+    /// Snapshots (see <see cref="SnapshotFor"/>) evaluate their variable
+    /// functions with the feature and attributes frozen at snapshot time:
+    /// the draw context carries neither, the zoom stays the drawn one.
+    /// </summary>
+    private EvaluationContext WithSnapshotFeature(EvaluationContext context)
+    {
+        if (_snapshotFeature is null && _snapshotAttributes is null)
+        {
+            return context;
+        }
+
+        if (context.Feature is not null || context.Attributes is not null)
+        {
+            return context;
+        }
+
+        return new EvaluationContext(context.Zoom, context.Scale, context.Rotation,
+            _snapshotAttributes, _snapshotFeature);
     }
 
     /// <inheritdoc/>
@@ -350,6 +389,51 @@ public class Paint : IPaint
             snapshot.SetFixRadius(funcRadius(featureContext));
         if (variableBlur && funcBlur != null)
             snapshot.SetFixBlur(funcBlur(featureContext));
+
+        // Keep the variable functions of the source paint alive: the
+        // snapshot re-evaluates them per draw with the feature frozen at
+        // snapshot time (see _snapshotFeature), so zoom-dependent values
+        // follow the drawn zoom. An overzoom ancestor tile drawn scaled
+        // thus evaluates the line width, the dash pattern and data-driven
+        // colors at the view zoom instead of the frozen data zoom (the
+        // tessellation expansion always covers the widths of higher zooms,
+        // because style widths grow slower per zoom level than the draw
+        // scale shrinks). The frozen values above remain as the values of
+        // a paint that never sees Update; the Update below overwrites them
+        // with the same evaluation the freeze used.
+        snapshot.variableColor = variableColor;
+        snapshot.funcColor = funcColor;
+        snapshot.variableOutlineColor = variableOutlineColor;
+        snapshot.funcOutlineColor = funcOutlineColor;
+        snapshot.variableOutlineOpacity = variableOutlineOpacity;
+        snapshot.funcOutlineOpacity = funcOutlineOpacity;
+        snapshot.variableOpacity = variableOpacity;
+        snapshot.funcOpacity = funcOpacity;
+        snapshot.variableStyle = variableStyle;
+        snapshot.funcStyle = funcStyle;
+        snapshot.variableAntialias = variableAntialias;
+        snapshot.funcAntialias = funcAntialias;
+        snapshot.variableStrokeWidth = variableStrokeWidth;
+        snapshot.funcStrokeWidth = funcStrokeWidth;
+        snapshot.variableStrokeCap = variableStrokeCap;
+        snapshot.funcStrokeCap = funcStrokeCap;
+        snapshot.variableStrokeJoin = variableStrokeJoin;
+        snapshot.funcStrokeJoin = funcStrokeJoin;
+        snapshot.variableStrokeMiter = variableStrokeMiter;
+        snapshot.funcStrokeMiter = funcStrokeMiter;
+        snapshot.variableStrokeRoundLimit = variableStrokeRoundLimit;
+        snapshot.funcStrokeRoundLimit = funcStrokeRoundLimit;
+        snapshot.variablePattern = variablePattern;
+        snapshot.funcPattern = funcPattern;
+        snapshot.funcISpritePattern = funcISpritePattern;
+        snapshot.variableDashArray = variableDashArray;
+        snapshot.funcDashArray = funcDashArray;
+        snapshot.variableRadius = variableRadius;
+        snapshot.funcRadius = funcRadius;
+        snapshot.variableBlur = variableBlur;
+        snapshot.funcBlur = funcBlur;
+        snapshot._snapshotFeature = featureContext.Feature;
+        snapshot._snapshotAttributes = featureContext.Attributes;
 
         // Compose the derived properties (e.g. the alpha composition of the
         // colors and the dash array of its fix value) for the frozen values,

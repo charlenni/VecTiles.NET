@@ -77,7 +77,10 @@ public class FillLayerRenderer : ILayerRenderer, IDisposable
         // in the finalizer queue. Draw can run concurrently for the same
         // renderer, so the shader stays local.
         using var fillDrawShader = _paint.Pattern is not null
-            ? _fillShader.Update(_paint.Pattern, true)
+            // The pattern period scales with the tile px per screen px of
+            // the draw context, so a tile drawn scaled (e.g. an overzoom
+            // ancestor tile) keeps the pattern's screen size
+            ? _fillShader.Update(_paint.Pattern, true, patternScale: context.Scale)
             : _fillShader.Update(_paint.Color.ToSKColor());
         _skPaint.Shader = fillDrawShader;
 

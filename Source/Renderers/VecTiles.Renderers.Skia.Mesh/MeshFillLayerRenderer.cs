@@ -77,7 +77,10 @@ public sealed class MeshFillLayerRenderer : ILayerRenderer, IDisposable
         // and only carries the per-frame uniform data. Draw can run
         // concurrently for the same renderer, so the mesh stays local.
         using var fillMesh = _paint.Pattern is not null
-            ? _fillShader.Update(_fillBuffer, _paint.Pattern, true)
+            // The pattern period scales with the tile px per screen px of
+            // the draw context, so a tile drawn scaled (e.g. an overzoom
+            // ancestor tile) keeps the pattern's screen size
+            ? _fillShader.Update(_fillBuffer, _paint.Pattern, true, patternScale: context.Scale)
             : _fillShader.Update(_fillBuffer, _paint.Color.ToSKColor());
         if (fillMesh is { } mesh)
         {

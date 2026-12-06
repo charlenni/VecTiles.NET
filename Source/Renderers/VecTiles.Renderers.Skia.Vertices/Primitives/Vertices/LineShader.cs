@@ -161,11 +161,17 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
     ///     (Width/PixelRatio world px per repeat along the line), tiled along
     ///     the line and clamped across it.
     /// </param>
+    /// <param name="patternScaleFactor">
+    ///     Multiplier for the pattern scale (atlas px per tile px): the
+    ///     screen px per tile px of the draw context, so a tile drawn scaled
+    ///     (e.g. an overzoom ancestor tile) keeps the pattern's screen size.
+    /// </param>
     public SKShader Update(float strokeWidth,
         SKColor color,
         float aaWidth = 0.5f,
         float[]? dashArray = null,
-        ISprite? pattern = null)
+        ISprite? pattern = null,
+        float patternScaleFactor = 1f)
     {
         var dashTexelsPerWorldPx = 0f;
         var spriteW = 1f;
@@ -186,8 +192,8 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
             spriteW = pattern.Width;
             spriteH = pattern.Height;
             // World px -> atlas px along (tile Repeat wraps) and across.
-            patternScaleX = spriteW / periodW;
-            patternScaleY = spriteH / periodH;
+            patternScaleX = spriteW / periodW * patternScaleFactor;
+            patternScaleY = spriteH / periodH * patternScaleFactor;
 
             if (!ReferenceEquals(pattern, _lastPattern))
             {

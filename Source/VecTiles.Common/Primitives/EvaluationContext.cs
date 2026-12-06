@@ -13,7 +13,6 @@ public class EvaluationContext : IEquatable<EvaluationContext>
     /// An empty evaluation context with zoom level 0 and default values for all other properties.
     /// </summary>
     public static readonly EvaluationContext Empty = new EvaluationContext(0);
-
     /// <summary>
     /// Initializes a new instance of the <see cref="EvaluationContext"/> class.
     /// </summary>
@@ -65,6 +64,20 @@ public class EvaluationContext : IEquatable<EvaluationContext>
     /// Gets or sets the feature for the evaluation context if it should be used.
     /// </summary>
     public IFeature? Feature { get; set; }
+
+    /// <summary>
+    /// The evaluation <see cref="Scale"/> quantized to integer zoom steps:
+    /// constant between two zoom levels and equal to the scale at every
+    /// integer zoom. Patterns anchored in the tessellation space of a tile
+    /// (dash arrays, sprites) keep their period between the zoom levels, so
+    /// they stay glued to the geometry while the zoom animates and snap at
+    /// the level change; a continuously scaled period would make them slide
+    /// along the line (crawling), because the tile space they sample is the
+    /// frozen space of the tessellation.
+    /// </summary>
+    public float QuantizedScale => Zoom is { } zoom
+        ? Scale * MathF.Pow(2f, zoom - MathF.Floor(zoom))
+        : Scale;
 
     /// <summary>
     /// Overrides the base Equals method to provide value-based equality for EvaluationContext instances.

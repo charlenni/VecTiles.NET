@@ -171,7 +171,7 @@ public static class LinePaint
                         : lineWidth.Evaluate(new EvaluationContext((int)context.Zoom!));
                     var scaled = new float[values.Length];
                     for (var i = 0; i < values.Length; i++)
-                        scaled[i] = values[i] * width * context.Scale;
+                        scaled[i] = values[i] * width * context.QuantizedScale;
                     return scaled;
                 });
             }
@@ -182,7 +182,7 @@ public static class LinePaint
             {
                 var values = paint.LineDashArray.Evaluate(context);
                 var width = paint.LineWidth.Evaluate(
-                    new EvaluationContext((int)context.Zoom!)) * context.Scale;
+                    new EvaluationContext((int)context.Zoom!)) * context.QuantizedScale;
                 var scaled = new float[values.Length];
                 for (var i = 0; i < values.Length; i++)
                     scaled[i] = values[i] * width;

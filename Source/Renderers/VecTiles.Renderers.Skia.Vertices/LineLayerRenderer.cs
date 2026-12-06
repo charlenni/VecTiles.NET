@@ -76,10 +76,11 @@ public class LineLayerRenderer : ILayerRenderer, IDisposable
             _paint.DashArray,
             pattern: _paint.Pattern,
             // The pattern scale (atlas px per tile px) grows with the
-            // screen px per tile px of the draw context, so a tile drawn
-            // scaled (e.g. an overzoom ancestor tile) keeps the pattern's
-            // screen size
-            patternScaleFactor: 1f / context.Scale);
+            // quantized screen px per tile px of the draw context, so a tile
+            // drawn scaled (e.g. an overzoom ancestor tile) keeps the
+            // pattern's screen size and the pattern stays glued to the
+            // geometry between the zoom levels
+            patternScaleFactor: 1f / context.QuantizedScale);
         _skPaint.Shader = drawShader;
         // An empty buffer has no native vertices (SKVertices.CreateCopy returns null for
         // empty arrays) and nothing to draw

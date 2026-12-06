@@ -44,6 +44,7 @@
 						<TextBlock Text="Debug" FontWeight="Bold" Padding="0, 0, 0, 5" TextAlignment="Center" HorizontalAlignment="Stretch" />
 						<Button x:Name="ButtonCenter" Content="Goto Center" HorizontalContentAlignment="Center" HorizontalAlignment="Stretch" Click="ButtonCenter_Click"/>
 						<Button x:Name="ButtonRotate" Content="Rotate map" HorizontalContentAlignment="Center" HorizontalAlignment="Stretch" Click="ButtonRotate_Click"/>
+						<Button x:Name="ButtonZoom" Content="Zoom map" HorizontalContentAlignment="Center" HorizontalAlignment="Stretch" Click="ButtonZoom_Click"/>
 						<CheckBox x:Name="CheckBoxDebugLayer" Content="Debug Layer" HorizontalAlignment="Stretch" Click="CheckBoxDebugLayer_Click" />
 						<CheckBox x:Name="CheckBoxValidBorder" Content="Valid Borders" HorizontalAlignment="Stretch" Click="CheckBoxValid_Click" />
 						<TextBlock Text="Click on icon/text" FontWeight="Bold" Padding="0, 10, 0, 5" TextAlignment="Center" HorizontalAlignment="Stretch" />

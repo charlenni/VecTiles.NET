@@ -294,4 +294,16 @@ public partial class MainView : UserControl
             MapControl.Map.Navigator.RotateTo(359.9, 10000);
         }
     }
+
+    private void ButtonZoom_Click(object? sender, RoutedEventArgs e)
+    {
+        if (MapControl.Map.Navigator.Viewport.Resolution > 19.ToResolution())
+        {
+            MapControl.Map.Navigator.ZoomTo(19.ToResolution(), 5000);
+        }
+        else
+        {
+            MapControl.Map.Navigator.ZoomTo(14.ToResolution(), 5000);
+        }
+    }
 }

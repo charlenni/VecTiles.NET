@@ -6,6 +6,7 @@ namespace VecTiles.Renderers.Skia.Test;
 /// <summary>
 /// Unit tests for the font lookup, registration and fallback behavior of <see cref="FontCache" />.
 /// </summary>
+[Collection("FontCacheSequential")]
 public class FontCacheTests : IDisposable
 {
     /// <summary>

@@ -494,9 +494,10 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
     /// </param>
     public PlacementView Update(IReadOnlyList<TileInfo> tileInfos, int zoomLevel,
         Func<double, double, (double, double)> worldToScreen, (double X, double Y)? centerWorld = null,
-        IReadOnlyList<TileInfo>? screenTileInfos = null)
+        IReadOnlyList<TileInfo>? screenTileInfos = null, SKRect? holdoverCullRect = null)
     {
-        var view = _placementService.Update(tileInfos, zoomLevel, worldToScreen, centerWorld, screenTileInfos);
+        var view = _placementService.Update(tileInfos, zoomLevel, worldToScreen, centerWorld,
+            screenTileInfos, holdoverCullRect);
         CurrentPlacement = view;
 
         // When the view covers the screen, it becomes the transition view:

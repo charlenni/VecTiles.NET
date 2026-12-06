@@ -306,6 +306,68 @@ public class OverzoomAncestorGeometryTests : IDisposable
     }
 
     [Fact]
+    public void GeometrySourcesCoverScreen_DetectsCoverage()
+    {
+        // The transition underlay is skipped when the geometry sources cover
+        // the screen: an overzoom ancestor usually spans the whole screen
+        using var tile = new RenderedTile(Parent);
+
+        GeometryDrawSource Source(double minX, double minY, double maxX, double maxY)
+        {
+            return new GeometryDrawSource
+            {
+                Tile = tile,
+                Info = new TileInfo
+                {
+                    Index = new TileIndex(0, 0, 0),
+                    Extent = new Extent(minX, minY, maxX, maxY),
+                },
+                Zoom = Parent.Zoom,
+            };
+        }
+
+        var screen = new Extent(0, 0, 1000, 1000);
+
+        // One ancestor spanning the screen
+        Assert.True(RenderedTileLayerRenderer.GeometrySourcesCoverScreen(
+            [Source(-100, -100, 1100, 1100)], screen));
+
+        // Four tiles, one per quadrant
+        Assert.True(RenderedTileLayerRenderer.GeometrySourcesCoverScreen(
+        [
+            Source(0, 0, 500, 500),
+            Source(500, 0, 1000, 500),
+            Source(0, 500, 500, 1000),
+            Source(500, 500, 1000, 1000),
+        ], screen));
+
+        // Overlapping tiles leaving no gap
+        Assert.True(RenderedTileLayerRenderer.GeometrySourcesCoverScreen(
+        [
+            Source(0, 0, 700, 1000),
+            Source(300, 0, 1000, 1000),
+        ], screen));
+
+        // A quadrant is missing
+        Assert.False(RenderedTileLayerRenderer.GeometrySourcesCoverScreen(
+        [
+            Source(0, 0, 500, 500),
+            Source(500, 0, 1000, 500),
+            Source(0, 500, 500, 1000),
+        ], screen));
+
+        // Overlap in one axis only: a horizontal strip stays uncovered
+        Assert.False(RenderedTileLayerRenderer.GeometrySourcesCoverScreen(
+        [
+            Source(0, 0, 1000, 600),
+            Source(0, 400, 1000, 800),
+        ], screen));
+
+        // No sources at all
+        Assert.False(RenderedTileLayerRenderer.GeometrySourcesCoverScreen([], screen));
+    }
+
+    [Fact]
     public void MapIntoTileSpace_MapsChildQuadrants()
     {
         var parent = new Extent(0, 0, 512, 512);

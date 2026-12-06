@@ -744,9 +744,16 @@ public static class SymbolPlacementEngine
     /// Converts world coordinates into the canonical placement space of the
     /// target zoom.
     /// </param>
+    /// <param name="cullRect">
+    /// The visible rect in canonical placement pixels (the screen rect plus
+    /// a margin for labels reaching beyond their anchor). Entries outside
+    /// are skipped before the space checks: the holdover of a zoom change
+    /// covers the padded extent (screen plus tile ring), so its off-screen
+    /// majority would otherwise be re-placed in full.
+    /// </param>
     /// <returns>A copy of the holdover whose entries all fit at the target zoom.</returns>
     public static PlacementResult RevalidateHoldover(PlacementResult holdover, int zoomLevel,
-        Func<double, double, (double, double)> worldToScreen)
+        Func<double, double, (double, double)> worldToScreen, SKRect? cullRect = null)
     {
         using var recorder = new SKPictureRecorder();
         var canvas = recorder.BeginRecording(
@@ -774,6 +781,11 @@ public static class SymbolPlacementEngine
 
             foreach (var entry in entries)
             {
+                if (cullRect.HasValue && !IsEntryVisible(entry, worldToScreen, cullRect.Value))
+                {
+                    continue;
+                }
+
                 switch (entry.Symbol)
                 {
                     case PointSymbol point:
@@ -822,6 +834,35 @@ public static class SymbolPlacementEngine
         }
 
         return holdover with { PlacedByLayer = placedByLayer, Tree = tree };
+    }
+
+    /// <summary>
+    /// Whether a placed entry can intersect the given rect of canonical
+    /// placement pixels at all. Point symbols are tested at their anchor,
+    /// line symbols at the envelope of their line (the label sits on the
+    /// line; the envelope of long lines is large, so they are always
+    /// visible — correct, their labels can be on screen).
+    /// </summary>
+    public static bool IsEntryVisible(PlacementEntry entry,
+        Func<double, double, (double, double)> worldToScreen, SKRect rect)
+    {
+        if (entry.Symbol is PointSymbol point)
+        {
+            var (x, y) = worldToScreen(point.Point.X, point.Point.Y);
+            return x >= rect.Left && x <= rect.Right &&
+                   y >= rect.Top && y <= rect.Bottom;
+        }
+
+        if (entry.Symbol is LineSymbol line)
+        {
+            var envelope = line.Geometry.EnvelopeInternal;
+            var (x0, y0) = worldToScreen(envelope.MinX, envelope.MinY);
+            var (x1, y1) = worldToScreen(envelope.MaxX, envelope.MaxY);
+            return Math.Min(x0, x1) <= rect.Right && Math.Max(x0, x1) >= rect.Left &&
+                   Math.Min(y0, y1) <= rect.Bottom && Math.Max(y0, y1) >= rect.Top;
+        }
+
+        return true;
     }
 
     /// <summary>

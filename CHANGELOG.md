@@ -65,6 +65,32 @@ Versions correspond to the Git tags of the same name.
   its parent was already rendered, so the geometry-from-ancestor path can be
   compared against the per-child derivation.
 
+- Symbol culling while zooming: the placement runs over the padded extent
+  (the screen plus one tile ring), so during a zoom the holdover handed out
+  by the placement service contains the off-screen majority of its entries.
+  The drawing now skips entries whose anchor (point symbols) or line
+  envelope (line symbols) lies entirely beyond the screen plus a 256 px
+  culling margin (`SymbolCullMargin`), and the holdover revalidation of a
+  zoom change (`RevalidateHoldover`) receives the same culling rect, so it
+  only re-places the entries that can be visible at all. Measured on the
+  sample app (Z14 to Z19, automatic zoom): entries drawn per frame during
+  the zoom dropped from ~370 to 5-17, the symbol drawing time per frame from
+  40-155 ms to 2-6 ms, and the update spikes of the first frame of a zoom
+  step (holdover revalidation) from 9-55 ms to below 1 ms. Zooming in and
+  out is now symmetric and continuous, including on cold start.
+
+- New `FrameTimingProbe` debug facility in `VecTiles.Controls.Mapsui` plus a
+  `RenderedTileLayerRenderer.FrameRendered` event (fractional zoom level per
+  frame): the probe accumulates the wall time of the frame components
+  (update/plan/underlay/geometry/symbols), the draw path (reused / notiles /
+  stable / live) and the number of drawn placement entries. The sample app
+  pairs these with Mapsui's per-frame drawing times in a
+  `FramePerformanceRecorder` (tap on the performance widget dumps the last
+  frames to the console, including a UI-thread heartbeat that distinguishes
+  a blocked UI thread from an idle one) and a `ThreadPool.SetMinThreads`
+  workaround for the Mapsui render loop starvation during cold-start tile
+  work.
+
 ### Changed
 
 - Split `VecTiles.Renderers.Skia` into three assemblies that all ship in the

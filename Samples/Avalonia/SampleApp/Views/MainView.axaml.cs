@@ -110,6 +110,21 @@ public partial class MainView : UserControl
         performanceWidget.BackColor = Color.FromRgba(255, 255, 32, 32);
         performanceWidget.Opacity = 1;
 
+        // Frame timing: pair the drawing time of every frame (measured by
+        // Mapsui in Map.Performance) with the zoom level of that frame. A tap
+        // on the performance widget writes the recorded frames to the console
+        // and resets the recording.
+        RenderedTileLayerRenderer.FrameRendered += FramePerformanceRecorder.Record;
+        FramePerformanceRecorder.SetPerformance(MapControl.Map.Performance);
+        performanceWidget.Tapped += PerformanceWidget_Tapped;
+
+        // UI-thread heartbeat for the frame recorder: a heartbeat gap inside
+        // a frame gap proves a blocked UI thread (an idle thread that only
+        // has nothing to redraw keeps beating)
+        var heartbeat = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background,
+            (_, _) => FramePerformanceRecorder.Beat());
+        heartbeat.Start();
+
         MapControl.Map.Widgets.Add(new MouseCoordinatesWidget());
 
         MapControl.PointerReleased += MapControl_PointerReleased;
@@ -295,8 +310,14 @@ public partial class MainView : UserControl
         }
     }
 
+    private void PerformanceWidget_Tapped(object? sender, Mapsui.Widgets.WidgetEventArgs e)
+    {
+        FramePerformanceRecorder.DumpAndClear(Console.Out);
+    }
+
     private void ButtonZoom_Click(object? sender, RoutedEventArgs e)
     {
+        MapControl.Map.Performance.Clear();
         if (MapControl.Map.Navigator.Viewport.Resolution > 19.ToResolution())
         {
             MapControl.Map.Navigator.ZoomTo(19.ToResolution(), 5000);

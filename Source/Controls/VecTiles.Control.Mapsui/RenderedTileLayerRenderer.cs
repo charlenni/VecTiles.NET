@@ -6,6 +6,7 @@ using Mapsui.Rendering;
 using Mapsui.Tiling.Extensions;
 using NetTopologySuite.Index.Quadtree;
 using SkiaSharp;
+using System.Diagnostics;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 using VecTiles.Controls.Mapsui.Extensions;
@@ -33,6 +34,22 @@ public static class RenderedTileLayerRenderer
     private static readonly SKRect TileRect = new(0, 0, 512, 512);
 
     /// <summary>
+    /// Culling margin around the screen rect, in canonical placement pixels.
+    /// Covers labels whose text extends beyond their anchor (wide street
+    /// names); it stays far below the tile size, so the ring entries of the
+    /// padded placement extent are still culled.
+    /// </summary>
+    internal const float SymbolCullMargin = 256f;
+
+    /// <summary>
+    /// Raised once per rendered frame with the fractional zoom level of the
+    /// viewport. Debug hook for frame timing measurements: Mapsui records
+    /// the drawing time of a frame after the frame is done, so at redraw
+    /// time the last recorded time belongs to the previous frame.
+    /// </summary>
+    public static event Action<double>? FrameRendered;
+
+    /// <summary>
     /// Draws the layer onto the specified canvas.
     /// </summary>
     /// <param name="canvas">The Skia canvas to draw on.</param>
@@ -45,6 +62,8 @@ public static class RenderedTileLayerRenderer
         {
             return;
         }
+
+        FrameRendered?.Invoke(viewport.Resolution.ToZoomLevel());
 
         var schema = renderedLayer.TileSource.Schema;
 
@@ -126,8 +145,16 @@ public static class RenderedTileLayerRenderer
         // (possibly empty) placement result together with the arrived tiles:
         // the center of the viewport is the world center of the (unrotated)
         // viewport, so tiles near the center are fetched first
+        var probeUpdate = Stopwatch.StartNew();
+        // Visible rect in canonical placement pixels (screen plus culling
+        // margin); limits the holdover revalidation of a zoom change to the
+        // entries that can be visible at all (see SymbolCullMargin)
+        var holdoverCullRect = new SKRect(-SymbolCullMargin, -SymbolCullMargin,
+            (float)(viewport.Width / placementScale) + SymbolCullMargin,
+            (float)(viewport.Height / placementScale) + SymbolCullMargin);
         var view = renderedLayer.Update(placementTileInfos, zoomLevel, placementWorldToScreen,
-            (center.X, center.Y), screenTileInfos.ToArray());
+            (center.X, center.Y), screenTileInfos.ToArray(), holdoverCullRect);
+        FrameTimingProbe.Update += probeUpdate.ElapsedTicks;
 
         // Symbol crossfade: when the holdover of the previous zoom was
         // replaced by the finished placement of this zoom, the old symbols
@@ -178,6 +205,7 @@ public static class RenderedTileLayerRenderer
             renderedLayer.ShowValidBorders);
         if (renderedLayer.TryReuseFrame(frameKey, canvas))
         {
+            FrameTimingProbe.Path = "reused";
             return;
         }
 
@@ -201,9 +229,10 @@ public static class RenderedTileLayerRenderer
         // tile, which re-ensures the rendered ancestor and repaints. The
         // plan owns the cache references of the ancestors and is disposed at
         // the end of the draw
+        var probePlan = Stopwatch.StartNew();
         using var geometryPlan = OverzoomGeometryPlan.Build(tiles, renderedLayer.TileSource.FindRenderedTile,
             renderedLayer.TileSource.TouchRenderedTile, renderedLayer.ScheduleAncestorFetch);
-
+        FrameTimingProbe.Plan += probePlan.ElapsedTicks;
         // Whether the geometry sources cover the screen: an overzoom ancestor
         // usually spans the whole screen, so the transition underlay would
         // only repaint the same content the main draw paints anyway (the
@@ -218,6 +247,7 @@ public static class RenderedTileLayerRenderer
         // change
         if (tiles.Count == 0)
         {
+            FrameTimingProbe.Path = "notiles";
             // The live tiles of the previous zoom level fill the background
             // (preferred over the mapped raster frame, see the transition
             // underlay), the placed symbols are drawn on top of it
@@ -246,6 +276,7 @@ public static class RenderedTileLayerRenderer
         if (renderedLayer.ViewportEqualsLastDraw((viewport.CenterX, viewport.CenterY,
                 viewport.Resolution, viewport.Rotation, viewport.Width, viewport.Height, destRect)))
         {
+            FrameTimingProbe.Path = "stable";
             var width = (int)Math.Round(viewport.Width * densityX);
             var height = (int)Math.Round(viewport.Height * densityY);
             if (width > 0 && height > 0)
@@ -324,6 +355,7 @@ public static class RenderedTileLayerRenderer
         // geometry sources of the frame already cover the screen (the
         // overzoom ancestors usually do): the underlay would only repaint
         // the same content
+        FrameTimingProbe.Path = "live";
         if (!underlayCovered)
         {
             DrawFrameUnderlay(renderedLayer, canvas, viewport, view.Placement.Incomplete,
@@ -420,11 +452,13 @@ public static class RenderedTileLayerRenderer
             return;
         }
 
+        var probeUnderlay = Stopwatch.StartNew();
         if (!TryDrawZoomTransitionUnderlay(renderedLayer, canvas, viewport, screenExtent,
                 rotation, drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context))
         {
             renderedLayer.DrawRetainedGeometryFrame(canvas, viewport);
         }
+        FrameTimingProbe.Underlay += probeUnderlay.ElapsedTicks;
     }
 
     /// <summary>
@@ -632,6 +666,21 @@ public static class RenderedTileLayerRenderer
         // interleaving below would draw them on top of the captions)
         var mapsforgeDrawOrder = view.Placement.MapsforgeDrawOrder;
 
+        // Entries whose anchor lies far outside the screen cannot be visible.
+        // The placement runs over the padded extent (the screen plus one tile
+        // ring), so a zoom change hands out a holdover whose off-screen
+        // majority would otherwise be drawn every frame. Coordinates are
+        // canonical placement pixels: the unrotated screen rect divided by
+        // the placement scale.
+        var cullMaxX = (float)(viewport.Width / placementScale) + SymbolCullMargin;
+        var cullMaxY = (float)(viewport.Height / placementScale) + SymbolCullMargin;
+        var cullRect = new SKRect(-SymbolCullMargin, -SymbolCullMargin, cullMaxX, cullMaxY);
+
+        bool IsEntryVisible(PlacementEntry entry)
+        {
+            return SymbolPlacementEngine.IsEntryVisible(entry, placementWorldToScreen, cullRect);
+        }
+
         void DrawPlacedSymbols(string name, bool onlyLineIcons)
         {
             var newPlaced = view.Placement.PlacedByLayer.TryGetValue(name, out var list) &&
@@ -672,6 +721,11 @@ public static class RenderedTileLayerRenderer
                 canvas.SaveLayer(oldLayerPaint);
                 foreach (var entry in oldPlaced)
                 {
+                    if (!IsEntryVisible(entry))
+                    {
+                        continue;
+                    }
+
                     DrawPlacementEntry(canvas, viewport, rotation, renderedLayer, drawContext, oldLayoutContext,
                         placementWorldToScreen, drawWorldToScreen, entry, ref tree);
                 }
@@ -691,6 +745,11 @@ public static class RenderedTileLayerRenderer
 
                 foreach (var entry in newPlaced)
                 {
+                    if (!IsEntryVisible(entry))
+                    {
+                        continue;
+                    }
+
                     DrawPlacementEntry(canvas, viewport, rotation, renderedLayer, drawContext, newLayoutContext,
                         placementWorldToScreen, drawWorldToScreen, entry, ref tree);
                 }
@@ -870,6 +929,8 @@ public static class RenderedTileLayerRenderer
         Func<double, double, (double, double)> placementWorldToScreen,
         Func<double, double, (double, double)> drawWorldToScreen, PlacementEntry entry, ref Quadtree<ISymbol> tree)
     {
+        var probeSymbols = Stopwatch.StartNew();
+        FrameTimingProbe.SymbolEntries++;
         if (entry.Symbol is PointSymbol pointSymbol)
         {
             PointSymbolRenderer.Draw(canvas, context, pointSymbol, ref tree,
@@ -882,6 +943,7 @@ public static class RenderedTileLayerRenderer
                 placementWorldToScreen, rotation, renderedLayer.ShowValidBorders,
                 drawContext, drawWorldToScreen, entry.Run!);
         }
+        FrameTimingProbe.Symbols += probeSymbols.ElapsedTicks;
     }
 
     /// <summary>
@@ -915,6 +977,7 @@ public static class RenderedTileLayerRenderer
     private static void DrawGeometryLayer(SKCanvas canvas, Viewport viewport, TileInfo tileInfo,
         RenderedGeometryLayer geometryLayer, SKPath? clip = null)
     {
+        var probeGeometry = Stopwatch.StartNew();
         canvas.Save();
 
         var scale = CreateMatrix(canvas, viewport, ToMRect(tileInfo.Extent));
@@ -932,6 +995,7 @@ public static class RenderedTileLayerRenderer
         geometryLayer.Renderer.Draw(canvas, drawContext);
 
         canvas.Restore();
+        FrameTimingProbe.Geometry += probeGeometry.ElapsedTicks;
     }
 
     /// <summary>

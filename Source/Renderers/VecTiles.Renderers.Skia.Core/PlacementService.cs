@@ -1,4 +1,5 @@
 using BruTile;
+using SkiaSharp;
 using VecTiles.Common.Primitives;
 using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
@@ -206,7 +207,7 @@ public sealed class PlacementService
     /// <returns>The arrived tiles and the placement result of the view.</returns>
     public PlacementView Update(IReadOnlyList<TileInfo> tileInfos, int zoomLevel,
         Func<double, double, (double, double)> worldToScreen, (double X, double Y)? centerWorld = null,
-        IReadOnlyList<TileInfo>? screenTileInfos = null)
+        IReadOnlyList<TileInfo>? screenTileInfos = null, SKRect? holdoverCullRect = null)
     {
         var infoArray = tileInfos as TileInfo[] ?? [.. tileInfos];
         var key = (new TilesKey(infoArray.ToTile()), zoomLevel);
@@ -318,7 +319,7 @@ public sealed class PlacementService
                 ? new List<TileInView>()
                 : _viewTiles.Values.OrderBy(t => t.Tile.Tile.Id).ToList();
 
-            var placement = CurrentPlacement(key, zoomLevel, cached, worldToScreen);
+            var placement = CurrentPlacement(key, zoomLevel, cached, worldToScreen, holdoverCullRect);
 
             TrimPlacementCache();
 
@@ -454,7 +455,7 @@ public sealed class PlacementService
     /// empty result (the drawing needs no null check).
     /// </summary>
     private PlacementResult CurrentPlacement((TilesKey Tiles, int Zoom) key, int zoomLevel, PlacementResult? cached,
-        Func<double, double, (double, double)> worldToScreen)
+        Func<double, double, (double, double)> worldToScreen, SKRect? holdoverCullRect = null)
     {
         // Complete results are handed out directly; they also become the
         // retained set for the time of the next computation
@@ -483,7 +484,7 @@ public sealed class PlacementService
                 // keys again. Incomplete keeps the retained frame underlay
                 // active while tiles of the new zoom are missing
                 _holdoverResult = SymbolPlacementEngine.RevalidateHoldover(
-                        _lastResult.Rescaled(zoomLevel), zoomLevel, worldToScreen) with
+                        _lastResult.Rescaled(zoomLevel), zoomLevel, worldToScreen, holdoverCullRect) with
                 {
                     Incomplete = true,
                     IsHoldover = true,

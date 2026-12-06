@@ -69,6 +69,10 @@ public class LineLayerRenderer : ILayerRenderer, IDisposable
         // concurrently for the same renderer, so the shader stays local.
         using var drawShader = _shader.Update(_paint.StrokeWidth,
             _paint.Color.ToSKColor(),
+            // Half of the AA transition in tile px: half a screen px, so the
+            // transition stays one screen px wide when the tile is drawn
+            // scaled (context.Scale = tile px per screen px)
+            0.5f * context.Scale,
             _paint.DashArray,
             pattern: _paint.Pattern);
         _skPaint.Shader = drawShader;

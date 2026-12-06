@@ -89,7 +89,8 @@ public sealed class MeshFillLayerRenderer : ILayerRenderer, IDisposable
 
         if (_paint.OutlineColor != _paint.Color && _lineBuffer is not null)
         {
-            using var lineMesh = _lineShader?.Update(_lineBuffer, _paint.StrokeWidth, _paint.OutlineColor.ToSKColor());
+            using var lineMesh = _lineShader?.Update(_lineBuffer, _paint.StrokeWidth,
+                _paint.OutlineColor.ToSKColor(), 0.5f * context.Scale);
             if (lineMesh is { } line)
             {
                 skCanvas.DrawMesh(line, _skPaint);

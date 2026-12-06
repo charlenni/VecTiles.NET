@@ -30,6 +30,7 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
                                 uniform shader uPattern;      // 2D sprite pattern (pattern mode)
                                 uniform float uMaxHalfWidth;
                                 uniform float uHalfWidth;
+                                uniform float uAa;            // half of the AA transition, in tile px
                                 uniform float4 uColor;
                                 uniform float uDashTexelsPerWorldPx;
                                 uniform float2 uSprite;       // sprite size in atlas px
@@ -46,7 +47,7 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
                                     // tile px by the caller via uDashPeriodTexels. Anchored in tile
                                     // space: zooming scales geometry and pattern together, nothing crawls.
                                     float dist = abs(p.x) * uMaxHalfWidth;
-                                    float coverage = 1.0 - smoothstep(uHalfWidth - 0.5, uHalfWidth + 0.5, dist);
+                                    float coverage = 1.0 - smoothstep(uHalfWidth - uAa, uHalfWidth + uAa, dist);
                                     if (coverage <= 0.0) return half4(0.0);
 
                                     if (uUsePattern > 0.5) {
@@ -143,6 +144,12 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
     ///     Current width in tile px (drives the stroke).
     /// </param>
     /// <param name="color">Color for line</param>
+    /// <param name="aaWidth">
+    ///     Half of the anti-aliasing transition at the stroke edge, in tile px
+    ///     (half a screen px = 0.5 * the tile px per screen px of the draw
+    ///     context, so the transition stays one screen px wide when the tile
+    ///     is drawn scaled, e.g. an overzoom ancestor tile).
+    /// </param>
     /// <param name="dashArray">
     ///     Array of dash and gap lengths in tile-space px, or null/empty for a
     ///     solid line. The converters scale their style units themselves.
@@ -156,6 +163,7 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
     /// </param>
     public SKShader Update(float strokeWidth,
         SKColor color,
+        float aaWidth = 0.5f,
         float[]? dashArray = null,
         ISprite? pattern = null)
     {
@@ -243,6 +251,7 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
         {
             ["uMaxHalfWidth"] = _maxHalfWidth,
             ["uHalfWidth"]    = strokeWidth / 2f,
+            ["uAa"]           = MathF.Max(aaWidth, 1e-3f),
             ["uColor"]        = new[] { color.Red / 255f, color.Green / 255f, color.Blue / 255f, color.Alpha / 255f },
             ["uDashTexelsPerWorldPx"] = dashTexelsPerWorldPx,
             ["uSprite"]       = new[] { spriteW, spriteH },

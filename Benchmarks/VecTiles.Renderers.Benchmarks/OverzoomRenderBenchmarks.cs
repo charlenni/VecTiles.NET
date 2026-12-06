@@ -53,6 +53,16 @@ public class OverzoomRenderBenchmarks
     private ITileDataSource? _rawDataSource;
     private Renderer? _renderer;
 
+    // The renderer variant that takes the vector geometry of overzoom
+    // children from the rendered ancestor tile: the child render then only
+    // evaluates styles, creates the symbol layers and tessellates the
+    // fallback geometry (layers that only became visible above the ancestor)
+    private Renderer? _rendererWithAncestorGeometry;
+
+    // The ancestor cache of the variant above (mirrors the tile cache of the
+    // tile source in the app)
+    private readonly Dictionary<ulong, IRenderedTile> _ancestorCache = new();
+
     /// <summary>
     /// Zoom difference between the benchmark child and the data tile; 4 is the
     /// tile (137291, 91799, 18) already used by <see cref="RenderBenchmarks"/>.
@@ -87,15 +97,17 @@ public class OverzoomRenderBenchmarks
             ?? throw new InvalidOperationException("The style file has no vector source with a data source");
 
         _warmDataSource = vectorSource;
-        _renderer = new Renderer(
-            styleFile.Sources
-                .Where(s => s.Value.DataSource != null)
-                .Select(s => new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource!)),
-            styleFile.Layers,
-            new RenderFactory(styleFile.Layers,
-                new PaintFactory(styleFile.Sprites),
-                new SymbolFactory(styleFile.Sprites),
-                VerticesPipeline.Instance));
+
+        var sources = styleFile.Sources
+            .Where(s => s.Value.DataSource != null)
+            .Select(s => new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource!));
+        var renderFactory = new RenderFactory(styleFile.Layers,
+            new PaintFactory(styleFile.Sprites),
+            new SymbolFactory(styleFile.Sprites),
+            VerticesPipeline.Instance);
+
+        _renderer = new Renderer(sources, styleFile.Layers, renderFactory);
+        _rendererWithAncestorGeometry = new Renderer(sources, styleFile.Layers, renderFactory, EnsureAncestorAsync);
 
         // Prime the decode cache: the first overzoom child decodes the ancestor
         // tile at the max zoom of the source and caches it, so the benchmarks
@@ -111,6 +123,36 @@ public class OverzoomRenderBenchmarks
         {
             throw new InvalidOperationException($"The parent tile {_parent} is not available in the MBTiles source");
         }
+
+        // Prime the ancestor cache of the ancestor-geometry variant: the
+        // benchmark then measures the steady state (the rendered ancestor
+        // tile already exists, like in the app after the parent zoom)
+        if (!await EnsureAncestorAsync(_parent))
+        {
+            throw new InvalidOperationException($"The ancestor tile {_parent} could not be rendered");
+        }
+    }
+
+    /// <summary>
+    /// The ancestor hook of the ancestor-geometry variant: renders the
+    /// ancestor tile once and keeps it in a dictionary, like the tile cache
+    /// of the tile source in the app.
+    /// </summary>
+    private async Task<bool> EnsureAncestorAsync(Tile ancestor)
+    {
+        if (_ancestorCache.ContainsKey(ancestor.Id))
+        {
+            return true;
+        }
+
+        var rendered = await _renderer!.Render(ancestor);
+        if (rendered == null)
+        {
+            return false;
+        }
+
+        _ancestorCache[ancestor.Id] = rendered;
+        return true;
     }
 
     /// <summary>
@@ -143,5 +185,19 @@ public class OverzoomRenderBenchmarks
     public async Task<IRenderedTile?> RenderChildWithCachedParent()
     {
         return await _renderer!.Render(Child);
+    }
+
+    /// <summary>
+    /// Loads and renders the child tile when the drawing takes the vector
+    /// geometry from the rendered ancestor tile: the child render evaluates
+    /// the styles, builds the symbol layers and tessellates only the fallback
+    /// geometry (layers that only became visible above the ancestor zoom).
+    /// The difference to <see cref="RenderChildWithCachedParent"/> is the
+    /// saving of the per-child fill/line tessellation.
+    /// </summary>
+    [Benchmark]
+    public async Task<IRenderedTile?> RenderChildGeometryFromAncestor()
+    {
+        return await _rendererWithAncestorGeometry!.Render(Child);
     }
 }

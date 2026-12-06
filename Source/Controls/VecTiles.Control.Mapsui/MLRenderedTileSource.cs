@@ -1,7 +1,9 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
 using BruTile;
 using BruTile.Cache;
 using VecTiles.Common.Interfaces;
+using VecTiles.Common.Primitives;
 using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Renderers.Skia;
@@ -20,6 +22,12 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     private readonly Renderer _renderer;
     private readonly RenderedTileCache _cache;
     private readonly StyleFile _styleFile;
+
+    // The ancestor renders currently in flight, keyed by tile id: the
+    // parallel fetch of sibling overzoom tiles must not render the same
+    // ancestor once per sibling (the first child triggers the render, the
+    // others wait for it)
+    private readonly ConcurrentDictionary<ulong, Task<bool>> _ancestorRenders = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MLRenderedTileSource"/> class from a style file source.
@@ -70,7 +78,7 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
         var minZoom = 0;
         var maxZoom = 24;
 
-        _renderer = new Renderer(omtStyleFile.Sources.Where(s => s.Value.DataSource != null).Select(s => new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource!)), omtStyleFile.Layers, new RenderFactory(omtStyleFile.Layers, new PaintFactory(omtStyleFile.Sprites), new SymbolFactory(omtStyleFile.Sprites), useMesh ? MeshPipeline.Instance : VerticesPipeline.Instance));
+        _renderer = new Renderer(omtStyleFile.Sources.Where(s => s.Value.DataSource != null).Select(s => new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource!)), omtStyleFile.Layers, new RenderFactory(omtStyleFile.Layers, new PaintFactory(omtStyleFile.Sprites), new SymbolFactory(omtStyleFile.Sprites), useMesh ? MeshPipeline.Instance : VerticesPipeline.Instance), EnsureAncestorRenderedAsync);
         SourceWarnings.ReportSourcesWithoutDataSource(omtStyleFile.Name, omtStyleFile);
         _cache = new RenderedTileCache(200, 300);
 
@@ -167,6 +175,66 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
         _cache.Add(tileInfo.Index, tile);
 
         return tile;
+    }
+
+    /// <inheritdoc />
+    public IRenderedTile? FindRenderedTile(TileIndex index) => _cache.Find(index);
+
+    /// <summary>
+    /// Makes sure the rendered tile of the given overzoom ancestor exists in
+    /// the tile cache (called by the <see cref="Renderer"/> before it skips
+    /// the geometry of an overzoom child). Returns false when the ancestor
+    /// could not be rendered (the child then keeps its own geometry).
+    /// </summary>
+    private async Task<bool> EnsureAncestorRenderedAsync(Tile ancestor)
+    {
+        var cached = _cache.Find(new TileIndex(ancestor.X, ancestor.Y, ancestor.Zoom));
+        if (cached != null)
+        {
+            // Only an existence check here: the drawing resolves its own
+            // reference from the cache
+            cached.Release();
+            return true;
+        }
+
+        var renderTask = _ancestorRenders.GetOrAdd(ancestor.Id, _ => RenderAncestorAsync(ancestor));
+        try
+        {
+            return await renderTask.ConfigureAwait(false);
+        }
+        finally
+        {
+            // Remove exactly this entry, so a concurrent caller waiting for
+            // another task instance is not disturbed
+            _ancestorRenders.TryRemove(new KeyValuePair<ulong, Task<bool>>(ancestor.Id, renderTask));
+        }
+    }
+
+    /// <summary>
+    /// Renders the ancestor tile once (double-checked against the cache, so
+    /// a render finished between the outer check and the start of this task
+    /// is not repeated).
+    /// </summary>
+    private async Task<bool> RenderAncestorAsync(Tile ancestor)
+    {
+        var cached = _cache.Find(new TileIndex(ancestor.X, ancestor.Y, ancestor.Zoom));
+        if (cached != null)
+        {
+            cached.Release();
+            return true;
+        }
+
+        var rendered = await _renderer.Render(ancestor).ConfigureAwait(false);
+        if (rendered == null)
+        {
+            return false;
+        }
+
+        // The cache holds its own reference; the creator reference of
+        // Render is dropped (the result is only used as an existence flag)
+        _cache.Add(new TileIndex(ancestor.X, ancestor.Y, ancestor.Zoom), rendered);
+        rendered.Release();
+        return true;
     }
     
     /// <summary>

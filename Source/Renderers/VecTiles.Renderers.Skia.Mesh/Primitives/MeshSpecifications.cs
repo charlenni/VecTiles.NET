@@ -79,6 +79,7 @@ internal static class MeshSpecifications
         uniform shader uPattern;      // 2D sprite pattern (pattern mode)
         uniform float uMaxHalfWidth;
         uniform float uHalfWidth;
+        uniform float uAa;            // half of the AA transition, in tile px
         uniform float4 uColor;
         uniform float uDashTexelsPerWorldPx;
         uniform float2 uSprite;       // sprite size in atlas px
@@ -91,7 +92,7 @@ internal static class MeshSpecifications
             // +0.5 px shift so a line starting at a dash boundary sits fully
             // inside the dash (same trick as before).
             float dist = abs(v.uv.x) * uMaxHalfWidth;
-            float coverage = 1.0 - smoothstep(uHalfWidth - 0.5, uHalfWidth + 0.5, dist);
+            float coverage = 1.0 - smoothstep(uHalfWidth - uAa, uHalfWidth + uAa, dist);
             if (coverage <= 0.0) {
                 color = half4(0.0);
                 return v.position;
@@ -157,7 +158,7 @@ internal static class MeshSpecifications
     {
         // uDashPattern and uPattern are child slots, not uniforms.
         return Create(LineFragmentSkSl, ["uDashPattern", "uPattern"],
-            "uMaxHalfWidth", "uHalfWidth", "uColor", "uDashTexelsPerWorldPx", "uSprite", "uPatternScale", "uUsePattern");
+            "uMaxHalfWidth", "uHalfWidth", "uAa", "uColor", "uDashTexelsPerWorldPx", "uSprite", "uPatternScale", "uUsePattern");
     }
 
     private static SKMeshSpecification Create(string fragmentSkSl, string[] childNames, params string[] uniformNames)

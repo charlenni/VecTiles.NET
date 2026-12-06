@@ -400,6 +400,13 @@ public static class RenderedTileLayerRenderer
             .OrderBy(t => t.Tile.Tile.Id)
             .ToList();
 
+        // The geometry sources of the frame: overzoom children carry no
+        // vector geometry of their own, their fill/line/circle layers come
+        // from the nearest cached ancestor with rendered geometry (resolved
+        // once per ancestor, not per child). The plan owns the cache
+        // references of the ancestors and is disposed at the end of the draw
+        using var geometryPlan = OverzoomGeometryPlan.Build(tiles, renderedLayer.TileSource.FindRenderedTile);
+
         // With no intersecting tile there is no geometry to draw, but the
         // geometry-only pass still stops here. The symbol pass continues:
         // at the start of a zoom change no tile of the new zoom has arrived
@@ -434,6 +441,32 @@ public static class RenderedTileLayerRenderer
                 else
                 {
                     layerIndex[entry.Name] = (entry.StyleIndex, isGeometry);
+                }
+            }
+        }
+
+        // The geometry layers of the ancestor sources: an overzoom child
+        // carries no vector geometry of its own, so without this merge the
+        // geometry style layers would be missing from the drawing order
+        foreach (var source in geometryPlan.Sources)
+        {
+            foreach (var entry in source.Tile.Layers)
+            {
+                if (entry is not RenderedGeometryLayer)
+                {
+                    continue;
+                }
+
+                if (layerIndex.TryGetValue(entry.Name, out var existing))
+                {
+                    if (entry.StyleIndex < existing.StyleIndex)
+                    {
+                        layerIndex[entry.Name] = (entry.StyleIndex, true);
+                    }
+                }
+                else
+                {
+                    layerIndex[entry.Name] = (entry.StyleIndex, true);
                 }
             }
         }
@@ -560,7 +593,13 @@ public static class RenderedTileLayerRenderer
         {
             if (layerIndex.TryGetValue(name, out var layerMeta) && layerMeta.IsGeometry)
             {
-                // The geometry of the style layer across all screen tiles
+                // The geometry of the style layer across the frame: the own
+                // entries of the view tiles (regular tiles and the fallback
+                // geometry of overzoom children, e.g. layers that only
+                // became visible above the zoom of the provided data) plus
+                // the entries of the ancestor sources (the vector geometry
+                // of overzoom children)
+                var items = new List<(RenderedGeometryLayer Layer, TileInfo Info, int Zoom, ulong TileId)>();
                 foreach (var tileInView in tiles)
                 {
                     if (tileInView.Tile.Layers.FirstOrDefault(e => e is RenderedGeometryLayer && e.Name == name)
@@ -574,7 +613,52 @@ public static class RenderedTileLayerRenderer
                         continue;
                     }
 
-                    DrawGeometryLayer(canvas, viewport, tileInView.Info, geometryLayer);
+                    items.Add((geometryLayer, tileInView.Info, tileInView.Info.Index.Level, tileInView.Tile.Tile.Id));
+                }
+
+                foreach (var source in geometryPlan.Sources)
+                {
+                    if (source.Tile.Layers.FirstOrDefault(e => e is RenderedGeometryLayer && e.Name == name)
+                        is not RenderedGeometryLayer ancestorLayer)
+                    {
+                        continue;
+                    }
+
+                    if (!SymbolPlacementEngine.IsVisibleAtZoom((ancestorLayer.MinZoom, ancestorLayer.MaxZoom), drawZoom))
+                    {
+                        continue;
+                    }
+
+                    items.Add((ancestorLayer, source.Info, source.Zoom, source.Tile.Tile.Id));
+                }
+
+                if (items.Count == 0)
+                {
+                    continue;
+                }
+
+                // Lower zooms first: an ancestor tile covers the areas of its
+                // children and is overdrawn by them (per style layer, so the
+                // style file order stays intact across the zoom levels)
+                items.Sort((a, b) => a.Zoom != b.Zoom
+                    ? a.Zoom - b.Zoom
+                    : a.TileId.CompareTo(b.TileId));
+
+                foreach (var item in items)
+                {
+                    // Mixed zoom levels: a lower-zoom source would overdraw
+                    // the areas that higher-zoom sources draw in the same
+                    // style layer pass (double draw darkens translucent
+                    // fills). Its clip is reduced by the tile rects of the
+                    // higher-zoom sources of this layer
+                    SKPath? clip = null;
+                    if (items[^1].Zoom > item.Zoom)
+                    {
+                        clip = BuildLayerClip(item.Info.Extent, item.Zoom, items);
+                    }
+
+                    DrawGeometryLayer(canvas, viewport, item.Info, item.Layer, clip);
+                    clip?.Dispose();
                 }
 
                 continue;
@@ -709,20 +793,98 @@ public static class RenderedTileLayerRenderer
     /// <summary>
     /// Draws one single geometry layer of a rendered tile with the per-tile
     /// transform, without the other layers of the tile (the style layer by
-    /// style layer pass across all tiles calls this per layer).
+    /// style layer pass across all tiles calls this per layer). The optional
+    /// clip path replaces the plain tile rect clip: it is used to reduce the
+    /// tile rect of a lower-zoom geometry source by the areas that
+    /// higher-zoom sources draw in the same style layer pass.
     /// </summary>
     private static void DrawGeometryLayer(SKCanvas canvas, Viewport viewport, TileInfo tileInfo,
-        RenderedGeometryLayer geometryLayer)
+        RenderedGeometryLayer geometryLayer, SKPath? clip = null)
     {
         canvas.Save();
 
         var scale = CreateMatrix(canvas, viewport, ToMRect(tileInfo.Extent));
         var drawContext = new EvaluationContext(ResolutionToZoomLevel(viewport.Resolution), 1f / scale, (float)viewport.Rotation);
 
-        canvas.ClipRect(TileRect);
+        if (clip != null)
+        {
+            canvas.ClipPath(clip, antialias: true);
+        }
+        else
+        {
+            canvas.ClipRect(TileRect);
+        }
+
         geometryLayer.Renderer.Draw(canvas, drawContext);
 
         canvas.Restore();
+    }
+
+    /// <summary>
+    /// Builds the clip path for one geometry source of a mixed-zoom style
+    /// layer pass: the 512x512 tile rect of the source minus the tile rects
+    /// of the higher-zoom sources that draw the same style layer (a CCW hole
+    /// per rect; the winding fill cancels them out of the outer rect).
+    /// Returns null when the source is not the lowest zoom (nothing to cut
+    /// out) or no other source lies inside its tile rect.
+    /// </summary>
+    private static SKPath? BuildLayerClip(BruTile.Extent sourceExtent, int sourceZoom,
+        List<(RenderedGeometryLayer Layer, TileInfo Info, int Zoom, ulong TileId)> items)
+    {
+        SKPath? path = null;
+
+        foreach (var other in items)
+        {
+            if (other.Zoom <= sourceZoom)
+            {
+                continue;
+            }
+
+            var hole = MapIntoTileSpace(other.Info.Extent, sourceExtent);
+            if (hole == null)
+            {
+                continue;
+            }
+
+            path ??= CreateTileRectPath();
+            path.AddRect(hole.Value, SKPathDirection.CounterClockwise);
+        }
+
+        return path;
+    }
+
+    /// <summary>
+    /// A path holding only the 512x512 tile rect (clockwise, the base of the
+    /// mixed-zoom clip paths).
+    /// </summary>
+    private static SKPath CreateTileRectPath()
+    {
+        var path = new SKPath { FillType = SKPathFillType.Winding };
+        path.AddRect(TileRect);
+        return path;
+    }
+
+    /// <summary>
+    /// Maps a world extent into the 512x512 tile space of another (outer)
+    /// world extent: tile space y grows southward from the north edge.
+    /// Returns null when the inner extent does not lie inside the outer one
+    /// (disjoint or only overlapping sources must not cut holes).
+    /// </summary>
+    internal static SKRect? MapIntoTileSpace(BruTile.Extent inner, BruTile.Extent outer)
+    {
+        const double epsilon = 1e-9;
+        if (inner.MinX < outer.MinX - epsilon || inner.MaxX > outer.MaxX + epsilon ||
+            inner.MinY < outer.MinY - epsilon || inner.MaxY > outer.MaxY + epsilon)
+        {
+            return null;
+        }
+
+        var left = (float)((inner.MinX - outer.MinX) / outer.Width * 512f);
+        var top = (float)((outer.MaxY - inner.MaxY) / outer.Height * 512f);
+        var width = (float)(inner.Width / outer.Width * 512f);
+        var height = (float)(inner.Height / outer.Height * 512f);
+
+        return new SKRect(left, top, left + width, top + height);
     }
 
     /// <summary>

@@ -30,4 +30,16 @@ public interface IRenderedTileSource : ITileSource
     /// next access, e.g. when the visibility of style layers has changed.
     /// </summary>
     void ClearCache();
+
+    /// <summary>
+    /// Peeks the cache for the rendered tile of the given index WITHOUT
+    /// rendering it on a miss. Used by the drawing to resolve the rendered
+    /// ancestor tile of an overzoom child (see
+    /// <see cref="IRenderedTile"/>). The caller owns the returned reference
+    /// and must release it. The base implementation returns null (sources
+    /// without a peekable cache support no ancestor resolution).
+    /// </summary>
+    /// <param name="index">The tile index to look up.</param>
+    /// <returns>The cached rendered tile, or null.</returns>
+    IRenderedTile? FindRenderedTile(TileIndex index) => null;
 }

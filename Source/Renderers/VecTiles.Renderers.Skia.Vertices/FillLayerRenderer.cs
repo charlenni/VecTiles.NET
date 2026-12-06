@@ -93,7 +93,8 @@ public class FillLayerRenderer : ILayerRenderer, IDisposable
 
         if (_paint.OutlineColor != _paint.Color && _lineBuffer is not null && _lineBuffer.Vertices is { } lineVertices)
         {
-            using var lineDrawShader = _lineShader?.Update(_paint.StrokeWidth, _paint.OutlineColor.ToSKColor());
+            using var lineDrawShader = _lineShader?.Update(_paint.StrokeWidth,
+                _paint.OutlineColor.ToSKColor(), 0.5f * context.Scale);
             _skPaint.Shader = lineDrawShader;
             _skPaint.Color = SKColors.White;
 

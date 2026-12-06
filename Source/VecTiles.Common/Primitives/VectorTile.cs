@@ -24,6 +24,14 @@ public class VectorTile
     public ulong TileId { get; set; }
 
     /// <summary>
+    /// Gets or sets the tile the data was actually provided for. Null when
+    /// the tile was parsed directly; for an overzoom tile it is the ancestor
+    /// tile the data was derived from (its zoom lies below the zoom of the
+    /// requested tile).
+    /// </summary>
+    public Tile? ProvidedTile { get; set; }
+
+    /// <summary>
     /// Gets or sets the layers.
     /// </summary>
     public IList<Layer> Layers { get; }

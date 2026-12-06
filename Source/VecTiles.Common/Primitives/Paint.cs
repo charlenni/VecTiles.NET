@@ -195,9 +195,26 @@ public class Paint : IPaint
         }
         else if (fixDashArray != null && fixDashArray.Length > 0)
         {
-            DashArray = fixDashArray;
+            // Fixed dash lengths are screen px, like the fixed stroke width
+            // above: multiplied with the context scale, so a tile drawn
+            // scaled (e.g. an overzoom ancestor tile) keeps the pattern's
+            // screen size (variable dash functions scale themselves)
+            if (context.Scale != 1f)
+            {
+                var scaled = new float[fixDashArray.Length];
+                for (var i = 0; i < fixDashArray.Length; i++)
+                {
+                    scaled[i] = fixDashArray[i] * context.Scale;
+                }
+
+                DashArray = scaled;
+            }
+            else
+            {
+                DashArray = fixDashArray;
+            }
         }
-        else 
+        else
         {
             DashArray = null;
         }

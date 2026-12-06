@@ -90,6 +90,12 @@ public sealed class MeshLineShader : IDisposable
     ///     Current width in tile px (drives the stroke).
     /// </param>
     /// <param name="color">Color for line</param>
+    /// <param name="aaWidth">
+    ///     Half of the anti-aliasing transition at the stroke edge, in tile px
+    ///     (half a screen px = 0.5 * the tile px per screen px of the draw
+    ///     context, so the transition stays one screen px wide when the tile
+    ///     is drawn scaled, e.g. an overzoom ancestor tile).
+    /// </param>
     /// <param name="dashArray">
     ///     Array of dash and gap lengths in tile-space px, or null/empty for a
     ///     solid line. The converters scale their style units themselves.
@@ -105,6 +111,7 @@ public sealed class MeshLineShader : IDisposable
     public SKMesh? Update(MeshBuffer buffer,
         float strokeWidth,
         SKColor color,
+        float aaWidth = 0.5f,
         float[]? dashArray = null,
         ISprite? pattern = null)
     {
@@ -192,6 +199,7 @@ public sealed class MeshLineShader : IDisposable
         {
             uniforms["uMaxHalfWidth"] = _maxHalfWidth;
             uniforms["uHalfWidth"] = strokeWidth / 2f;
+            uniforms["uAa"] = MathF.Max(aaWidth, 1e-3f);
             uniforms["uColor"] = new[] { color.Red / 255f, color.Green / 255f, color.Blue / 255f, color.Alpha / 255f };
             uniforms["uDashTexelsPerWorldPx"] = dashTexelsPerWorldPx;
             uniforms["uSprite"] = new[] { spriteW, spriteH };

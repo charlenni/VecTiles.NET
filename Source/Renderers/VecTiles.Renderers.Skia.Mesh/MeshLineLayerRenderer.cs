@@ -71,6 +71,10 @@ public sealed class MeshLineLayerRenderer : ILayerRenderer, IDisposable
         using var drawMesh = _shader.Update(_lineBuffer,
             _paint.StrokeWidth,
             _paint.Color.ToSKColor(),
+            // Half of the AA transition in tile px: half a screen px, so the
+            // transition stays one screen px wide when the tile is drawn
+            // scaled (context.Scale = tile px per screen px)
+            0.5f * context.Scale,
             _paint.DashArray,
             pattern: _paint.Pattern);
         if (drawMesh is { } mesh)

@@ -25,7 +25,7 @@ public class LineShaderDashTests
 
         using var shader = LineShader.Create(8f);
         // stroke width 6 u px, dash pattern 10 px dash + 10 px gap
-        using var update = shader.Update(6f, SKColors.Black, [10f, 10f]);
+        using var update = shader.Update(6f, SKColors.Black, dashArray: [10f, 10f]);
         using var paint = new SKPaint { Shader = update, IsAntialias = true };
 
         using var surface = SKSurface.Create(new SKImageInfo(256, 64));
@@ -87,7 +87,7 @@ public class LineShaderDashTests
         var (pos, uv) = Tessellate(new PointF(8f, 32f), new PointF(248f, 32f));
 
         using var shader = LineShader.Create(8f);
-        using var update = shader.Update(3f, SKColors.Black, [10f, 10f]);
+        using var update = shader.Update(3f, SKColors.Black, dashArray: [10f, 10f]);
         using var paint = new SKPaint { Shader = update, IsAntialias = true };
 
         using var surface = SKSurface.Create(new SKImageInfo(256, 64));

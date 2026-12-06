@@ -57,6 +57,7 @@ public static class VectorTileOverzoom
         var childTile = new VectorTile(parentTile.Layers.Count)
         {
             TileId = requestedTile.Id,
+            ProvidedTile = providedTile,
         };
 
         foreach (var layer in parentTile.Layers)

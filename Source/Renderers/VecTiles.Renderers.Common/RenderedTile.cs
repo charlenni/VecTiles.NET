@@ -37,6 +37,17 @@ public class RenderedTile : IRenderedTile, IDisposable
     public IList<IRenderedLayerEntry> Layers { get; private set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the vector geometry of this
+    /// tile was NOT rendered because the tile is an overzoom child whose
+    /// geometry the drawing takes from the rendered ancestor tile instead
+    /// (the renderer skipped the fill/line/circle layers that are already
+    /// visible at the zoom of the provided data tile). Symbol layers and
+    /// the geometry layers that only became visible above the provided zoom
+    /// are contained as usual.
+    /// </summary>
+    public bool GeometryFromAncestors { get; set; }
+
+    /// <summary>
     /// Draws all rendered geometry layers of this tile onto the given canvas.
     /// Symbol layers are skipped; they must be placed and drawn separately.
     /// </summary>

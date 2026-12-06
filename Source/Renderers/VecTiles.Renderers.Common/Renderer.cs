@@ -18,17 +18,34 @@ public class Renderer
     IEnumerable<ILayerStyle> _styles;
     IRenderFactory _renderFactory;
 
+    // Optional hook that makes sure the rendered tile of an overzoom
+    // ancestor exists in the tile cache of the tile source before the
+    // renderer skips the geometry of an overzoom child (the drawing takes
+    // the geometry from the rendered ancestor). Null when the caller does
+    // not use ancestor geometry: the tiles are then always rendered fully.
+    private readonly Func<Tile, Task<bool>>? _renderAncestor;
+
     /// <summary>
     /// Create renderer
     /// </summary>
     /// <param name="sources">Tile sources to use for data</param>
     /// <param name="styles">Tile styles to use to render </param>
     /// <param name="renderFactory">Factory to render tile styles</param>
-    public Renderer(IEnumerable<KeyValuePair<string, ITileDataSource>> sources, IEnumerable<ILayerStyle> styles, IRenderFactory renderFactory)
+    /// <param name="renderAncestor">
+    /// Optional: makes sure the rendered tile of the given overzoom ancestor
+    /// exists in the tile cache (returns false when it could not be
+    /// rendered). When given, overzoom children skip the geometry layers
+    /// that the rendered ancestor already provides (see
+    /// <see cref="RenderedTile.GeometryFromAncestors"/>), so the expensive
+    /// tessellation happens once per ancestor instead of per child tile.
+    /// </param>
+    public Renderer(IEnumerable<KeyValuePair<string, ITileDataSource>> sources, IEnumerable<ILayerStyle> styles,
+        IRenderFactory renderFactory, Func<Tile, Task<bool>>? renderAncestor = null)
     {
         _sources = sources;
         _styles = styles;
         _renderFactory = renderFactory;
+        _renderAncestor = renderAncestor;
     }
 
     /// <summary>
@@ -41,6 +58,11 @@ public class Renderer
     public async Task<IRenderedTile?> Render(Tile tile)
     {
         var rawTiles = new Dictionary<string, object?>();
+        // The sources whose data for this tile was derived from an ancestor
+        // (overzoom) and whose ancestor rendered tile exists: their geometry
+        // layers visible at the ancestor zoom are not rendered into this
+        // tile, the drawing takes them from the ancestor rendered tile
+        var overzoomSources = new Dictionary<string, int>(StringComparer.Ordinal);
         var visibleStyles = _styles.Where(s => IsVisible(tile.Zoom, s)).ToList();
         var visibleSources = visibleStyles.Select(s => s.Source)
             .Where(s => s != "")
@@ -68,7 +90,23 @@ public class Renderer
                     var tileData = await ((IVectorTileDataSource)source.Value).GetVectorTileAsync(tile);
                     if (tileData != null)
                     {
-                        rawTiles.Add(source.Key.ToLower(CultureInfo.InvariantCulture), tileData);
+                        var sourceKey = source.Key.ToLower(CultureInfo.InvariantCulture);
+                        rawTiles.Add(sourceKey, tileData);
+
+                        // Overzoom: the data comes from the ancestor tile in
+                        // tileData.ProvidedTile. When the caller can render
+                        // the ancestor (its rendered tile carries the
+                        // geometry of every style layer visible at the
+                        // ancestor zoom), the geometry layers visible there
+                        // are skipped for this child tile
+                        var provided = tileData.ProvidedTile;
+                        if (provided != null && provided.Zoom < tile.Zoom && _renderAncestor != null)
+                        {
+                            if (await _renderAncestor(provided))
+                            {
+                                overzoomSources[sourceKey] = provided.Zoom;
+                            }
+                        }
                     }
                     break;
             }
@@ -120,6 +158,10 @@ public class Renderer
                         {
                             continue;
                         }
+                        if (GeometryComesFromAncestor(overzoomSources, style, (VectorTile)fillData))
+                        {
+                            continue;
+                        }
                         RenderTilePartAsVectorFill(renderedTile, context, (VectorTile)fillData, style, _renderFactory, order);
                         hasContent = true;
                     }
@@ -131,6 +173,10 @@ public class Renderer
                         {
                             continue;
                         }
+                        if (GeometryComesFromAncestor(overzoomSources, style, (VectorTile)lineData))
+                        {
+                            continue;
+                        }
                         RenderTilePartAsVectorLine(renderedTile, context, (VectorTile)lineData, style, _renderFactory, order);
                         hasContent = true;
                     }
@@ -139,6 +185,10 @@ public class Renderer
                     if (rawTiles.TryGetValue(style.Source.ToLower(CultureInfo.InvariantCulture), out var circleData))
                     {
                         if (circleData is null)
+                        {
+                            continue;
+                        }
+                        if (GeometryComesFromAncestor(overzoomSources, style, (VectorTile)circleData))
                         {
                             continue;
                         }
@@ -165,8 +215,36 @@ public class Renderer
             }
         }
 
-        // Only return rendered tile when it contains more than background
-        return hasContent ? renderedTile : null;
+        // Only return rendered tile when it contains more than background.
+        // An overzoom child whose ancestor geometry was skipped is returned
+        // in any case: the drawing resolves its geometry from the ancestor
+        // rendered tile, so the tile must exist in the view even when it
+        // carries only symbols (and background)
+        renderedTile.GeometryFromAncestors = overzoomSources.Count > 0;
+        return hasContent || overzoomSources.Count > 0 ? renderedTile : null;
+    }
+
+    /// <summary>
+    /// Whether the geometry of the given style layer is not rendered into
+    /// this tile because the tile is an overzoom child whose rendered
+    /// ancestor tile provides it: the ancestor carries the layer when the
+    /// layer is visible at the zoom of the provided data (layers that only
+    /// became visible above that zoom are rendered into the child as usual).
+    /// </summary>
+    private static bool GeometryComesFromAncestor(Dictionary<string, int> overzoomSources, ILayerStyle style, VectorTile data)
+    {
+        if (data.ProvidedTile is not { } provided)
+        {
+            return false;
+        }
+
+        if (!overzoomSources.TryGetValue(style.Source.ToLower(CultureInfo.InvariantCulture), out var providedZoom) ||
+            providedZoom != provided.Zoom)
+        {
+            return false;
+        }
+
+        return IsVisible(provided.Zoom, style);
     }
 
     private static void RenderAsBackground(IRenderedTile renderedTile, EvaluationContext context, ILayerStyle style, IRenderFactory renderFactory, int order)

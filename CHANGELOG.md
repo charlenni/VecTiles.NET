@@ -41,6 +41,30 @@ Versions correspond to the Git tags of the same name.
   surfaces). The headless EGL context now also works on real hardware GL
   (stencil buffer and per-thread context binding, see Fixed).
 
+- Overzoom tiles draw their fill/line/circle geometry from the rendered
+  ancestor tile instead of re-deriving and re-tessellating it per child: the
+  tile source renders the ancestor on demand when a child is rendered (the
+  geometry layers visible at the data zoom are then skipped for the child,
+  see `RenderedTile.GeometryFromAncestors`), and the drawing builds a
+  per-frame geometry plan (`OverzoomGeometryPlan`) that resolves the nearest
+  cached ancestor per child — once per ancestor, so an ancestor covering
+  several children is drawn once per style layer. The drawing runs layer by
+  layer over all sources, lower zooms first; in mixed-zoom passes the tile
+  rect of a lower-zoom source is clipped by the rects of the higher-zoom
+  sources, so translucent fills are not drawn twice. On a cache miss the
+  drawing keeps the child's own fallback geometry and schedules the async
+  re-render of the ancestor, which repaints the map when it arrives. The
+  tile sources expose the cache peek/touch to the drawing via the new
+  `FindRenderedTile`/`TouchRenderedTile` members of `IRenderedTileSource`;
+  a resolved ancestor is touched in the LRU, so it is not evicted while its
+  children are visible (without the touch, ancestors were always the first
+  tiles evicted under cache pressure and panned-back children drew no
+  geometry at all).
+
+- `OverzoomRenderBenchmarks` gained a case that draws an overzoom child after
+  its parent was already rendered, so the geometry-from-ancestor path can be
+  compared against the per-child derivation.
+
 ### Changed
 
 - Split `VecTiles.Renderers.Skia` into three assemblies that all ship in the
@@ -65,7 +89,40 @@ Versions correspond to the Git tags of the same name.
   cost that the classic pipeline avoids; the mesh pipeline currently wins on
   tile build time, not on frame draw time.
 
+- Paint snapshots no longer freeze their variable functions at snapshot time:
+  a snapshot keeps the functions with the feature and attributes frozen, and
+  evaluates them per draw at the zoom of the draw context. Data-driven style
+  values (e.g. road widths with `interpolate` on zoom) therefore follow the
+  view zoom also on tiles that are drawn scaled from an overzoom ancestor,
+  which keeps the draw-plan path style-correct without re-tessellating the
+  geometry per zoom.
+
+- Edge antialiasing of fill outlines, lines and mesh lines is a shader
+  uniform (`uAa`, one screen pixel also on scaled ancestor draws) instead of
+  a tessellated vertex attribute, so overdrawn ancestor geometry keeps crisp
+  one-pixel edges at every zoom difference.
+
 ### Fixed
+
+- Dashed lines and fill/line patterns "crawled" while zooming on tiles drawn
+  from an overzoom ancestor: the pattern period in tile space followed the
+  continuous scale of the draw, so the dash boundaries ran along the line.
+  Patterns anchored in the tessellation space are now evaluated with
+  `EvaluationContext.QuantizedScale` (constant between zoom levels, exact at
+  integer zooms), so they stay glued to the geometry while zooming and snap
+  discretely at the level switch (line dash arrays, fill patterns, line
+  patterns; stroke width and antialiasing stay continuous). The dash pattern
+  texture adapts its texel density to the scaled dash values, so a heavily
+  scaled dash no longer degenerates to a one-texel texture.
+
+- Line and fill layers sometimes stayed empty after panning: cached overzoom
+  children survived the eviction of their rendered ancestor in the tile cache
+  (the LRU recency only changed on Add, and ancestors are inserted before
+  their children), and nothing re-rendered the ancestor — the geometry plan
+  found no ancestor and the children, which carry no geometry of their own,
+  drew no fills or lines. Resolved ancestors are now touched in the cache and
+  a child without any cached ancestor schedules the async re-render of its
+  parent tile, which repaints the map when the geometry arrives (see Added).
 
 - The GPU benchmarks of `VecTiles.Renderers.Benchmarks` failed on real
   hardware GL: the headless EGL context was created without a stencil buffer

@@ -181,12 +181,42 @@ public static class RenderedTileLayerRenderer
             return;
         }
 
+        // The tiles of the view that really intersect the screen: the
+        // placement runs over the padded tile set, the drawing does not have
+        // to draw the tiles of the padding ring (their geometry is off screen)
+        // — the tiles are drawn in tile id order. Computed once per frame and
+        // passed to the style layer draws (also the geometry plan, so its
+        // cache lookups and reference pins run once per frame, not per pass)
+        var tiles = view.Tiles
+            .Where(t => t.Info.Extent.Intersects(screenExtent))
+            .OrderBy(t => t.Tile.Tile.Id)
+            .ToList();
+
+        // The geometry sources of the frame: overzoom children carry no
+        // vector geometry of their own, their fill/line/circle layers come
+        // from the nearest cached ancestor with rendered geometry (resolved
+        // once per ancestor, not per child). Resolved ancestors are touched
+        // in the tile cache (kept from eviction while visible); a child with
+        // no cached ancestor at all schedules the async fetch of its parent
+        // tile, which re-ensures the rendered ancestor and repaints. The
+        // plan owns the cache references of the ancestors and is disposed at
+        // the end of the draw
+        using var geometryPlan = OverzoomGeometryPlan.Build(tiles, renderedLayer.TileSource.FindRenderedTile,
+            renderedLayer.TileSource.TouchRenderedTile, renderedLayer.ScheduleAncestorFetch);
+
+        // Whether the geometry sources cover the screen: an overzoom ancestor
+        // usually spans the whole screen, so the transition underlay would
+        // only repaint the same content the main draw paints anyway (the
+        // underlay is the most expensive duplication of the frame — the
+        // ancestor geometry drawn twice, at the drawn zoom's style widths)
+        var underlayCovered = GeometrySourcesCoverScreen(geometryPlan.Sources, screenExtent);
+
         // The view may have no tile at all (the placement extent contains
         // tile infos, but none of them has arrived yet): keep the last
         // fully drawn geometry on the screen and draw the placed symbols on
         // top of it, so the labels do not disappear at the start of a zoom
         // change
-        if (!view.Tiles.Any(t => t.Info.Extent.Intersects(screenExtent)))
+        if (tiles.Count == 0)
         {
             // The live tiles of the previous zoom level fill the background
             // (preferred over the mapped raster frame, see the transition
@@ -200,7 +230,7 @@ public static class RenderedTileLayerRenderer
             DrawInStyleLayerOrder(canvas, viewport, view, screenExtent, rotation, renderedLayer,
                 drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context,
                 fadeOutPlacement: placementFade.Old, fadeOutAlpha: placementFade.OldAlpha,
-                fadeInAlpha: placementFade.NewAlpha);
+                fadeInAlpha: placementFade.NewAlpha, tiles: tiles, geometryPlan: geometryPlan);
             return;
         }
 
@@ -229,13 +259,17 @@ public static class RenderedTileLayerRenderer
                 surface.Canvas.Clear(SKColors.Transparent);
                 surface.Canvas.Save();
                 surface.Canvas.Scale(densityX, densityY);
-                DrawFrameUnderlay(renderedLayer, surface.Canvas, viewport, view.Placement.Incomplete,
-                    screenExtent, rotation, drawContext, placementWorldToScreen,
-                    drawWorldToScreen, placementScale, context);
+                if (!underlayCovered)
+                {
+                    DrawFrameUnderlay(renderedLayer, surface.Canvas, viewport, view.Placement.Incomplete,
+                        screenExtent, rotation, drawContext, placementWorldToScreen,
+                        drawWorldToScreen, placementScale, context);
+                }
+
                 DrawInStyleLayerOrder(surface.Canvas, viewport, view, screenExtent, rotation, renderedLayer,
                     drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context,
                     fadeOutPlacement: placementFade.Old, fadeOutAlpha: placementFade.OldAlpha,
-                    fadeInAlpha: placementFade.NewAlpha);
+                    fadeInAlpha: placementFade.NewAlpha, tiles: tiles, geometryPlan: geometryPlan);
                 surface.Canvas.Restore();
 
                 var frame = surface.Snapshot();
@@ -247,20 +281,30 @@ public static class RenderedTileLayerRenderer
 
                 // Second raster pass without symbols: the geometry-only
                 // frame is what later fills changed viewports while tiles
-                // are missing. Not refreshed while the crossfade runs: the
-                // geometry does not depend on the fade state and the frame
-                // of the last stable state is still valid
-                if (placementFade.Old == null)
+                // are missing and no transition view exists (the underlay
+                // prefers the live tiles of the transition view, so the
+                // geometry-only frame is only needed before the first
+                // covering view or after a reset — rasterizing it in every
+                // stable frame would double the most expensive part of the
+                // frame for a fallback that is almost never drawn). Not
+                // refreshed while the crossfade runs: the geometry does not
+                // depend on the fade state and the frame of the last stable
+                // state is still valid
+                if (placementFade.Old == null && !renderedLayer.TryGetTransitionView(out _))
                 {
                     surface.Canvas.Clear(SKColors.Transparent);
                     surface.Canvas.Save();
                     surface.Canvas.Scale(densityX, densityY);
-                    DrawFrameUnderlay(renderedLayer, surface.Canvas, viewport, view.Placement.Incomplete,
-                        screenExtent, rotation, drawContext, placementWorldToScreen,
-                        drawWorldToScreen, placementScale, context);
+                    if (!underlayCovered)
+                    {
+                        DrawFrameUnderlay(renderedLayer, surface.Canvas, viewport, view.Placement.Incomplete,
+                            screenExtent, rotation, drawContext, placementWorldToScreen,
+                            drawWorldToScreen, placementScale, context);
+                    }
+
                     DrawInStyleLayerOrder(surface.Canvas, viewport, view, screenExtent, rotation, renderedLayer,
                         drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context,
-                        drawSymbols: false);
+                        drawSymbols: false, tiles: tiles, geometryPlan: geometryPlan);
                     surface.Canvas.Restore();
 
                     var geometryFrame = surface.Snapshot();
@@ -276,15 +320,83 @@ public static class RenderedTileLayerRenderer
         // previous view is drawn first, mapped into the current viewport:
         // the not yet arrived tile areas show the old map content scaled to
         // the new view (pixelated, but the image never falls back to a
-        // cleared background and does not flicker)
-        DrawFrameUnderlay(renderedLayer, canvas, viewport, view.Placement.Incomplete,
-            screenExtent, rotation, drawContext, placementWorldToScreen,
-            drawWorldToScreen, placementScale, context);
+        // cleared background and does not flicker). Skipped when the
+        // geometry sources of the frame already cover the screen (the
+        // overzoom ancestors usually do): the underlay would only repaint
+        // the same content
+        if (!underlayCovered)
+        {
+            DrawFrameUnderlay(renderedLayer, canvas, viewport, view.Placement.Incomplete,
+                screenExtent, rotation, drawContext, placementWorldToScreen,
+                drawWorldToScreen, placementScale, context);
+        }
 
         DrawInStyleLayerOrder(canvas, viewport, view, screenExtent, rotation, renderedLayer,
             drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context,
             fadeOutPlacement: placementFade.Old, fadeOutAlpha: placementFade.OldAlpha,
-            fadeInAlpha: placementFade.NewAlpha);
+            fadeInAlpha: placementFade.NewAlpha, tiles: tiles, geometryPlan: geometryPlan);
+    }
+
+    /// <summary>
+    /// Whether the tile extents of the geometry sources cover the screen
+    /// extent. An overzoom ancestor usually spans the whole screen, so the
+    /// transition underlay (which paints the same ancestor content at the
+    /// transform of the previous view) would be pure overdraw and can be
+    /// skipped. Exact containment test: the source rects are subtracted from
+    /// the screen rect piece by piece; uncovered pieces remain.
+    /// </summary>
+    internal static bool GeometrySourcesCoverScreen(IReadOnlyList<GeometryDrawSource> sources,
+        BruTile.Extent screenExtent)
+    {
+        if (sources.Count == 0)
+        {
+            return false;
+        }
+
+        var remaining = new List<BruTile.Extent> { screenExtent };
+        foreach (var source in sources)
+        {
+            var rect = source.Info.Extent;
+            var next = new List<BruTile.Extent>();
+            foreach (var piece in remaining)
+            {
+                if (!piece.Intersects(rect))
+                {
+                    next.Add(piece);
+                    continue;
+                }
+
+                if (rect.MinX > piece.MinX)
+                {
+                    next.Add(new BruTile.Extent(piece.MinX, piece.MinY, rect.MinX, piece.MaxY));
+                }
+
+                if (rect.MaxX < piece.MaxX)
+                {
+                    next.Add(new BruTile.Extent(rect.MaxX, piece.MinY, piece.MaxX, piece.MaxY));
+                }
+
+                var innerMinX = Math.Max(piece.MinX, rect.MinX);
+                var innerMaxX = Math.Min(piece.MaxX, rect.MaxX);
+                if (rect.MinY > piece.MinY)
+                {
+                    next.Add(new BruTile.Extent(innerMinX, piece.MinY, innerMaxX, rect.MinY));
+                }
+
+                if (rect.MaxY < piece.MaxY)
+                {
+                    next.Add(new BruTile.Extent(innerMinX, rect.MaxY, innerMaxX, piece.MaxY));
+                }
+            }
+
+            remaining = next;
+            if (remaining.Count == 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -383,7 +495,8 @@ public static class RenderedTileLayerRenderer
         Func<double, double, (double, double)> placementWorldToScreen,
         Func<double, double, (double, double)> drawWorldToScreen, float placementScale,
         EvaluationContext context, bool drawSymbols = true,
-        PlacementResult? fadeOutPlacement = null, float fadeOutAlpha = 0f, float fadeInAlpha = 1f)
+        PlacementResult? fadeOutPlacement = null, float fadeOutAlpha = 0f, float fadeInAlpha = 1f,
+        List<TileInView>? tiles = null, OverzoomGeometryPlan? geometryPlan = null)
     {
         // The actually drawn zoom: the style file zoom entries (minzoom /
         // maxzoom) must be checked against this fractional zoom, not against
@@ -391,26 +504,22 @@ public static class RenderedTileLayerRenderer
         // the nearest neighbor level, which may lie one level above)
         var drawZoom = (float)viewport.Resolution.ToZoomLevel();
 
-        // The tiles of the view that really intersect the screen: the
-        // placement runs over the padded tile set, the drawing does not have
-        // to draw the tiles of the padding ring (their geometry is off screen)
-        // — the tiles are drawn in tile id order
-        var tiles = view.Tiles
+        // The tiles of the view that really intersect the screen. Null when
+        // the caller did not pass the frame's list (the transition underlay
+        // draws its own tile set)
+        tiles ??= view.Tiles
             .Where(t => t.Info.Extent.Intersects(screenExtent))
             .OrderBy(t => t.Tile.Tile.Id)
             .ToList();
 
-        // The geometry sources of the frame: overzoom children carry no
-        // vector geometry of their own, their fill/line/circle layers come
-        // from the nearest cached ancestor with rendered geometry (resolved
-        // once per ancestor, not per child). Resolved ancestors are touched
-        // in the tile cache (kept from eviction while visible); a child with
-        // no cached ancestor at all schedules the async fetch of its parent
-        // tile, which re-ensures the rendered ancestor and repaints. The
-        // plan owns the cache references of the ancestors and is disposed at
-        // the end of the draw
-        using var geometryPlan = OverzoomGeometryPlan.Build(tiles, renderedLayer.TileSource.FindRenderedTile,
-            renderedLayer.TileSource.TouchRenderedTile, renderedLayer.ScheduleAncestorFetch);
+        // The geometry sources of the frame. Null when the caller passed the
+        // frame's plan (built once per frame in Draw): the transition
+        // underlay builds its own plan for its tile set
+        using var ownedPlan = geometryPlan == null
+            ? OverzoomGeometryPlan.Build(tiles, renderedLayer.TileSource.FindRenderedTile,
+                renderedLayer.TileSource.TouchRenderedTile, renderedLayer.ScheduleAncestorFetch)
+            : null;
+        var plan = geometryPlan ?? ownedPlan!;
 
         // With no intersecting tile there is no geometry to draw, but the
         // geometry-only pass still stops here. The symbol pass continues:
@@ -453,7 +562,7 @@ public static class RenderedTileLayerRenderer
         // The geometry layers of the ancestor sources: an overzoom child
         // carries no vector geometry of its own, so without this merge the
         // geometry style layers would be missing from the drawing order
-        foreach (var source in geometryPlan.Sources)
+        foreach (var source in plan.Sources)
         {
             foreach (var entry in source.Tile.Layers)
             {
@@ -621,7 +730,7 @@ public static class RenderedTileLayerRenderer
                     items.Add((geometryLayer, tileInView.Info, tileInView.Info.Index.Level, tileInView.Tile.Tile.Id));
                 }
 
-                foreach (var source in geometryPlan.Sources)
+                foreach (var source in plan.Sources)
                 {
                     if (source.Tile.Layers.FirstOrDefault(e => e is RenderedGeometryLayer && e.Name == name)
                         is not RenderedGeometryLayer ancestorLayer)

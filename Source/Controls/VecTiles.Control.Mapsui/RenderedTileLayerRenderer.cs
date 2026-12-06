@@ -403,9 +403,14 @@ public static class RenderedTileLayerRenderer
         // The geometry sources of the frame: overzoom children carry no
         // vector geometry of their own, their fill/line/circle layers come
         // from the nearest cached ancestor with rendered geometry (resolved
-        // once per ancestor, not per child). The plan owns the cache
-        // references of the ancestors and is disposed at the end of the draw
-        using var geometryPlan = OverzoomGeometryPlan.Build(tiles, renderedLayer.TileSource.FindRenderedTile);
+        // once per ancestor, not per child). Resolved ancestors are touched
+        // in the tile cache (kept from eviction while visible); a child with
+        // no cached ancestor at all schedules the async fetch of its parent
+        // tile, which re-ensures the rendered ancestor and repaints. The
+        // plan owns the cache references of the ancestors and is disposed at
+        // the end of the draw
+        using var geometryPlan = OverzoomGeometryPlan.Build(tiles, renderedLayer.TileSource.FindRenderedTile,
+            renderedLayer.TileSource.TouchRenderedTile, renderedLayer.ScheduleAncestorFetch);
 
         // With no intersecting tile there is no geometry to draw, but the
         // geometry-only pass still stops here. The symbol pass continues:

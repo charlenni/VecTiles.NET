@@ -42,4 +42,16 @@ public interface IRenderedTileSource : ITileSource
     /// <param name="index">The tile index to look up.</param>
     /// <returns>The cached rendered tile, or null.</returns>
     IRenderedTile? FindRenderedTile(TileIndex index) => null;
+
+    /// <summary>
+    /// Marks the cached rendered tile of the given index as most recently
+    /// used, so the drawing of visible overzoom children keeps their
+    /// rendered ancestor from being evicted while it is needed. No-op when
+    /// the index is not cached or the source has no peekable cache. The
+    /// base implementation does nothing.
+    /// </summary>
+    /// <param name="index">The tile index to touch.</param>
+    void TouchRenderedTile(TileIndex index)
+    {
+    }
 }

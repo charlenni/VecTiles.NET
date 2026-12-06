@@ -161,13 +161,82 @@ public class OverzoomAncestorGeometryTests : IDisposable
     public void Build_KeepsOwnGeometryWhenAncestorIsMissing()
     {
         // An overzoom child without a cached ancestor resolves no source: the
-        // drawing falls back to the fallback geometry the child carries
+        // drawing falls back to the fallback geometry the child carries and
+        // schedules the async fetch of the parent tile (its render re-ensures
+        // the rendered ancestor, the next frame draws the geometry again)
         using var child = new RenderedTile(Child) { GeometryFromAncestors = true };
         var tiles = new List<TileInView> { new(ToTileInfo(Child), child) };
 
-        using var plan = OverzoomGeometryPlan.Build(tiles, _ => null);
+        TileInfo? fetched = null;
+        using var plan = OverzoomGeometryPlan.Build(tiles, _ => null, fetchMissingAncestor: info => fetched = info);
 
         Assert.Empty(plan.Sources);
+        Assert.NotNull(fetched);
+        Assert.Equal(Child.Zoom - 1, fetched!.Index.Level);
+        Assert.Equal(Child.X >> 1, fetched.Index.Col);
+        Assert.Equal(Child.Y >> 1, fetched.Index.Row);
+    }
+
+    [Fact]
+    public void Build_TouchesResolvedAncestor()
+    {
+        // The resolved ancestor is marked as most recently used, so the tile
+        // cache does not evict it while its children are drawn (an evicted
+        // ancestor would leave its cached children without geometry)
+        using var parent = new RenderedTile(Parent);
+        using var child = new RenderedTile(Child) { GeometryFromAncestors = true };
+        var cache = new Dictionary<TileIndex, IRenderedTile>
+        {
+            [new TileIndex(Parent.X, Parent.Y, Parent.Zoom)] = parent,
+        };
+        var tiles = new List<TileInView> { new(ToTileInfo(Child), child) };
+
+        var touched = new List<TileIndex>();
+        using (var plan = OverzoomGeometryPlan.Build(tiles, index =>
+        {
+            if (!cache.TryGetValue(index, out var tile))
+            {
+                return null;
+            }
+
+            tile.AddRef();
+            return tile;
+        }, touchRenderedTile: touched.Add))
+        {
+            Assert.Single(plan.Sources);
+        }
+
+        Assert.Equal(new TileIndex(Parent.X, Parent.Y, Parent.Zoom), Assert.Single(touched));
+    }
+
+    [Fact]
+    public void Build_FoundAncestor_SchedulesNoFetch()
+    {
+        // A resolved ancestor covers the child: no fetch is scheduled
+        using var parent = new RenderedTile(Parent);
+        using var child = new RenderedTile(Child) { GeometryFromAncestors = true };
+        var cache = new Dictionary<TileIndex, IRenderedTile>
+        {
+            [new TileIndex(Parent.X, Parent.Y, Parent.Zoom)] = parent,
+        };
+        var tiles = new List<TileInView> { new(ToTileInfo(Child), child) };
+
+        var fetched = new List<TileInfo>();
+        using (var plan = OverzoomGeometryPlan.Build(tiles, index =>
+        {
+            if (!cache.TryGetValue(index, out var tile))
+            {
+                return null;
+            }
+
+            tile.AddRef();
+            return tile;
+        }, fetchMissingAncestor: fetched.Add))
+        {
+            Assert.Single(plan.Sources);
+        }
+
+        Assert.Empty(fetched);
     }
 
     [Fact]
@@ -207,6 +276,33 @@ public class OverzoomAncestorGeometryTests : IDisposable
         Assert.Equal(Child.Right, info.Extent.MaxX, 3);
         Assert.Equal(Child.Bottom, info.Extent.MinY, 3);
         Assert.Equal(Child.Top, info.Extent.MaxY, 3);
+    }
+
+    [Fact]
+    public void Cache_Touch_KeepsTouchedTileFromEviction()
+    {
+        // The recency touch of the geometry plan: without it the cache only
+        // changes its order on Add and the resolved ancestors (added before
+        // their children) would always be evicted first under cache pressure
+        using var cache = new RenderedTileCache(1, 2);
+        using var first = new RenderedTile(Parent);
+        using var second = new RenderedTile(Child);
+        using var third = new RenderedTile(new Tile(Child.X + 1, Child.Y, Child.Zoom));
+
+        var firstIndex = new TileIndex(Parent.X, Parent.Y, Parent.Zoom);
+        var secondIndex = new TileIndex(Child.X, Child.Y, Child.Zoom);
+        var thirdIndex = new TileIndex(Child.X + 1, Child.Y, Child.Zoom);
+
+        cache.Add(firstIndex, first);
+        cache.Add(secondIndex, second);
+        cache.Touch(firstIndex);
+        cache.Add(thirdIndex, third);
+
+        // second was the least recently used tile and is evicted, the
+        // touched first survives
+        Assert.Null(cache.Find(secondIndex));
+        using var found = cache.Find(firstIndex);
+        Assert.NotNull(found);
     }
 
     [Fact]

@@ -180,6 +180,9 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// <inheritdoc />
     public IRenderedTile? FindRenderedTile(TileIndex index) => _cache.Find(index);
 
+    /// <inheritdoc />
+    public void TouchRenderedTile(TileIndex index) => _cache.Touch(index);
+
     /// <summary>
     /// Makes sure the rendered tile of the given overzoom ancestor exists in
     /// the tile cache (called by the <see cref="Renderer"/> before it skips

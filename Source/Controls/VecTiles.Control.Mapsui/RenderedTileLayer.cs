@@ -14,6 +14,8 @@ using VecTiles.Common.Primitives;
 using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Renderers.Skia;
 using VecTiles.Renderers.Skia.Primitives;
+using MapsuiLogger = Mapsui.Logging.Logger;
+using LogLevel = Mapsui.Logging.LogLevel;
 
 namespace VecTiles.Controls.Mapsui;
 
@@ -230,6 +232,56 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
                 Interlocked.Exchange(ref _arrivalRepaintScheduled, 0);
             }
         });
+    }
+
+    // Ancestor fetches currently in flight, so a missing ancestor is fetched
+    // once while the frames that miss it keep arriving
+    private readonly object _ancestorFetchSync = new();
+    private readonly HashSet<TileIndex> _pendingAncestorFetches = new();
+
+    /// <summary>
+    /// Fetches the rendered tile of the given ancestor position asynchronously
+    /// (deduplicated while in flight) and repaints when it arrived. Called by
+    /// the drawing when the geometry plan of an overzoom child finds no cached
+    /// ancestor: the child tile itself is still cached and would otherwise draw
+    /// no fill/line geometry until it is refetched. Fetching the parent tile
+    /// renders it through the tile source, which re-ensures the rendered
+    /// ancestor of the child (see Renderer's ancestor hook).
+    /// </summary>
+    internal void ScheduleAncestorFetch(TileInfo ancestorInfo)
+    {
+        lock (_ancestorFetchSync)
+        {
+            if (!_pendingAncestorFetches.Add(ancestorInfo.Index))
+            {
+                return;
+            }
+        }
+
+        _ = FetchAncestorAsync(ancestorInfo);
+    }
+
+    private async Task FetchAncestorAsync(TileInfo ancestorInfo)
+    {
+        try
+        {
+            await TileSource.GetTileAsync(ancestorInfo).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            // A failing ancestor fetch stays missing; the next plan miss
+            // schedules it again (the map keeps drawing without the geometry)
+            MapsuiLogger.Log(LogLevel.Error, $"Ancestor tile {ancestorInfo.Index.Level}/{ancestorInfo.Index.Col}/{ancestorInfo.Index.Row} could not be fetched: {exception.Message}");
+        }
+        finally
+        {
+            lock (_ancestorFetchSync)
+            {
+                _pendingAncestorFetches.Remove(ancestorInfo.Index);
+            }
+
+            ScheduleArrivalRepaint();
+        }
     }
 
     /// <summary>

@@ -46,9 +46,18 @@ internal sealed class OverzoomGeometryPlan : IDisposable
     /// <summary>
     /// Builds the plan for the given screen tiles. <paramref name="findRenderedTile"/>
     /// peeks the tile cache of the tile source without rendering on a miss.
+    /// <paramref name="touchRenderedTile"/> marks a resolved ancestor as most
+    /// recently used, so the drawing keeps it from being evicted while its
+    /// children are visible. <paramref name="fetchMissingAncestor"/> is called
+    /// for a child whose whole ancestor chain is uncached: the layer fetches
+    /// the tile asynchronously (its render re-ensures the rendered ancestor)
+    /// and repaints when it arrives, so the geometry comes back instead of
+    /// staying empty until the child tile itself is refetched.
     /// </summary>
     public static OverzoomGeometryPlan Build(IReadOnlyList<TileInView> tiles,
-        Func<TileIndex, IRenderedTile?> findRenderedTile)
+        Func<TileIndex, IRenderedTile?> findRenderedTile,
+        Action<TileIndex>? touchRenderedTile = null,
+        Action<TileInfo>? fetchMissingAncestor = null)
     {
         var plan = new OverzoomGeometryPlan();
         var sources = new Dictionary<TileIndex, GeometryDrawSource>();
@@ -62,12 +71,17 @@ internal sealed class OverzoomGeometryPlan : IDisposable
                 continue;
             }
 
-            var source = plan.ResolveAncestor(tileInView, findRenderedTile);
+            var source = plan.ResolveAncestor(tileInView, findRenderedTile, touchRenderedTile);
             if (source == null)
             {
-                // No cached ancestor with geometry: the areas of this child
-                // that no other source covers stay empty (the child itself
-                // only carries symbols, background and fallback geometry)
+                // No cached ancestor with geometry: schedule the async fetch
+                // of the parent tile (the areas of this child that no other
+                // source covers stay empty until the fetch arrived)
+                if (tileInView.Info.Index.Level > 0)
+                {
+                    fetchMissingAncestor?.Invoke(GetAncestorTileInfo(tileInView.Info, tileInView.Info.Index.Level - 1));
+                }
+
                 continue;
             }
 
@@ -90,7 +104,7 @@ internal sealed class OverzoomGeometryPlan : IDisposable
     /// child area).
     /// </summary>
     private GeometryDrawSource? ResolveAncestor(TileInView tileInView,
-        Func<TileIndex, IRenderedTile?> findRenderedTile)
+        Func<TileIndex, IRenderedTile?> findRenderedTile, Action<TileIndex>? touchRenderedTile)
     {
         var level = tileInView.Info.Index.Level;
         var col = tileInView.Info.Index.Col;
@@ -113,6 +127,12 @@ internal sealed class OverzoomGeometryPlan : IDisposable
                 candidate.Release();
                 continue;
             }
+
+            // The ancestor is drawn for its visible children: touch its
+            // recency, so the cache does not evict it while it is needed
+            // (the recency would otherwise only change on Add and ancestors
+            // would always be the first tiles evicted under cache pressure)
+            touchRenderedTile?.Invoke(index);
 
             // The plan owns the cache reference for the lifetime of the draw
             _referencedTiles.Add(candidate);

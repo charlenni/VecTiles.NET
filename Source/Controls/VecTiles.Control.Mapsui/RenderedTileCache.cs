@@ -56,6 +56,25 @@ internal sealed class RenderedTileCache : IDisposable
     }
 
     /// <summary>
+    /// Moves the tile for the index to the most recent position, so it is
+    /// evicted last. Without a touch the recency would only change on Add
+    /// and tiles that are drawn continuously (e.g. the rendered ancestor of
+    /// visible overzoom children) would still be the first evicted. No-op
+    /// when the index is not cached.
+    /// </summary>
+    public void Touch(TileIndex index)
+    {
+        lock (_syncRoot)
+        {
+            if (_tiles.TryGetValue(index, out var node))
+            {
+                _lru.Remove(node);
+                _lru.AddFirst(node);
+            }
+        }
+    }
+
+    /// <summary>
     /// Adds (or replaces) the tile for the index and evicts the least
     /// recently used tiles down to the minimum count.
     /// </summary>

@@ -233,6 +233,9 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
     public IRenderedTile? FindRenderedTile(TileIndex index) => _cache.Find(index);
 
     /// <inheritdoc />
+    public void TouchRenderedTile(TileIndex index) => _cache.Touch(index);
+
+    /// <inheritdoc />
     public void Dispose()
     {
         _mapsforgeDataSource?.Dispose();

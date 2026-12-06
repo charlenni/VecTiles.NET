@@ -318,13 +318,13 @@ public partial class MainView : UserControl
     private void ButtonZoom_Click(object? sender, RoutedEventArgs e)
     {
         MapControl.Map.Performance.Clear();
-        if (MapControl.Map.Navigator.Viewport.Resolution > 18.ToResolution())
+        if (MapControl.Map.Navigator.Viewport.Resolution > 19.ToResolution())
         {
-            MapControl.Map.Navigator.ZoomTo((18.9).ToResolution(), 5000);
+            MapControl.Map.Navigator.ZoomTo(19.ToResolution(), 5000);
         }
         else
         {
-            MapControl.Map.Navigator.ZoomTo((14.1).ToResolution(), 5000);
+            MapControl.Map.Navigator.ZoomTo(14.ToResolution(), 5000);
         }
     }
 }

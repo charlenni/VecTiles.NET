@@ -8,70 +8,134 @@ namespace VecTiles.Renderers.Skia.Primitives.Vertices;
 /// <summary>
 /// Accumulates vertex positions and UVs and builds vertex buffers for them.
 /// Fill and line tessellation append their geometry here.
+/// The vertices are held in arrays rented from the <see cref="VertexPointPool"/>;
+/// <see cref="TakeGeometry"/> hands the arrays over WITHOUT copying (ownership
+/// transfer) and the built buffers return them to the pool once their native
+/// storage has received a copy (see VertexBuffer / MeshBuffer). The
+/// tessellation therefore allocates no per-tile heap garbage once the pool is
+/// warm -- provided the builder was pre-sized to the expected vertex count
+/// (the render factories size the builders from the point count of the
+/// features, like the line tessellation already did).
 /// </summary>
-public class VertexBuilder
+public class VertexBuilder : IVertexSink
 {
-    /// <summary>
-    /// Vertex positions as a list of SKPoint.
-    /// </summary>
-    private readonly List<SKPoint> _pos;
+    private SKPoint[] _pos = [];
+    private SKPoint[] _uv = [];
 
     /// <summary>
-    /// UVs as list of SKPoint:
-    /// Lines: u = signed distance to the centerline / maxHalfWidth
-    ///        (square caps bake the box metric max(|lat|, along) into u),
-    ///        v = cumulative arc length along the polyline (dash input).
-    /// Fills: u = x, v = y (world position).
+    /// Number of accumulated vertices; position and UV of a vertex are always
+    /// appended in pairs, so both arrays share this count.
     /// </summary>
-    private readonly List<SKPoint> _uv;
+    private int _count;
 
     /// <summary>
     /// Create an empty vertex builder.
     /// </summary>
     public VertexBuilder()
     {
-        _pos = new();
-        _uv = new();
     }
 
     /// <summary>
-    /// Create a vertex builder with initial capacity for its lists.
+    /// Create a vertex builder with capacity for the given number of vertices.
     /// </summary>
     /// <param name="size">Initial capacity in vertices.</param>
     public VertexBuilder(int size)
     {
-        _pos = new(size);
-        _uv = new(size);
+        EnsureCapacity(size);
     }
 
     /// <summary>
-    /// Ensures, that internal lists have enough space
+    /// Ensures, that the internal arrays have space for the given number of
+    /// vertices, without discarding the vertices accumulated so far.
     /// </summary>
     /// <param name="vertices">Number of maximal space</param>
     /// <returns>Current VertexBuilder</returns>
     public VertexBuilder EnsureCapacity(int vertices)
     {
-        _pos.EnsureCapacity(vertices);
-        _uv.EnsureCapacity(vertices);
+        if (vertices > _pos.Length)
+        {
+            SetCapacity(Math.Max(vertices, _count));
+        }
+
         return this;
     }
-    
+
+    /// <inheritdoc />
+    public void Add(SKPoint pos, SKPoint uv)
+    {
+        if (_count == _pos.Length)
+        {
+            SetCapacity(Math.Max(4, _pos.Length * 2));
+        }
+
+        _pos[_count] = pos;
+        _uv[_count] = uv;
+        _count++;
+    }
+
     /// <summary>
-    /// Hands out the accumulated geometry and clears the builder for reuse.
-    /// The native buffer (SKVertices or SKMesh) is built from it by the
-    /// vertex pipeline implementation (see IVertexPipeline); the Vertices
-    /// project also offers this as a Build() extension method.
+    /// Hands out the accumulated geometry and empties the builder. The arrays
+    /// are handed over WITHOUT copying (ownership transfer): the receiver must
+    /// return them to the <see cref="VertexPointPool"/> after copying the data
+    /// to its native storage and must neither modify nor retain them. When the
+    /// capacity exceeds the vertex count, exact-sized arrays are copied out
+    /// and the oversized arrays go back to the pool. An empty builder keeps
+    /// its capacity and yields the empty arrays.
     /// </summary>
     /// <returns>The vertex positions and UVs accumulated so far.</returns>
     public (SKPoint[] Positions, SKPoint[] UVs) TakeGeometry()
     {
-        var positions = _pos.ToArray();
-        var uvs = _uv.ToArray();
-        _pos.Clear();
-        _uv.Clear();
+        if (_count == 0)
+        {
+            return ([], []);
+        }
+
+        SKPoint[] positions;
+        SKPoint[] uvs;
+        if (_count == _pos.Length)
+        {
+            positions = _pos;
+            uvs = _uv;
+        }
+        else
+        {
+            positions = VertexPointPool.Rent(_count);
+            uvs = VertexPointPool.Rent(_count);
+            Array.Copy(_pos, positions, _count);
+            Array.Copy(_uv, uvs, _count);
+            VertexPointPool.Return(_pos);
+            VertexPointPool.Return(_uv);
+        }
+
+        _pos = [];
+        _uv = [];
+        _count = 0;
         return (positions, uvs);
     }
-    
+
+    /// <summary>
+    /// Replaces the arrays with arrays of the given capacity (rented from the
+    /// pool, exact length) and carries the accumulated vertices over.
+    /// </summary>
+    private void SetCapacity(int capacity)
+    {
+        var oldPos = _pos;
+        var oldUv = _uv;
+        _pos = VertexPointPool.Rent(capacity);
+        _uv = VertexPointPool.Rent(capacity);
+        if (_count > 0)
+        {
+            Array.Copy(oldPos, _pos, _count);
+            Array.Copy(oldUv, _uv, _count);
+        }
+
+        if (oldPos.Length > 0)
+        {
+            VertexPointPool.Return(oldPos);
+            VertexPointPool.Return(oldUv);
+        }
+    }
+
     // --------------------------------------------------------------------
     //  Lines
     // --------------------------------------------------------------------
@@ -118,7 +182,7 @@ public class VertexBuilder
             var pts = Tessellation.CompactToPoints(line);
             if (pts.Length < 2) continue;
             Tessellation.TessellatePolyline(pts, maxHalfWidth, startCap, endCap,
-                join, miterLimit, _pos, _uv, roundLimit: roundLimit);
+                join, miterLimit, this, roundLimit: roundLimit);
         }
     }
 
@@ -144,7 +208,7 @@ public class VertexBuilder
         Coordinate[] outer,
         IReadOnlyList<Coordinate[]>? holes = null)
     {
-        Tessellation.TessellatePolygon(outer, holes, worldUvs: true, _pos, _uv);
+        Tessellation.TessellatePolygon(outer, holes, worldUvs: true, this);
     }
 
     // --------------------------------------------------------------------
@@ -154,7 +218,7 @@ public class VertexBuilder
     /// Tessellates CLOSED polygons (rings) as strokes. Every vertex gets a
     /// join -- including the closing seam between the last and the first
     /// segment. Caps are not applicable and therefore ignored.
-    /// 
+    ///
     /// Implementation note: this simply appends the first point once at the
     /// end and runs the regular pipeline with caps disabled. The join at the
     /// duplicated seam point then sees the normal of the LAST segment (back
@@ -165,9 +229,9 @@ public class VertexBuilder
     /// the closing edge from the last point back to the first is implied).</param>
     /// <param name="maxHalfWidth">Maximum width for creating vertices</param>
     /// <param name="join">Type of join between lines</param>
-    /// <param name="miterLimit">Miter limit for miter joins</param>
+    /// <param name="miterLimit">Limit for miter joins</param>
     /// <param name="roundLimit">
-    ///   Maximum miter ratio up to which round joins are converted to miter
+    ///   Maximum miter ratio up to which ROUND joins are converted to miter
     ///   joins at shallow angles (positive infinity disables the conversion).
     /// </param>
     public void AddOutline(
@@ -215,7 +279,7 @@ public class VertexBuilder
 
             Tessellation.TessellatePolyline(closed, maxHalfWidth,
                 StrokeCap.Butt, StrokeCap.Butt, // no caps on rings
-                join, miterLimit, _pos, _uv, true, roundLimit);
+                join, miterLimit, this, true, roundLimit);
         }
     }
 }

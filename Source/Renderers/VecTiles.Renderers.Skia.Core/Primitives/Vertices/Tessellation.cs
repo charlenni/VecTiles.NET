@@ -65,6 +65,23 @@ public static class Tessellation
         IReadOnlyList<Coordinate[]>? holes, bool worldUvs,
         List<SKPoint> pos, List<SKPoint> uv)
     {
+        TessellatePolygon(outer, holes, worldUvs, new ListSink(pos, uv));
+    }
+
+    /// <summary>
+    /// Triangulates a filled polygon (outer ring first, then holes) and
+    /// appends the triangle vertices to the given sink.
+    /// </summary>
+    /// <param name="outer">Coordinates of the outer ring.</param>
+    /// <param name="holes">Hole rings, or null.</param>
+    /// <param name="worldUvs">When true, UVs carry the world position (u = x, v = y) for textured fills; otherwise UVs are left at zero for solid fills.</param>
+    /// <param name="vertices">Sink the tessellated vertices are appended to.</param>
+    // --------------------------------------------------------------------
+    public static void TessellatePolygon(
+        Coordinate[] outer,
+        IReadOnlyList<Coordinate[]>? holes, bool worldUvs,
+        IVertexSink vertices)
+    {
         // Collect all rings into one flat coordinate list:
         // outer ring first, then all hole rings back to back.
         
@@ -122,15 +139,13 @@ public static class Tessellation
                     {
                         // World position AS texture coordinate; the texture
                         // shader does the atlas mapping (see PolygonRenderer).
-                        pos.Add(new SKPoint(x, y));
-                        uv.Add(new SKPoint(x, y));
+                        vertices.Add(new SKPoint(x, y), new SKPoint(x, y));
                     }
                     else
                     {
                         // u = 0: solid fill in the LINE pipeline
                         // (dist = 0 -> coverage = 1; v = 0 -> no dash cut).
-                        pos.Add(new SKPoint(x, y));
-                        uv.Add(new SKPoint(0f, 0f));
+                        vertices.Add(new SKPoint(x, y), new SKPoint(0f, 0f));
                     }
                 }
             }
@@ -170,6 +185,17 @@ public static class Tessellation
         List<SKPoint> pos, List<SKPoint> uv, bool closedRing = false,
         float roundLimit = float.PositiveInfinity)
     {
+        TessellatePolyline(pts, hw, startCap, endCap,
+            join, miterLimit, new ListSink(pos, uv), closedRing, roundLimit);
+    }
+
+    public static void TessellatePolyline(
+        PointF[] pts, float hw,
+        StrokeCap startCap, StrokeCap endCap,
+        StrokeJoin join, float miterLimit,
+        IVertexSink vertices, bool closedRing = false,
+        float roundLimit = float.PositiveInfinity)
+    {
         // Shorter inputs emit no geometry (the callers skip them before);
         // the rented arrays below require at least one segment
         if (pts.Length < 2) return;
@@ -181,7 +207,7 @@ public static class Tessellation
         try
         {
             TessellatePolylineCore(pts, hw, startCap, endCap,
-                join, miterLimit, normals, cumLen, pos, uv, closedRing, roundLimit);
+                join, miterLimit, normals, cumLen, vertices, closedRing, roundLimit);
         }
         finally
         {
@@ -200,7 +226,7 @@ public static class Tessellation
         StrokeCap startCap, StrokeCap endCap,
         StrokeJoin join, float miterLimit,
         PointF[] normals, float[] cumLen,
-        List<SKPoint> pos, List<SKPoint> uv, bool closedRing,
+        IVertexSink vertices, bool closedRing,
         float roundLimit)
     {
         int pointCount = pts.Length;
@@ -397,7 +423,7 @@ public static class Tessellation
                 AddDistanceTri(
                     cycle[0].P, cycle[0].U, cycle[k].P, cycle[k].U,
                     cycle[k + 1].P, cycle[k + 1].U,
-                    cycle[0].V, cycle[k].V, cycle[k + 1].V, pos, uv);
+                    cycle[0].V, cycle[k].V, cycle[k + 1].V, vertices);
         }
         
         // --- 3. Joins at interior points (OUTER side of the corner) ---
@@ -422,7 +448,7 @@ public static class Tessellation
         for (int i = 1; i < pointCount - 1; i++)
         {
             AddJoin(pts[i], normals[i - 1], normals[i], cumLen[i],
-                hw, join, miterLimit, roundLimit, pos, uv);
+                hw, join, miterLimit, roundLimit, vertices);
         }
 
         // --- 3b. Seam join for CLOSED rings ---------------------------
@@ -436,7 +462,7 @@ public static class Tessellation
         if (closedRing && pointCount >= 3)
         {
             AddJoin(pts[0], normals[pointCount - 2], normals[0], 0f,
-                hw, join, miterLimit, roundLimit, pos, uv);
+                hw, join, miterLimit, roundLimit, vertices);
         }
 
         // --- 4. End caps ----------------------------------------------
@@ -448,9 +474,9 @@ public static class Tessellation
             var startOutward = new PointF(pts[0].X - pts[1].X,
                                           pts[0].Y - pts[1].Y);
             if (startCap == StrokeCap.Square)
-                AddCapSquare(pts[0], startOutward, hw, cumLen[0], pos, uv);
+                AddCapSquare(pts[0], startOutward, hw, cumLen[0], vertices);
             else
-                AddCapRound(pts[0], startOutward, hw, arcLength: cumLen[0], pos, uv);
+                AddCapRound(pts[0], startOutward, hw, arcLength: cumLen[0], vertices);
         }
 
         if (endCap == StrokeCap.Butt) return;
@@ -458,9 +484,9 @@ public static class Tessellation
         var endOutward = new PointF(pts[pointCount - 1].X - pts[pointCount - 2].X,
                                     pts[pointCount - 1].Y - pts[pointCount - 2].Y);
         if (endCap == StrokeCap.Square)
-            AddCapSquare(pts[pointCount - 1], endOutward, hw, cumLen[pointCount - 1], pos, uv);
+            AddCapSquare(pts[pointCount - 1], endOutward, hw, cumLen[pointCount - 1], vertices);
         else
-            AddCapRound(pts[pointCount - 1], endOutward, hw, arcLength: cumLen[pointCount - 1], pos, uv);
+            AddCapRound(pts[pointCount - 1], endOutward, hw, arcLength: cumLen[pointCount - 1], vertices);
     }
 
     /// <summary>
@@ -621,7 +647,7 @@ public static class Tessellation
     private static void AddJoin(
         PointF corner, PointF prevNormal, PointF nextNormal, float cornerArcLength,
         float hw, StrokeJoin join, float miterLimit, float roundLimit,
-        List<SKPoint> pos, List<SKPoint> uv)
+        IVertexSink vertices)
     {
         float cross = prevNormal.X * nextNormal.Y
                     - prevNormal.Y * nextNormal.X;
@@ -676,8 +702,8 @@ public static class Tessellation
                     // The +eps offsets on v keep every triangle's
                     // position->UV mapping invertible (see the UV note
                     // in the method comment).
-                    AddDistanceTri(corner, 0f, outerPrev, 1f, miterPoint, 1f, cornerArcLength, cornerArcLength, cornerArcLength + UvEps, pos, uv);
-                    AddDistanceTri(corner, 0f, miterPoint, 1f, outerNext, 1f, cornerArcLength, cornerArcLength + UvEps, cornerArcLength + 2 * UvEps, pos, uv);
+                    AddDistanceTri(corner, 0f, outerPrev, 1f, miterPoint, 1f, cornerArcLength, cornerArcLength, cornerArcLength + UvEps, vertices);
+                    AddDistanceTri(corner, 0f, miterPoint, 1f, outerNext, 1f, cornerArcLength, cornerArcLength + UvEps, cornerArcLength + 2 * UvEps, vertices);
                 }
                 else
                 {
@@ -691,7 +717,7 @@ public static class Tessellation
                 // outerNext gets v + eps: the two outer vertices must not
                 // share IDENTICAL UVs, or the rasterizer drops the whole
                 // triangle (degenerate position->UV mapping).
-                AddDistanceTri(corner, 0f, outerPrev, 1f, outerNext, 1f, cornerArcLength, cornerArcLength, cornerArcLength + UvEps, pos, uv);
+                AddDistanceTri(corner, 0f, outerPrev, 1f, outerNext, 1f, cornerArcLength, cornerArcLength, cornerArcLength + UvEps, vertices);
                 break;
 
             default:    // SKStrokeJoin.Round
@@ -729,7 +755,7 @@ public static class Tessellation
                     // gets two DISTINCT arc-vertex UVs, otherwise the
                     // rasterizer drops it (degenerate position->UV map).
                     float arcV = cornerArcLength + s * UvEps;
-                    AddDistanceTri(corner, 0f, lastArc, 1f, arcPoint, 1f, cornerArcLength, lastV, arcV, pos, uv);
+                    AddDistanceTri(corner, 0f, lastArc, 1f, arcPoint, 1f, cornerArcLength, lastV, arcV, vertices);
                     lastArc = arcPoint;
                     lastV = arcV;
                 }
@@ -746,12 +772,12 @@ public static class Tessellation
     /// (antialiasing) at the outer edge.
     /// </summary>
     private static void AddTri(PointF p0, PointF p1, PointF p2,
-        List<SKPoint> pos, List<SKPoint> uv,
+        IVertexSink vertices,
         float u0, float u1, float u2, float v)
     {
-        AddVertex(p0, u0, v, pos, uv);
-        AddVertex(p1, u1, v, pos, uv);
-        AddVertex(p2, u2, v, pos, uv);
+        AddVertex(p0, u0, v, vertices);
+        AddVertex(p1, u1, v, vertices);
+        AddVertex(p2, u2, v, vertices);
     }
 
     /// <summary>
@@ -761,20 +787,19 @@ public static class Tessellation
     private static void AddDistanceTri(
         PointF a, float uA, PointF b, float uB, PointF c, float uC,
         float vA, float vB, float vC,
-        List<SKPoint> pos, List<SKPoint> uv)
+        IVertexSink vertices)
     {
-        AddVertex(a, uA, vA, pos, uv);
-        AddVertex(b, uB, vB, pos, uv);
-        AddVertex(c, uC, vC, pos, uv);
+        AddVertex(a, uA, vA, vertices);
+        AddVertex(b, uB, vB, vertices);
+        AddVertex(c, uC, vC, vertices);
     }
 
     private static void AddVertex(PointF p, float u, float v,
-        List<SKPoint> pos, List<SKPoint> uv)
+        IVertexSink vertices)
     {
-        pos.Add(new SKPoint(p.X, p.Y));
         // v = cumulative arc length along the polyline (>= 0 everywhere);
         // the shader evaluates the dash pattern from it.
-        uv.Add(new SKPoint(u, v));
+        vertices.Add(new SKPoint(p.X, p.Y), new SKPoint(u, v));
     }
 
     // --------------------------------------------------------------------
@@ -792,7 +817,7 @@ public static class Tessellation
     // --------------------------------------------------------------------
     private static void AddCapSquare(
         PointF center, PointF direction, float hw, float arcLength,
-        List<SKPoint> pos, List<SKPoint> uv)
+        IVertexSink vertices)
     {
         PointF outwardDir = Normalize(direction);          // pointing OUTWARD
         PointF ortho = new PointF(-outwardDir.Y, outwardDir.X);
@@ -812,11 +837,11 @@ public static class Tessellation
         // PERPENDICULAR to the line -- capLeft/capRight sit on the TIP
         // edge (along = hw -> v = vTip), NOT at the base!
         // Left half: metric = |lateral| (below the |x| == y crease)
-        AddDistanceTri(baseCenter, 0f, baseLeft, -1f, capLeft, -1f, arcLength, arcLength, vTip, pos, uv);
-        AddDistanceTri(baseCenter, 0f, capLeft, -1f, capMid, -1f, arcLength, vTip, vTip, pos, uv);
+        AddDistanceTri(baseCenter, 0f, baseLeft, -1f, capLeft, -1f, arcLength, arcLength, vTip, vertices);
+        AddDistanceTri(baseCenter, 0f, capLeft, -1f, capMid, -1f, arcLength, vTip, vTip, vertices);
         // Right half: metric = |lateral| as well (mirrored crease)
-        AddDistanceTri(baseCenter, 0f, capMid, 1f, capRight, 1f, arcLength, vTip, vTip, pos, uv);
-        AddDistanceTri(baseCenter, 0f, capRight, 1f, baseRight, 1f, arcLength, vTip, arcLength, pos, uv);
+        AddDistanceTri(baseCenter, 0f, capMid, 1f, capRight, 1f, arcLength, vTip, vTip, vertices);
+        AddDistanceTri(baseCenter, 0f, capRight, 1f, baseRight, 1f, arcLength, vTip, arcLength, vertices);
     }
 
     /// <summary>
@@ -858,7 +883,7 @@ public static class Tessellation
     // --------------------------------------------------------------------
     private static void AddCapRound(
         PointF endPoint, PointF outwardDirection, float hw, float arcLength,
-        List<SKPoint> pos, List<SKPoint> uv)
+        IVertexSink vertices)
     {
         PointF outward = Scale(Normalize(outwardDirection), hw);
         PointF side = new PointF(-outward.Y, outward.X);   // one outer edge
@@ -883,7 +908,7 @@ public static class Tessellation
             float nextV = arcLength + hw * sin;
 
             AddDistanceTri(endPoint, 0f, lastPt, 1f, nextPt, 1f,
-                           arcLength, lastV, nextV, pos, uv);
+                           arcLength, lastV, nextV, vertices);
             lastPt = nextPt;
             lastV = nextV;
         }
@@ -1121,3 +1146,15 @@ public static class PolygonTriangulator
 //         0.5 px inside the first dash -> coverage 1 -> solid, even when
 //         drawn with dashOn > 0. No special handling needed.
 // ============================================================================
+/// <summary>
+/// Adapter of the List-based tessellation API: forwards the vertex pairs to
+/// the two lists.
+/// </summary>
+internal sealed class ListSink(List<SKPoint> positions, List<SKPoint> uvs) : IVertexSink
+{
+    public void Add(SKPoint pos, SKPoint uv)
+    {
+        positions.Add(pos);
+        uvs.Add(uv);
+    }
+}

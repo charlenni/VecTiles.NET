@@ -20,6 +20,11 @@ public sealed class VertexBuffer : IDisposable
     /// <param name="points">Points to use for the vertices. Always 3 points for one triangle</param>
     /// <param name="texs">Tex coordinates for texture</param>
     /// <param name="colors">Colors to use</param>
+    /// <remarks>
+    /// The constructor takes ownership of the arrays: after the copy into the
+    /// native vertices they are returned to the vertex pool (see
+    /// <see cref="VertexBuilder.TakeGeometry"/>) and must not be used anymore.
+    /// </remarks>
     /// <exception cref="ArgumentException">Throws an exception if length of arrays is different</exception>
     public VertexBuffer(SKPoint[] points, SKPoint[] texs, SKColor[]? colors = null)
     {
@@ -34,6 +39,14 @@ public sealed class VertexBuffer : IDisposable
         _vertices = points.Length == 0
             ? null
             : SKVertices.CreateCopy(SKVertexMode.Triangles, points, texs, colors);
+
+        // The native vertices own a copy of the data; the pooled arrays go
+        // back for the next tile (see VertexBuilder.TakeGeometry)
+        if (points.Length > 0)
+        {
+            VertexPointPool.Return(points);
+            VertexPointPool.Return(texs);
+        }
     }
 
     private SKVertices? _vertices;

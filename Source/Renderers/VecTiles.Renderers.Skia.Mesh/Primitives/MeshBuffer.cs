@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using SkiaSharp;
+using VecTiles.Renderers.Skia.Primitives.Vertices;
 
 namespace VecTiles.Renderers.Skia.Mesh.Primitives;
 
@@ -65,6 +66,11 @@ public sealed class MeshBuffer : IDisposable
     /// <param name="positions">Vertex positions, one per vertex.</param>
     /// <param name="uvs">UV coordinates, one per vertex.</param>
     /// <returns>A new MeshBuffer; must be disposed by the owner.</returns>
+    /// <remarks>
+    /// The method takes ownership of the arrays: after the interleaving they
+    /// are returned to the vertex pool (see
+    /// <see cref="VertexBuilder.TakeGeometry"/>) and must not be used anymore.
+    /// </remarks>
     /// <exception cref="ArgumentException">Throws an exception if length of arrays is different</exception>
     public static MeshBuffer Build(SKPoint[] positions, SKPoint[] uvs)
     {
@@ -98,6 +104,11 @@ public sealed class MeshBuffer : IDisposable
         }
 
         var buffer = SKMeshVertexBuffer.Create(MemoryMarshal.AsBytes(floats.AsSpan()));
+
+        // The native buffer owns a copy of the data; the pooled arrays go
+        // back for the next tile (see VertexBuilder.TakeGeometry)
+        VertexPointPool.Return(positions);
+        VertexPointPool.Return(uvs);
 
         // The vertex program is a passthrough, so the geometry bounds are the
         // position bounds; inflate them to safely contain the antialiased

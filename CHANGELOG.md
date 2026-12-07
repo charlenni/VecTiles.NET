@@ -93,6 +93,20 @@ Versions correspond to the Git tags of the same name.
 
 ### Changed
 
+- The vertex build path no longer produces transient garbage per tile:
+  `RenderFactory` pre-sizes fill, outline and line `VertexBuilder`s from the
+  feature point counts, `VertexBuilder` manages its point/UV arrays directly
+  (no `List` doubling and no `ToArray` copy) and hands them to the
+  tessellation through the new `IVertexSink` interface, and the finished
+  arrays flow by ownership from the builder through `SKVertices.CreateCopy`
+  and `SKMeshVertexBuffer.Create` into the new thread-safe
+  `VertexPointPool` (exact-length keyed, 64 MB budget), which re-rents them
+  for the next tile. Cold-start tessellation allocations drop by ~15 % and
+  the peak frame by ~73 %; in steady state (repeated tile sizes) the
+  tessellation allocations amortize to zero. The list-based
+  `TessellatePolygon`/`TessellatePolyline` overloads remain for existing
+  callers.
+
 - Split `VecTiles.Renderers.Skia` into three assemblies that all ship in the
   `VecTiles.Skia` package: `VecTiles.Renderers.Skia.Core` (symbol/text/icon
   rendering, tessellation, layer renderers and the `RenderFactory`),

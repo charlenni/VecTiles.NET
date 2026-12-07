@@ -99,7 +99,17 @@ public class RenderFactory : IRenderFactory
             foreach (var (groupPaint, group) in GroupFeaturesByPaint(features!, f =>
                          paint.SnapshotFor(context.WithFeature(f))))
             {
-                var groupFillBuilder = new VertexBuilder();
+                // Pre-size the builders from the point count like the line
+                // tessellation: the vertex count of the tessellated geometry
+                // is proportional to it, so the builders grow without the
+                // doubling garbage of an undersized array
+                var groupNumOfPoints = 0;
+                foreach (var feature in group)
+                {
+                    groupNumOfPoints += feature.Geometry.NumPoints;
+                }
+
+                var groupFillBuilder = new VertexBuilder(groupNumOfPoints * 3);
                 foreach (var feature in group)
                 {
                     feature.ToVertices(groupFillBuilder, groupPaint.StrokeJoin);
@@ -107,7 +117,7 @@ public class RenderFactory : IRenderFactory
 
                 if (groupPaint.IsAntialias && groupPaint.OutlineColor != groupPaint.Color)
                 {
-                    var groupOutlineBuilder = new VertexBuilder();
+                    var groupOutlineBuilder = new VertexBuilder(groupNumOfPoints * 3);
                     foreach (var feature in group)
                     {
                         feature.ToVertices(groupOutlineBuilder, groupPaint.GetMaxStrokeWidth(context), groupPaint.StrokeJoin,
@@ -125,8 +135,18 @@ public class RenderFactory : IRenderFactory
             return new CompositeLayerRenderer(renderers);
         }
 
-        var fillBuilder = new VertexBuilder();
-        var outlineBuilder = new VertexBuilder();
+        // Pre-size the builders from the point count like the line
+        // tessellation: the vertex count of the tessellated geometry is
+        // proportional to it, so the builders grow without the doubling
+        // garbage of an undersized array
+        var numOfPoints = 0;
+        foreach (var feature in features!)
+        {
+            numOfPoints += feature.Geometry.NumPoints;
+        }
+
+        var fillBuilder = new VertexBuilder(numOfPoints * 3);
+        var outlineBuilder = new VertexBuilder(numOfPoints * 3);
 
         // Create vertices for features that belong to a fill style (only fill area)
         foreach (var feature in features!)

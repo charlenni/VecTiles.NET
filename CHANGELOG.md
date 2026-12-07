@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions correspond to the Git tags of the same name.
 
-## [Unreleased]
+## [0.6.0] – 2026-12-07
 
 ### Added
 
@@ -177,6 +177,27 @@ Versions correspond to the Git tags of the same name.
   (the reported disappearing streets right after an animated zoom-in). Every
   arrival now bumps a content version the renderer folds into the frame key,
   so the next draw rasterizes a fresh frame.
+
+- Labels along lines drew their halo per character: `DrawTextOnPath` drew for
+  every character the halo first and the fill second, so over the whole label
+  the order was halo('I'), fill('I'), halo('m'), fill('m'), … — the halo of a
+  later character was painted over the fills of the earlier ones and covered
+  them (reported with the wide halo of the "Im Bau" road label in tile
+  14/8589/5548 of basemap.de bm_web_col, where single letters disappeared
+  under the halo of their neighbors). Each paint now draws the whole run of
+  characters before the next paint starts — all halos first, then all fills,
+  like MapLibre draws a label — so a wide halo can no longer cover the letters
+  of its own label.
+
+- Repeated line labels (labels placed at multiple anchors via `text-spacing`)
+  could overlap their own halo: the minimum gap of `spacing / 4` between the
+  edges of adjacent labels (MapLibre's widening for long labels) did not
+  account for the halo, which is painted with the whole later label over the
+  earlier one and reaches `text-halo-width` beyond the glyphs into the gap.
+  The widened spacing now also guarantees one halo width between adjacent
+  parts (not one per side: the halos of adjacent labels share the gap; for a
+  Mapsforge stroke-width halo, half its width counts, see the halo doubling of
+  the text renderers).
 
 ## [0.5.1] – 2026-12-04
 

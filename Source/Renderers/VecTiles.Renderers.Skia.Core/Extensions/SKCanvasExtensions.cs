@@ -19,8 +19,12 @@ public static class SkiaTextPathExtensions
     /// <param name="startOffset">Distance along the path where the text starts.</param>
     /// <param name="offsetFromPath">Distance between the path and the top of the characters.</param>
     /// <param name="font">Font used to measure and shape the characters.</param>
-    /// <param name="paints">Paints used to draw each character, in drawing order
-    /// (e.g. halo paint first, fill paint last).</param>
+    /// <param name="paints">Paints used to draw the text, in drawing order
+    /// (e.g. halo paint first, fill paint last). Each paint draws the whole
+    /// run of characters before the next paint starts, so the halo of a later
+    /// character never covers the fill of an earlier one (a per character
+    /// order would let a wide halo of one character overpaint the fills of
+    /// its neighbors).</param>
     public static void DrawTextOnPath(
             this SKCanvas canvas,
             string text,
@@ -40,6 +44,10 @@ public static class SkiaTextPathExtensions
         float pathLength = measure.Length;
         float distance = startOffset;
 
+        // The drawable characters with their transforms, collected once and
+        // reused by every paint pass
+        var characters = new List<(string Text, float Width, SKPoint Position, float Angle)>(text.Length);
+
         foreach (char c in text)
         {
             string s = c.ToString();
@@ -57,6 +65,16 @@ public static class SkiaTextPathExtensions
             {
                 float angle = (float)Math.Atan2(tangent.Y, tangent.X);
 
+                characters.Add((s, charWidth, position, angle));
+            }
+
+            distance += charWidth;
+        }
+
+        foreach (var paint in paints)
+        {
+            foreach (var (s, charWidth, position, angle) in characters)
+            {
                 canvas.Save();
 
                 // Position on the path, rotated to the local tangent
@@ -67,15 +85,10 @@ public static class SkiaTextPathExtensions
                 // the vertical center of the character sits at this offset
                 canvas.Translate(0, -offsetFromPath);
 
-                foreach (var paint in paints)
-                {
-                    canvas.DrawText(s, -charWidth / 2f, -font.Metrics.Ascent, font, paint);
-                }
+                canvas.DrawText(s, -charWidth / 2f, -font.Metrics.Ascent, font, paint);
 
                 canvas.Restore();
             }
-
-            distance += charWidth;
         }
     }
 }

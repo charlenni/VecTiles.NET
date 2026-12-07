@@ -614,10 +614,16 @@ public class LineSymbolRenderer : ISymbolRenderer
         var labelLength = GetLabelLength(symbol, context);
 
         // Guarantee a minimum gap of spacing / 4 between the edges of adjacent
-        // labels (MapLibre widens the spacing for long labels)
-        if (spacing - labelLength < spacing / 4f)
+        // labels (MapLibre widens the spacing for long labels). The label is
+        // drawn in parts, and every part paints its halo around its glyphs:
+        // the halo of the next part reaches into the gap and covers the last
+        // letters of the previous one. One halo width is added to the gap —
+        // not one per side, the halos of adjacent parts share the gap.
+        var haloWidth = HaloReach(symbol.TextSymbol, context);
+
+        if (spacing - labelLength < spacing / 4f + haloWidth)
         {
-            spacing = labelLength + spacing / 4f;
+            spacing = labelLength + spacing / 4f + haloWidth;
         }
 
         // MapLibre uses two em of the (max) text size as the fixed extra
@@ -718,6 +724,25 @@ public class LineSymbolRenderer : ISymbolRenderer
             : 0f;
 
         return Math.Max(iconLength, textLength);
+    }
+
+    /// <summary>
+    /// How far the halo of a line label reaches beyond its glyphs in the
+    /// placement space: a MapLibre text-halo-width is the distance of the halo
+    /// to the glyph outline outwards, a Mapsforge stroke-width is painted
+    /// centered over the glyph outline and reaches half its width outwards
+    /// (see the halo doubling in the text renderers). 0 without text or halo.
+    /// </summary>
+    private static float HaloReach(TextLineSymbol? textSymbol, EvaluationContext context)
+    {
+        if (textSymbol?.HaloWidth is null)
+        {
+            return 0f;
+        }
+
+        var styleHaloWidth = textSymbol.HaloWidth.Invoke(context);
+
+        return textSymbol.HaloIsOutsideDistance ? styleHaloWidth : styleHaloWidth / 2f;
     }
 
     /// <summary>

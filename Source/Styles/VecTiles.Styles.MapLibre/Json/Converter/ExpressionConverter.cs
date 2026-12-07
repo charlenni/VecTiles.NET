@@ -13,7 +13,7 @@ namespace VecTiles.Styles.MapLibre.Json.Converter;
 public class ExpressionConverter : JsonConverter<IExpression>
 {
     /// <inheritdoc />
-    public override IExpression Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override IExpression? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         // A missing/undefined filter is valid for all features
         if (reader.TokenType == JsonTokenType.Null)
@@ -53,7 +53,7 @@ public class ExpressionConverter : JsonConverter<IExpression>
         var expression = ExpressionParser.ParseExpression(token, typeof(bool));
 
         if (expression == null)
-            throw new ArgumentException(nameof(filter), new FormatException("Couldn't parse filter: " + token.ToJsonString()));
+            throw new ArgumentException(nameof(filter), new FormatException("Couldn't parse filter: " + token?.ToJsonString()));
 
         return expression;
     }

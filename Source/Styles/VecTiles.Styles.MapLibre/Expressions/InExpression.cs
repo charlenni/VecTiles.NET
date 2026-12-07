@@ -118,7 +118,7 @@ public class InExpression : Expression
         {
             if (_valueSet == null && _numberSet == null)
             {
-                _valueSet = [.. haystackArray.Where(value => value != null && !ExpressionValueHelper.IsNumber(value))];
+                _valueSet = [.. haystackArray.OfType<object>().Where(value => !ExpressionValueHelper.IsNumber(value))];
                 _numberSet = [.. haystackArray.Select(value => ExpressionValueHelper.AsNumber(value)).Where(number => number != null).Cast<double>()];
             }
 

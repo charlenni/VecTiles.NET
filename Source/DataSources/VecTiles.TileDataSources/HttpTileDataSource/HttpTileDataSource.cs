@@ -77,7 +77,7 @@ public class HttpTileDataSource : ITileDataSource
     /// <summary>
     /// Gets or sets the attribution text of the tile source.
     /// </summary>
-    public string Attribution { get; set; }
+    public string Attribution { get; set; } = string.Empty;
 
     /// <inheritdoc/>
     public int MinZoom { get; set; }

@@ -37,7 +37,6 @@ namespace VecTiles.Styles.MapLibre
         private readonly bool _keepUpright;
         private readonly Point _anchor;
         private readonly Point _offset;
-        private readonly float _spacing;
         private readonly Func<EvaluationContext, float[]> _colorFilter;
         private readonly Func<EvaluationContext, float> _opacity;
         private readonly Func<EvaluationContext, Color> _iconColor;
@@ -125,7 +124,7 @@ namespace VecTiles.Styles.MapLibre
 
             var symbol = new IconPointSymbol(tile, id, point, sprite!)
             {
-                Name = (feature?.Attributes?.Exists("name") ?? false) ? (feature?.Attributes?["name"].ToString() ?? string.Empty) : string.Empty,
+                Name = feature.Attributes.Exists("name") ? feature.Attributes["name"]?.ToString() ?? string.Empty : string.Empty,
                 StyleName = _style.Name,
                 Optional = _optional,
                 AllowOverlap = _allowOverlap,
@@ -148,9 +147,9 @@ namespace VecTiles.Styles.MapLibre
                 Translate = _translate,
                 TranslateAnchor = _translateAnchor,
                 SortOrder = _sortOrder(context, tile),
-                Class = feature.Attributes.Exists("class") ? feature.Attributes["class"]!.ToString() ?? string.Empty : string.Empty,
-                Subclass = feature.Attributes.Exists("subclass") ? feature.Attributes["subclass"].ToString() ?? string.Empty : string.Empty,
-                Rank = feature.Attributes.Exists("rank") ? int.Parse(feature.Attributes["rank"]!.ToString() ?? string.Empty) : 0,
+                Class = feature.Attributes.Exists("class") ? feature.Attributes["class"]?.ToString() ?? string.Empty : string.Empty,
+                Subclass = feature.Attributes.Exists("subclass") ? feature.Attributes["subclass"]?.ToString() ?? string.Empty : string.Empty,
+                Rank = feature.Attributes.Exists("rank") && int.TryParse(feature.Attributes["rank"]?.ToString(), out var rank) ? rank : int.MaxValue,
             };
 
             return symbol;
@@ -177,7 +176,7 @@ namespace VecTiles.Styles.MapLibre
 
             var symbol = new IconLineSymbol(tile, id, geometry, sprite!)
             {
-                Name = (feature?.Attributes?.Exists("name") ?? false) ? (feature?.Attributes?["name"].ToString() ?? string.Empty) : string.Empty,
+                Name = feature.Attributes.Exists("name") ? feature.Attributes["name"]?.ToString() ?? string.Empty : string.Empty,
                 StyleName = _style.Name,
                 Optional = _optional,
                 AllowOverlap = _allowOverlap,
@@ -200,9 +199,9 @@ namespace VecTiles.Styles.MapLibre
                 Translate = _translate,
                 TranslateAnchor = _translateAnchor,
                 SortOrder = _sortOrder(context, tile),
-                Class = feature.Attributes.Exists("class") ? feature.Attributes["class"]!.ToString() ?? string.Empty : string.Empty,
-                Subclass = feature.Attributes.Exists("subclass") ? feature.Attributes["subclass"].ToString() ?? string.Empty : string.Empty,
-                Rank = feature.Attributes.Exists("rank") ? int.Parse(feature.Attributes["rank"]!.ToString() ?? string.Empty) : 0,
+                Class = feature.Attributes.Exists("class") ? feature.Attributes["class"]?.ToString() ?? string.Empty : string.Empty,
+                Subclass = feature.Attributes.Exists("subclass") ? feature.Attributes["subclass"]?.ToString() ?? string.Empty : string.Empty,
+                Rank = feature.Attributes.Exists("rank") && int.TryParse(feature.Attributes["rank"]?.ToString(), out var rank) ? rank : int.MaxValue,
             };
 
             return symbol;
@@ -245,7 +244,7 @@ namespace VecTiles.Styles.MapLibre
         /// default otherwise.
         /// </summary>
         private static Func<EvaluationContext, Color> GetColor(StoppedColor property,
-            Func<EvaluationContext, Color> frozen, IFeature feature)
+            Func<EvaluationContext, Color> frozen, IFeature? feature)
         {
             return property.Expression != null ? ctx => property.Evaluate(ctx.WithFeature(feature)) : frozen;
         }
@@ -254,7 +253,7 @@ namespace VecTiles.Styles.MapLibre
         /// Paint value of a data-driven property (an expression); see GetColor.
         /// </summary>
         private static Func<EvaluationContext, float> GetFloat(StoppedFloat property,
-            Func<EvaluationContext, float> frozen, IFeature feature)
+            Func<EvaluationContext, float> frozen, IFeature? feature)
         {
             return property.Expression != null ? ctx => property.Evaluate(ctx.WithFeature(feature)) : frozen;
         }

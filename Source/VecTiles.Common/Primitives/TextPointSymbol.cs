@@ -140,11 +140,11 @@ public class TextPointSymbol : Symbol
     /// Text direction (LTR, RTL, Auto)
     /// </summary>
     public TextDirection Direction { get; init; }
-    
+
     /// <summary>
     /// Font names
     /// </summary>
-    public string[] FontNames { get; init; }
+    public string[] FontNames { get; init; } = [];
 
     /// <summary>
     /// Line height as multiple of the font size, used when text is wrapped to multiple lines

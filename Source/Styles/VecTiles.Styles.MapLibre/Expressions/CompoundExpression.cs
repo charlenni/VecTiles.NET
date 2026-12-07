@@ -59,24 +59,26 @@ public class CompoundExpression : Expression
             return null;
         }
 
-        var args = new IExpression?[array.Count - 1];
+        var args = new IExpression[array.Count - 1];
 
         for (int i = 1; i < array.Count; i++)
         {
-            args[i - 1] = parser.Parse(array[i], i);
+            var arg = parser.Parse(array[i], i);
 
-            if (args[i - 1] == null)
+            if (arg == null)
                 return null;
+
+            args[i - 1] = arg;
         }
 
-        op.CheckArgs(args!, parser);
+        op.CheckArgs(args, parser);
 
         if (parser.Errors.Count > 0)
             return null;
 
         // Specializations of the most common filter shapes that the old
         // filter system evaluated directly
-        if (args!.Length == 2)
+        if (args.Length == 2)
         {
             if (op.Name == "==" || op.Name == "!=")
             {
@@ -101,7 +103,7 @@ public class CompoundExpression : Expression
             }
         }
 
-        return new CompoundExpression(op, args!);
+        return new CompoundExpression(op, args);
     }
 
     /// <summary>

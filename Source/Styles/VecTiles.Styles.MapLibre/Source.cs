@@ -235,7 +235,7 @@ public class Source
         if (Tiles != null)
         {
             for (var i = 0; i < Tiles.Count; i++)
-                Tiles[i] = ResolveRelativeUrl(Tiles[i], baseDirectory);
+                Tiles[i] = ResolveRelativeUrl(Tiles[i], baseDirectory) ?? Tiles[i];
         }
     }
 
@@ -394,7 +394,7 @@ public class Source
             Zoom ??= versaTiles.CenterZoom;
         }
 
-        if (dataSource.Attribution is not null)
+        if (!string.IsNullOrEmpty(dataSource.Attribution))
             Attribution = dataSource.Attribution;
         
         if (SourceType == SourceType.Vector)

@@ -27,14 +27,12 @@ public class TextBuilder
     private bool _allowOverlap;
     private bool _optional;
     private bool _allowOthers;
-    private float _scale;
     private float _rotation;
     private readonly MapAlignment _rotationAlignment;
     private bool _keepUpright;
     private readonly int _padding;
     private Point _anchor;
     private Point _offset;
-    private readonly float _spacing;
     private TextTransform _transform;
     private TextJustify _alignment;
     private Func<EvaluationContext, Color> _color;
@@ -125,8 +123,8 @@ public class TextBuilder
         _sortOrder = (ctx, tile) => _style.Layout.SymbolZOrder switch
         {
             SymbolZOrder.Source => (double)(_style.Layout.SymbolSortKey?.Evaluate(ctx) ?? 0.0),
-            SymbolZOrder.ViewportY => (double)(_allowOverlap || _allowOthers ? tile.Y * 512.0 + ctx.Feature.Geometry.Centroid.Y : 0.0),
-            SymbolZOrder.Auto => (double)(_style.Layout.SymbolSortKey?.Evaluate(ctx) ?? (_allowOverlap || _allowOthers ? tile.Y * 512.0 + ctx.Feature.Geometry.Centroid.Y : 0.0)),
+            SymbolZOrder.ViewportY => (double)(_allowOverlap || _allowOthers ? tile.Y * 512.0 + (ctx.Feature?.Geometry.Centroid.Y ?? 0.0) : 0.0),
+            SymbolZOrder.Auto => (double)(_style.Layout.SymbolSortKey?.Evaluate(ctx) ?? (_allowOverlap || _allowOthers ? tile.Y * 512.0 + (ctx.Feature?.Geometry.Centroid.Y ?? 0.0) : 0.0)),
             _ => 0.0
         };
     }
@@ -157,7 +155,7 @@ public class TextBuilder
 
         var symbol = new TextPointSymbol(tile, id, point, text)
         {
-            Name = (feature?.Attributes?.Exists("name") ?? false) ? (feature?.Attributes?["name"].ToString() ?? string.Empty) : string.Empty,
+            Name = feature.Attributes.Exists("name") ? feature.Attributes["name"]?.ToString() ?? string.Empty : string.Empty,
             StyleName = _style.Name,
             Optional = _optional,
             AllowOverlap = GetAllowOverlap(context),
@@ -187,9 +185,9 @@ public class TextBuilder
             TranslateAnchor = _translateAnchor,
             MaxWidth = GetMaxWidth(_style, feature),
             SortOrder = _sortOrder(context, tile),
-            Class = feature.Attributes.Exists("class") ? feature.Attributes["class"]!.ToString() ?? string.Empty : string.Empty,
-            Subclass = feature.Attributes.Exists("subclass") ? feature.Attributes["subclass"].ToString() ?? string.Empty : string.Empty,
-            Rank = feature.Attributes.Exists("rank") ? int.Parse(feature.Attributes["rank"]!.ToString() ?? string.Empty) : 0,
+            Class = feature.Attributes.Exists("class") ? feature.Attributes["class"]?.ToString() ?? string.Empty : string.Empty,
+            Subclass = feature.Attributes.Exists("subclass") ? feature.Attributes["subclass"]?.ToString() ?? string.Empty : string.Empty,
+            Rank = feature.Attributes.Exists("rank") && int.TryParse(feature.Attributes["rank"]?.ToString(), out var rank) ? rank : int.MaxValue,
         };
 
         return symbol;
@@ -219,7 +217,7 @@ public class TextBuilder
 
         var symbol = new TextLineSymbol(tile, id, geometry, text)
         {
-            Name = (feature?.Attributes?.Exists("name") ?? false) ? (feature?.Attributes?["name"].ToString() ?? string.Empty) : string.Empty,
+            Name = feature.Attributes.Exists("name") ? feature.Attributes["name"]?.ToString() ?? string.Empty : string.Empty,
             StyleName = _style.Name,
             Optional = _optional,
             AllowOverlap = GetAllowOverlap(context),
@@ -248,9 +246,9 @@ public class TextBuilder
             // line-placed labels are never wrapped (MapLibre behavior), so the
             // drawn single-line label matches the measured collision boxes
             SortOrder = _sortOrder(context, tile),
-            Class = feature.Attributes.Exists("class") ? feature.Attributes["class"]!.ToString() ?? string.Empty : string.Empty,
-            Subclass = feature.Attributes.Exists("subclass") ? feature.Attributes["subclass"].ToString() ?? string.Empty : string.Empty,
-            Rank = feature.Attributes.Exists("rank") ? int.Parse(feature.Attributes["rank"]!.ToString() ?? string.Empty) : 0,
+            Class = feature.Attributes.Exists("class") ? feature.Attributes["class"]?.ToString() ?? string.Empty : string.Empty,
+            Subclass = feature.Attributes.Exists("subclass") ? feature.Attributes["subclass"]?.ToString() ?? string.Empty : string.Empty,
+            Rank = feature.Attributes.Exists("rank") && int.TryParse(feature.Attributes["rank"]?.ToString(), out var rank) ? rank : int.MaxValue,
         };
 
         return symbol;
@@ -314,7 +312,7 @@ public class TextBuilder
     /// default otherwise.
     /// </summary>
     private static Func<EvaluationContext, Color> GetColor(StoppedColor property,
-        Func<EvaluationContext, Color> frozen, IFeature feature)
+        Func<EvaluationContext, Color> frozen, IFeature? feature)
     {
         return property.Expression != null ? ctx => property.Evaluate(ctx.WithFeature(feature)) : frozen;
     }
@@ -323,12 +321,12 @@ public class TextBuilder
     /// Layout value of a data-driven property (an expression); see GetColor.
     /// </summary>
     private static Func<EvaluationContext, float> GetFloat(StoppedFloat property,
-        Func<EvaluationContext, float> frozen, IFeature feature)
+        Func<EvaluationContext, float> frozen, IFeature? feature)
     {
         return property.Expression != null ? ctx => property.Evaluate(ctx.WithFeature(feature)) : frozen;
     }
 
-    private static Func<EvaluationContext, float, float> GetMaxWidth(LayerStyle style, IFeature feature)
+    private static Func<EvaluationContext, float, float> GetMaxWidth(LayerStyle style, IFeature? feature)
     {
         return style.Layout.TextMaxWidth.Expression != null
             ? (ctx, fontsize) => style.Layout.TextMaxWidth.Evaluate(ctx.WithFeature(feature)) * fontsize

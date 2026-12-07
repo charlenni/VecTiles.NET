@@ -12,14 +12,14 @@ public class Scope
     /// <summary>The variable bindings of this scope.</summary>
     public Dictionary<string, IExpression> Bindings { get; }
     /// <summary>The parent scope to fall back to, or null for the root scope.</summary>
-    public Scope Parent { get; }
+    public Scope? Parent { get; }
 
     /// <summary>
     /// Initializes a new <see cref="Scope"/> with the given bindings and parent.
     /// </summary>
     /// <param name="bindings">The variable bindings of this scope.</param>
     /// <param name="parent">The parent scope to fall back to, or null for the root scope.</param>
-    public Scope(Dictionary<string, IExpression> bindings, Scope parent = null)
+    public Scope(Dictionary<string, IExpression> bindings, Scope? parent = null)
     {
         Bindings = bindings;
         Parent = parent;
@@ -30,7 +30,7 @@ public class Scope
     /// </summary>
     /// <param name="name">The name of the variable.</param>
     /// <returns>The expression bound to the name, or null if no binding exists.</returns>
-    public IExpression GetBinding(string name)
+    public IExpression? GetBinding(string name)
     {
         if (Bindings.ContainsKey(name))
         {

@@ -17,9 +17,9 @@ public class VarExpression : Expression
     /// <param name="token">The JSON token of the expression, starting with the operator name.</param>
     /// <param name="parser">The parser used to parse the arguments and report errors.</param>
     /// <returns>The parsed expression, or null if parsing failed.</returns>
-    public static IExpression Parse(JsonNode token, ExpressionParser parser)
+    public static IExpression? Parse(JsonNode token, ExpressionParser parser)
     {
-        if (token == null || !(token is JsonArray array))
+        if (token == null || token is not JsonArray array)
             throw new ArgumentException("");
 
         var length = array.Count;

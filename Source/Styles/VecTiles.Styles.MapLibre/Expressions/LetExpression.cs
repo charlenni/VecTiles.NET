@@ -17,9 +17,9 @@ public class LetExpression : Expression
     /// <param name="token">The JSON token of the expression, starting with the operator name.</param>
     /// <param name="parser">The parser used to parse the arguments and report errors.</param>
     /// <returns>The parsed expression, or null if parsing failed.</returns>
-    public static IExpression Parse(JsonNode token, ExpressionParser parser) 
+    public static IExpression? Parse(JsonNode token, ExpressionParser parser) 
     {
-        if (token == null || !(token is JsonArray array))
+        if (token == null || token is not JsonArray array)
             throw new ArgumentException("");
 
         var length = array.Count;
@@ -34,10 +34,10 @@ public class LetExpression : Expression
 
         for(var i = 1; i < length - 1; i += 2) 
         {
-            var name = array[i].ToString();
+            var name = array[i]?.ToString();
             if (string.IsNullOrEmpty(name)) 
             {
-                parser.Error("Expected string, but found " + array[i].GetType().ToString() + " instead.", i);
+                parser.Error("Expected string, but found " + array[i]?.GetType().ToString() + " instead.", i);
                 return null;
             }
 
@@ -89,7 +89,7 @@ public class LetExpression : Expression
     /// </summary>
     /// <param name="ctx">The evaluation context.</param>
     /// <returns>The value of the result expression.</returns>
-    public override object Evaluate(EvaluationContext ctx)
+    public override object? Evaluate(EvaluationContext ctx)
     {
         return Result.Evaluate(ctx);
     }
@@ -98,7 +98,7 @@ public class LetExpression : Expression
     /// Returns the possible outputs of the result expression.
     /// </summary>
     /// <returns>The possible output(s) of the result expression.</returns>
-    public override object PossibleOutputs()
+    public override object? PossibleOutputs()
     {
         return Result.PossibleOutputs(); ;
     }

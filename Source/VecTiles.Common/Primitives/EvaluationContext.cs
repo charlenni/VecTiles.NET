@@ -35,7 +35,7 @@ public class EvaluationContext : IEquatable<EvaluationContext>
     /// </summary>
     /// <param name="feature">The feature to evaluate for.</param>
     /// <returns>A new evaluation context with the given feature and unchanged other properties.</returns>
-    public EvaluationContext WithFeature(IFeature feature)
+    public EvaluationContext WithFeature(IFeature? feature)
     {
         return new EvaluationContext(Zoom, Scale, Rotation, Attributes, feature);
     }

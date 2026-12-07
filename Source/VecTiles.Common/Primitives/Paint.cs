@@ -57,7 +57,7 @@ public class Paint : IPaint
     public PaintStyle Style { get; private set; }
 
     /// <inheritdoc/>
-    public Color Color { get; private set; }
+    public Color Color { get; private set; } = Colors.Empty;
 
     /// <inheritdoc/>
     public Color OutlineColor { get; private set; } = Colors.Black;

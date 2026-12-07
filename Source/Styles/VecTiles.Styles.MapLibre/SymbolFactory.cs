@@ -125,7 +125,7 @@ public class SymbolFactory : ISymbolFactory
             // engine would fail on it and the whole tile would stay incomplete
             return null;
         }
-        var builderKey = (style.Name, (int)context.Zoom);
+        var builderKey = (style.Name, (int)(context.Zoom ?? 0));
 
         var icon = _iconBuilders.GetOrAdd(builderKey,
             _ => new IconBuilder(style, spriteFactory, context)).Build(tile, point, feature);
@@ -136,13 +136,13 @@ public class SymbolFactory : ISymbolFactory
 
         var symbol = new PointSymbol(tile, id, point, icon, text)
         {
-            Class = feature.Attributes.Exists("class") ? feature.Attributes["class"].ToString() : string.Empty,
-            Subclass = feature.Attributes.Exists("subclass") ? feature.Attributes["subclass"].ToString() : string.Empty,
+            Class = feature.Attributes.Exists("class") ? feature.Attributes["class"]?.ToString() ?? string.Empty : string.Empty,
+            Subclass = feature.Attributes.Exists("subclass") ? feature.Attributes["subclass"]?.ToString() ?? string.Empty : string.Empty,
             // Source categories of the vector data, independent of the
             // MapLibre schema keys (e.g. basemap.de: klasse/art)
             SourceClass = AttributeValue(feature, "class", "klasse"),
             SourceSubclass = AttributeValue(feature, "subclass", "art"),
-            Rank = feature.Attributes.Exists("rank") ? int.Parse(feature.Attributes["rank"].ToString()) : int.MaxValue
+            Rank = feature.Attributes.Exists("rank") && int.TryParse(feature.Attributes["rank"]?.ToString(), out var rank) ? rank : int.MaxValue
         };
 
         if (symbol is {HasIcon: false, HasText: false})
@@ -196,7 +196,7 @@ public class SymbolFactory : ISymbolFactory
             return null;
         }
 
-        var builderKey = (style.Name, (int)context.Zoom);
+        var builderKey = (style.Name, (int)(context.Zoom ?? 0));
         IconLineSymbol? icon = null;
         TextLineSymbol? text = null;
 
@@ -216,13 +216,13 @@ public class SymbolFactory : ISymbolFactory
 
         var symbol = new LineSymbol(tile, id, geometry, icon, text)
         {
-            Class = feature.Attributes.Exists("class") ? feature.Attributes["class"].ToString() : string.Empty,
-            Subclass = feature.Attributes.Exists("subclass") ? feature.Attributes["subclass"].ToString() : string.Empty,
+            Class = feature.Attributes.Exists("class") ? feature.Attributes["class"]?.ToString() ?? string.Empty : string.Empty,
+            Subclass = feature.Attributes.Exists("subclass") ? feature.Attributes["subclass"]?.ToString() ?? string.Empty : string.Empty,
             // Source categories of the vector data, independent of the
             // MapLibre schema keys (e.g. basemap.de: klasse/art)
             SourceClass = AttributeValue(feature, "class", "klasse"),
             SourceSubclass = AttributeValue(feature, "subclass", "art"),
-            Rank = feature.Attributes.Exists("rank") ? int.Parse(feature.Attributes["rank"].ToString()) : int.MaxValue,
+            Rank = feature.Attributes.Exists("rank") && int.TryParse(feature.Attributes["rank"]?.ToString(), out var rank) ? rank : int.MaxValue,
             Spacing = style.Layout.SymbolSpacing.Evaluate(context),
 
         };

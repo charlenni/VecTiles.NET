@@ -21,7 +21,7 @@ namespace VecTiles.Styles.MapLibre.Extensions
         /// <param name="text">String with fields to replace</param>
         /// <param name="attributes">Tags to replace fields with</param>
         /// <returns></returns>
-        public static string ReplaceFields(this string text, AttributesTable attributes)
+        public static string ReplaceFields(this string text, AttributesTable? attributes)
         {
             if (string.IsNullOrWhiteSpace(text))
                 return text;
@@ -37,7 +37,7 @@ namespace VecTiles.Styles.MapLibre.Extensions
                 // Search field
                 var replacement = string.Empty;
 
-                if (attributes.Exists(field))
+                if (attributes is not null && attributes.Exists(field))
                     replacement = attributes[field].ToString();
 
                 // Replace field with new value

@@ -249,8 +249,11 @@ public class Renderer
 
     private static void RenderAsBackground(IRenderedTile renderedTile, EvaluationContext context, ILayerStyle style, IRenderFactory renderFactory, int order)
     {
+        var allocStart = GC.GetAllocatedBytesForCurrentThread();
         renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
             renderFactory.CreateBackgroundLayer(style), style.MinZoom, style.MaxZoom, order));
+        FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
+            GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
 
     private static void RenderTileAsRaster(IRenderedTile renderedTile, EvaluationContext context, byte[] data, ILayerStyle style, IRenderFactory renderFactory, int order)
@@ -260,8 +263,11 @@ public class Renderer
             throw new ArgumentException("Image data is empty", nameof(data));
         }
 
+        var allocStart = GC.GetAllocatedBytesForCurrentThread();
         renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name, renderFactory.CreateRasterLayer(style, data),
             style.MinZoom, style.MaxZoom, order));
+        FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
+            GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
 
     private static void RenderTilePartAsVectorFill(IRenderedTile renderedTile, EvaluationContext context, VectorTile data, ILayerStyle style, IRenderFactory renderFactory, int order)
@@ -271,8 +277,11 @@ public class Renderer
             return;
         }
 
+        var allocStart = GC.GetAllocatedBytesForCurrentThread();
         renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
             renderFactory.CreateVectorFillLayer(style, context, features!), style.MinZoom, style.MaxZoom, order));
+        FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
+            GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
 
     private static void RenderTilePartAsVectorLine(IRenderedTile renderedTile, EvaluationContext context, VectorTile data, ILayerStyle style, IRenderFactory renderFactory, int order)
@@ -282,8 +291,11 @@ public class Renderer
             return;
         }
 
+        var allocStart = GC.GetAllocatedBytesForCurrentThread();
         renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
             renderFactory.CreateVectorLineLayer(style, context, features!), style.MinZoom, style.MaxZoom, order));
+        FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
+            GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
 
     private static void RenderTilePartAsVectorCircle(IRenderedTile renderedTile, EvaluationContext context, VectorTile data, ILayerStyle style, IRenderFactory renderFactory, int order)
@@ -293,8 +305,11 @@ public class Renderer
             return;
         }
 
+        var allocStart = GC.GetAllocatedBytesForCurrentThread();
         renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
             renderFactory.CreateVectorCircleLayer(style, context, features!), style.MinZoom, style.MaxZoom, order));
+        FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
+            GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
 
     private static void RenderTilePartAsSymbol(IRenderedTile renderedTile, Tile tile, EvaluationContext context, VectorTile data, ILayerStyle style, IRenderFactory renderFactory, int order)
@@ -308,6 +323,7 @@ public class Renderer
             return;
         }
 
+        var symbolAllocStart = GC.GetAllocatedBytesForCurrentThread();
         foreach (var feature in features!)
         {
             try
@@ -327,6 +343,8 @@ public class Renderer
                 Debug.WriteLine($"Skipping symbol feature of style '{style.Name}' at tile {tile}: {exception.Message}");
             }
         }
+        FetchAllocProbe.Add(ref FetchAllocProbe.Symbols,
+            GC.GetAllocatedBytesForCurrentThread() - symbolAllocStart);
 
         renderedTile.Layers.Add(new RenderedSymbolLayer(style.Name, new SymbolLayer(symbols), style.MinZoom, style.MaxZoom, order));
     }
@@ -351,6 +369,21 @@ public class Renderer
     }
 
     private static bool ExtractFeatures(VectorTile data, ILayerStyle style, EvaluationContext context, out IReadOnlyList<IFeature> features)
+    {
+        // Measured on the fetch thread: ExtractFeatures is a synchronous span
+        var allocStart = GC.GetAllocatedBytesForCurrentThread();
+        try
+        {
+            return ExtractFeaturesCore(data, style, context, out features);
+        }
+        finally
+        {
+            FetchAllocProbe.Add(ref FetchAllocProbe.Extract,
+                GC.GetAllocatedBytesForCurrentThread() - allocStart);
+        }
+    }
+
+    private static bool ExtractFeaturesCore(VectorTile data, ILayerStyle style, EvaluationContext context, out IReadOnlyList<IFeature> features)
     {
         var layer = data.Layers.FirstOrDefault(l => string.Equals(l.Name, style.SourceLayer, StringComparison.Ordinal));
 

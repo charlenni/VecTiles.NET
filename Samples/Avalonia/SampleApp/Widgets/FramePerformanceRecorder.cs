@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using Mapsui.Utilities;
+using VecTiles.Common.Primitives;
 using VecTiles.Controls.Mapsui;
 
 namespace SampleApp.Widgets;
@@ -23,15 +24,21 @@ public static class FramePerformanceRecorder
 {
     private sealed record Frame(double LastMs, double ZoomLevel, string Path,
         double UpdateMs, double PlanMs, double UnderlayMs, double GeometryMs, double SymbolsMs,
-        long SymbolEntries, long TimestampMs, double GcPauseMs, int Gen0, int Gen1, int Gen2);
+        long SymbolEntries, long TimestampMs, double GcPauseMs, int Gen0, int Gen1, int Gen2,
+        double AllocMb, double DrawAllocMb, double FetchDecodeMb, double FetchDeriveMb,
+        double FetchExtractMb, double FetchLayerMb, double FetchSymbolsMb);
 
     private static readonly List<Frame> Frames = new();
     private static Performance? _performance;
     private static int _lastCount;
     private static double _pendingZoomLevel = double.NaN;
-    private static (long Update, long Plan, long Underlay, long Geometry, long Symbols, long SymbolEntries) _lastProbe;
+    private static (long Update, long Plan, long Underlay, long Geometry, long Symbols, long SymbolEntries,
+        long UpdateAlloc, long PlanAlloc, long UnderlayAlloc, long GeometryAlloc, long SymbolsAlloc,
+        long FetchDecodeAlloc, long FetchDeriveAlloc, long FetchExtractAlloc, long FetchLayerAlloc,
+        long FetchSymbolsAlloc) _lastProbe;
     private static long _startTick;
     private static double _lastGcPauseMs;
+    private static long _lastAllocBytes;
     private static readonly int[] LastGcCounts = new int[3];
     private static readonly List<long> Heartbeats = new();
 
@@ -60,12 +67,13 @@ public static class FramePerformanceRecorder
         _performance = performance;
         _startTick = Environment.TickCount64;
         _lastGcPauseMs = GC.GetTotalPauseDuration().TotalMilliseconds;
+        _lastAllocBytes = GC.GetTotalAllocatedBytes(precise: false);
         LastGcCounts[0] = GC.CollectionCount(0);
         LastGcCounts[1] = GC.CollectionCount(1);
         LastGcCounts[2] = GC.CollectionCount(2);
         _lastCount = performance.Count;
         _pendingZoomLevel = double.NaN;
-        _lastProbe = (0, 0, 0, 0, 0, 0);
+        _lastProbe = default;
     }
 
     /// <summary>
@@ -86,11 +94,24 @@ public static class FramePerformanceRecorder
         {
             var probe = (FrameTimingProbe.Update, FrameTimingProbe.Plan,
                 FrameTimingProbe.Underlay, FrameTimingProbe.Geometry, FrameTimingProbe.Symbols,
-                FrameTimingProbe.SymbolEntries);
+                FrameTimingProbe.SymbolEntries,
+                FrameTimingProbe.UpdateAlloc, FrameTimingProbe.PlanAlloc, FrameTimingProbe.UnderlayAlloc,
+                FrameTimingProbe.GeometryAlloc, FrameTimingProbe.SymbolsAlloc,
+                FetchDecodeAlloc: FetchAllocProbe.Decode,
+                FetchDeriveAlloc: FetchAllocProbe.DeriveChild,
+                FetchExtractAlloc: FetchAllocProbe.Extract,
+                FetchLayerAlloc: FetchAllocProbe.CreateLayer,
+                FetchSymbolsAlloc: FetchAllocProbe.Symbols);
             var gcPauseMs = GC.GetTotalPauseDuration().TotalMilliseconds;
             var gc0 = GC.CollectionCount(0);
             var gc1 = GC.CollectionCount(1);
             var gc2 = GC.CollectionCount(2);
+            var allocBytes = GC.GetTotalAllocatedBytes(precise: false);
+            var drawAlloc = (probe.UpdateAlloc - _lastProbe.UpdateAlloc) +
+                (probe.PlanAlloc - _lastProbe.PlanAlloc) +
+                (probe.UnderlayAlloc - _lastProbe.UnderlayAlloc) +
+                (probe.GeometryAlloc - _lastProbe.GeometryAlloc) +
+                (probe.SymbolsAlloc - _lastProbe.SymbolsAlloc);
             Frames.Add(new Frame(_performance.LastDrawingTime, _pendingZoomLevel, FrameTimingProbe.Path,
                 Ms(probe.Update - _lastProbe.Update),
                 Ms(probe.Plan - _lastProbe.Plan),
@@ -100,8 +121,16 @@ public static class FramePerformanceRecorder
                 probe.SymbolEntries - _lastProbe.SymbolEntries,
                 Environment.TickCount64,
                 gcPauseMs - _lastGcPauseMs,
-                gc0 - LastGcCounts[0], gc1 - LastGcCounts[1], gc2 - LastGcCounts[2]));
+                gc0 - LastGcCounts[0], gc1 - LastGcCounts[1], gc2 - LastGcCounts[2],
+                (allocBytes - _lastAllocBytes) / 1048576.0,
+                drawAlloc / 1048576.0,
+                (probe.FetchDecodeAlloc - _lastProbe.FetchDecodeAlloc) / 1048576.0,
+                (probe.FetchDeriveAlloc - _lastProbe.FetchDeriveAlloc) / 1048576.0,
+                (probe.FetchExtractAlloc - _lastProbe.FetchExtractAlloc) / 1048576.0,
+                (probe.FetchLayerAlloc - _lastProbe.FetchLayerAlloc) / 1048576.0,
+                (probe.FetchSymbolsAlloc - _lastProbe.FetchSymbolsAlloc) / 1048576.0));
             _lastGcPauseMs = gcPauseMs;
+            _lastAllocBytes = allocBytes;
             LastGcCounts[0] = gc0;
             LastGcCounts[1] = gc1;
             LastGcCounts[2] = gc2;
@@ -125,7 +154,11 @@ public static class FramePerformanceRecorder
                 $"update {frame.UpdateMs,6:F2} plan {frame.PlanMs,5:F2} " +
                 $"underlay {frame.UnderlayMs,6:F2} geometry {frame.GeometryMs,7:F2} symbols {frame.SymbolsMs,5:F2} " +
                 $"entries {frame.SymbolEntries,5} t+{(frame.TimestampMs - _startTick) / 1000.0,7:F3} s " +
-                $"gc {frame.GcPauseMs,6:F1} ms {frame.Gen0}/{frame.Gen1}/{frame.Gen2}");
+                $"gc {frame.GcPauseMs,6:F1} ms {frame.Gen0}/{frame.Gen1}/{frame.Gen2} " +
+                $"alloc {frame.AllocMb,6:F1} MB draw {frame.DrawAllocMb,6:F1} MB " +
+                $"fetch {frame.FetchDecodeMb + frame.FetchDeriveMb + frame.FetchExtractMb + frame.FetchLayerMb + frame.FetchSymbolsMb,6:F1} MB " +
+                $"(dec {frame.FetchDecodeMb,6:F1} der {frame.FetchDeriveMb,6:F1} " +
+                $"ext {frame.FetchExtractMb,6:F1} tess {frame.FetchLayerMb,6:F1} sym {frame.FetchSymbolsMb,6:F1})");
         }
 
         writer.WriteLine($"{Frames.Count} frames");
@@ -149,7 +182,7 @@ public static class FramePerformanceRecorder
 
         Frames.Clear();
         _pendingZoomLevel = double.NaN;
-        _lastProbe = (0, 0, 0, 0, 0, 0);
+        _lastProbe = default;
 
         if (_performance == null)
         {

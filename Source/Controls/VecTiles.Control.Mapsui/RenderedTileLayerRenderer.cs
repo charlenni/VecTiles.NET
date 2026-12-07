@@ -146,6 +146,7 @@ public static class RenderedTileLayerRenderer
         // the center of the viewport is the world center of the (unrotated)
         // viewport, so tiles near the center are fetched first
         var probeUpdate = Stopwatch.StartNew();
+        var updateAllocStart = FrameTimingProbe.ThreadAllocatedBytes();
         // Visible rect in canonical placement pixels (screen plus culling
         // margin); limits the holdover revalidation of a zoom change to the
         // entries that can be visible at all (see SymbolCullMargin)
@@ -155,6 +156,7 @@ public static class RenderedTileLayerRenderer
         var view = renderedLayer.Update(placementTileInfos, zoomLevel, placementWorldToScreen,
             (center.X, center.Y), screenTileInfos.ToArray(), holdoverCullRect);
         FrameTimingProbe.Update += probeUpdate.ElapsedTicks;
+        FrameTimingProbe.UpdateAlloc += FrameTimingProbe.ThreadAllocatedBytes() - updateAllocStart;
 
         // Symbol crossfade: when the holdover of the previous zoom was
         // replaced by the finished placement of this zoom, the old symbols
@@ -230,9 +232,11 @@ public static class RenderedTileLayerRenderer
         // plan owns the cache references of the ancestors and is disposed at
         // the end of the draw
         var probePlan = Stopwatch.StartNew();
+        var planAllocStart = FrameTimingProbe.ThreadAllocatedBytes();
         using var geometryPlan = OverzoomGeometryPlan.Build(tiles, renderedLayer.TileSource.FindRenderedTile,
             renderedLayer.TileSource.TouchRenderedTile, renderedLayer.ScheduleAncestorFetch);
         FrameTimingProbe.Plan += probePlan.ElapsedTicks;
+        FrameTimingProbe.PlanAlloc += FrameTimingProbe.ThreadAllocatedBytes() - planAllocStart;
         // Whether the geometry sources cover the screen: an overzoom ancestor
         // usually spans the whole screen, so the transition underlay would
         // only repaint the same content the main draw paints anyway (the
@@ -453,12 +457,14 @@ public static class RenderedTileLayerRenderer
         }
 
         var probeUnderlay = Stopwatch.StartNew();
+        var underlayAllocStart = FrameTimingProbe.ThreadAllocatedBytes();
         if (!TryDrawZoomTransitionUnderlay(renderedLayer, canvas, viewport, screenExtent,
                 rotation, drawContext, placementWorldToScreen, drawWorldToScreen, placementScale, context))
         {
             renderedLayer.DrawRetainedGeometryFrame(canvas, viewport);
         }
         FrameTimingProbe.Underlay += probeUnderlay.ElapsedTicks;
+        FrameTimingProbe.UnderlayAlloc += FrameTimingProbe.ThreadAllocatedBytes() - underlayAllocStart;
     }
 
     /// <summary>
@@ -931,6 +937,7 @@ public static class RenderedTileLayerRenderer
         SKRect? cullRect = null)
     {
         var probeSymbols = Stopwatch.StartNew();
+        var symbolsAllocStart = FrameTimingProbe.ThreadAllocatedBytes();
         FrameTimingProbe.SymbolEntries++;
         if (entry.Symbol is PointSymbol pointSymbol)
         {
@@ -945,6 +952,7 @@ public static class RenderedTileLayerRenderer
                 drawContext, drawWorldToScreen, entry.Run!, cullRect);
         }
         FrameTimingProbe.Symbols += probeSymbols.ElapsedTicks;
+        FrameTimingProbe.SymbolsAlloc += FrameTimingProbe.ThreadAllocatedBytes() - symbolsAllocStart;
     }
 
     /// <summary>
@@ -979,6 +987,7 @@ public static class RenderedTileLayerRenderer
         RenderedGeometryLayer geometryLayer, SKPath? clip = null)
     {
         var probeGeometry = Stopwatch.StartNew();
+        var geometryAllocStart = FrameTimingProbe.ThreadAllocatedBytes();
         canvas.Save();
 
         var scale = CreateMatrix(canvas, viewport, ToMRect(tileInfo.Extent));
@@ -997,6 +1006,7 @@ public static class RenderedTileLayerRenderer
 
         canvas.Restore();
         FrameTimingProbe.Geometry += probeGeometry.ElapsedTicks;
+        FrameTimingProbe.GeometryAlloc += FrameTimingProbe.ThreadAllocatedBytes() - geometryAllocStart;
     }
 
     /// <summary>

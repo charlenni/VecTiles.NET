@@ -60,6 +60,22 @@ public static class Parser
     /// <returns>A VectorTile containing layers and features parsed from the data.</returns>
     public static VectorTile Decode(ReadOnlyMemory<byte> data, ITagsConverter? tagsConverter = null)
     {
+        // Measured on fetch threads: the thread-local allocation counter is only
+        // meaningful within a synchronous span, and Decode never awaits
+        var allocStart = GC.GetAllocatedBytesForCurrentThread();
+        try
+        {
+            return DecodeCore(data, tagsConverter);
+        }
+        finally
+        {
+            FetchAllocProbe.Add(ref FetchAllocProbe.Decode,
+                GC.GetAllocatedBytesForCurrentThread() - allocStart);
+        }
+    }
+
+    private static VectorTile DecodeCore(ReadOnlyMemory<byte> data, ITagsConverter? tagsConverter = null)
+    {
         // Check if data is null or empty
         if (data.Length == 0)
         {

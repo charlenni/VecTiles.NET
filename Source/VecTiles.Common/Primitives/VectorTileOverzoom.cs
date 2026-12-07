@@ -36,6 +36,22 @@ public static class VectorTileOverzoom
     /// <returns>The vector tile of the requested child tile.</returns>
     public static VectorTile DeriveChild(VectorTile parentTile, Tile requestedTile, Tile providedTile)
     {
+        // Measured on fetch threads: the thread-local allocation counter is only
+        // meaningful within a synchronous span, and DeriveChild never awaits
+        var allocStart = GC.GetAllocatedBytesForCurrentThread();
+        try
+        {
+            return DeriveChildCore(parentTile, requestedTile, providedTile);
+        }
+        finally
+        {
+            FetchAllocProbe.Add(ref FetchAllocProbe.DeriveChild,
+                GC.GetAllocatedBytesForCurrentThread() - allocStart);
+        }
+    }
+
+    private static VectorTile DeriveChildCore(VectorTile parentTile, Tile requestedTile, Tile providedTile)
+    {
         var scale = 1 << (requestedTile.Zoom - providedTile.Zoom);
         var offsetX = (requestedTile.X - providedTile.X * scale) * 512;
         var offsetY = (requestedTile.Y - providedTile.Y * scale) * 512;

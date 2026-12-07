@@ -19,6 +19,19 @@ public static class FrameTimingProbe
     public static long Symbols;
     public static long Total;
 
+    /// <summary>
+    /// Bytes allocated on the render thread inside each frame component
+    /// (thread allocation counter deltas, accumulated like the times). The
+    /// fetch threads allocate outside of these counters: a process-wide
+    /// allocation delta far above the sum of the components means the fetch
+    /// pipeline dominates the allocation.
+    /// </summary>
+    public static long UpdateAlloc;
+    public static long PlanAlloc;
+    public static long UnderlayAlloc;
+    public static long GeometryAlloc;
+    public static long SymbolsAlloc;
+
     /// <summary>The draw path of the last frame (reused / notiles / stable / live).</summary>
     public static string Path = "";
 
@@ -28,12 +41,18 @@ public static class FrameTimingProbe
     public static void Reset()
     {
         Update = Plan = Underlay = Geometry = Symbols = Total = 0;
+        UpdateAlloc = PlanAlloc = UnderlayAlloc = GeometryAlloc = SymbolsAlloc = 0;
         SymbolEntries = 0;
     }
+
+    /// <summary>Thread-allocated bytes at the call, for the alloc deltas.</summary>
+    public static long ThreadAllocatedBytes() => GC.GetAllocatedBytesForCurrentThread();
 
     public static string Report()
     {
         double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
-        return $"total {Ms(Total):F1} | update {Ms(Update):F1} | plan {Ms(Plan):F1} | underlay {Ms(Underlay):F1} | geometry {Ms(Geometry):F1} | symbols {Ms(Symbols):F1}";
+        string Mb(long bytes) => $"{bytes / 1024.0 / 1024.0:F1} MB";
+        return $"total {Ms(Total):F1} | update {Ms(Update):F1} | plan {Ms(Plan):F1} | underlay {Ms(Underlay):F1} | geometry {Ms(Geometry):F1} | symbols {Ms(Symbols):F1} | " +
+               $"update {Mb(UpdateAlloc)} | plan {Mb(PlanAlloc)} | underlay {Mb(UnderlayAlloc)} | geometry {Mb(GeometryAlloc)} | symbols {Mb(SymbolsAlloc)}";
     }
 }

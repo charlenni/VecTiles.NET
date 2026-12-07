@@ -167,10 +167,16 @@ Versions correspond to the Git tags of the same name.
 - The GPU benchmarks of `VecTiles.Renderers.Benchmarks` failed on real
   hardware GL: the headless EGL context was created without a stencil buffer
   (the GPU surface creation then abandoned the GRContext) and the EGL context
-  was left current on the thread that created it (BenchmarkDotNet runs setup
-  and workload on different threads, and a context left current on a finished
   thread can no longer be acquired). The context is now created with a
   stencil buffer and is acquired/released per benchmark phase.
+
+- Content that arrives after a stable frame was drawn (a view tile, or the
+  geometry of an overzoom ancestor for the existing view tiles) never became
+  visible: the arrival repaint bumped nothing the fast path of the drawing
+  could see, so the stale frame was blitted again by its unchanged frame key
+  (the reported disappearing streets right after an animated zoom-in). Every
+  arrival now bumps a content version the renderer folds into the frame key,
+  so the next draw rasterizes a fresh frame.
 
 ## [0.5.1] – 2026-12-04
 

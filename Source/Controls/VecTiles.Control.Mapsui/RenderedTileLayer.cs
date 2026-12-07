@@ -49,6 +49,16 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
     private SKRect _retainedFrameRect;
     private object? _retainedFrameKey;
 
+    // Bumped on every content-changing repaint (a tile or an overzoom
+    // ancestor arrived): the frame key of the drawing contains it, because
+    // an ancestor arrival changes the geometry drawn for the SAME view
+    // tiles — without it the reuse path would keep blitting the stale
+    // frame that was rasterized before the ancestor existed
+    private int _contentVersion;
+
+    /// <summary>Gets the version of the drawn content; changes when arrived tiles change what a frame draws.</summary>
+    internal int ContentVersion => _contentVersion;
+
     // The geometry-only frame of the last fully drawn state (same raster
     // pass, but drawn without the placed symbols): it is mapped into
     // changed viewports while tiles are missing. The symbols of the old
@@ -209,6 +219,11 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
     /// </summary>
     private void ScheduleArrivalRepaint()
     {
+        // The arrival changes what a frame draws (a new view tile, or the
+        // geometry of an overzoom ancestor for the existing view tiles);
+        // the frame key must differ from the stale retained frame
+        Interlocked.Increment(ref _contentVersion);
+
         if (ArrivalRepaintCoalesceMs <= 0)
         {
             DataHasChanged();

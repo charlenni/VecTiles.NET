@@ -204,7 +204,11 @@ public static class RenderedTileLayerRenderer
             destRect, zoomLevel, placementFade.Old, (byte)Math.Round(placementFade.OldAlpha * 255),
             // The border flags change the content of the frame: without them
             // a toggled checkbox would still blit the rasterized old frame
-            renderedLayer.ShowValidBorders);
+            renderedLayer.ShowValidBorders,
+            // Arrived tiles change the drawn content while the tile ids of
+            // the view stay the same (an overzoom ancestor supplies the
+            // geometry of its children only from its arrival on)
+            renderedLayer.ContentVersion);
         if (renderedLayer.TryReuseFrame(frameKey, canvas))
         {
             FrameTimingProbe.Path = "reused";

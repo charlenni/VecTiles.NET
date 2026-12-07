@@ -15,6 +15,13 @@ namespace VecTiles.Renderers.Skia;
 public class LineSymbolRenderer : ISymbolRenderer
 {
     /// <summary>
+    /// Extra slack around the half label length when culling the anchors of a
+    /// placement run against the cull rect; covers offsets, halo and glyph
+    /// extents that reach beyond the measured label length.
+    /// </summary>
+    private const float AnchorCullSlack = 64f;
+
+    /// <summary>
     /// Checks if there is space to draw the line symbol along its path.
     /// All contours of the (possibly merged) geometry are checked, so that a
     /// symbol with space on any contour can be placed.
@@ -217,7 +224,7 @@ public class LineSymbolRenderer : ISymbolRenderer
     public static void Draw(SKCanvas canvas, EvaluationContext context, ISymbol sym, ref Quadtree<ISymbol> tree,
         Func<double, double, (double, double)> worldToScreenConverter, double rotation, bool showValidBorders = false,
         EvaluationContext? drawContext = null, Func<double, double, (double, double)>? drawWorldToScreenConverter = null,
-        LineSymbolPlacementRun? placementRun = null)
+        LineSymbolPlacementRun? placementRun = null, SKRect? cullRect = null)
     {
         var drawCtx = drawContext ?? context;
         var toDraw = drawWorldToScreenConverter ?? worldToScreenConverter;
@@ -258,8 +265,33 @@ public class LineSymbolRenderer : ISymbolRenderer
                     // decisions exactly, run no checks and insert nothing
                     if (contourIndex < placementRun.Contours.Count)
                     {
+                        // An anchor whose label cannot reach into the cull rect
+                        // (its half length plus slack in every direction) is
+                        // skipped: the entry-level cull lets entries of long
+                        // lines through (only their envelope is checked), so
+                        // without this their off-screen labels would be drawn
+                        // every frame
+                        var halfLabelLength = cullRect.HasValue
+                            ? GetLabelLength(symbol, context) * 0.5f + AnchorCullSlack
+                            : 0f;
+
                         foreach (var placedAnchor in placementRun.Contours[contourIndex])
                         {
+                            if (cullRect.HasValue)
+                            {
+                                pathMeasure.GetPositionAndTangent(placedAnchor.Position, out var anchorPos, out _);
+
+                                var expanded = new SKRect(anchorPos.X - halfLabelLength,
+                                    anchorPos.Y - halfLabelLength,
+                                    anchorPos.X + halfLabelLength,
+                                    anchorPos.Y + halfLabelLength);
+
+                                if (!expanded.IntersectsWith(cullRect.Value))
+                                {
+                                    continue;
+                                }
+                            }
+
                             DrawPlacedAnchor(canvas, context, symbol, drawContour,
                                 drawPathMeasure, drawScale, placedAnchor, showValidBorders, drawCtx);
                         }

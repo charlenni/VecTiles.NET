@@ -48,7 +48,10 @@ public sealed class TileFetchScheduler
     /// Fetches all given tiles. Tiles that cannot be fetched are skipped and
     /// reported via <see cref="TileFetchResult.Incomplete"/>; a single
     /// missing or failing tile does not fail the pass over all the other
-    /// tiles. Cancellation stops the remaining fetches and throws.
+    /// tiles. Cancellation stops the fetches that are still queued (waiting
+    /// for a slot); a fetch that has started always runs to completion —
+    /// the tile is rendered into the cache of the source and stays useful
+    /// for the following views, so cancelling it would throw the work away.
     /// </summary>
     /// <param name="tileInfos">The tiles to fetch.</param>
     /// <param name="centerWorld">
@@ -75,7 +78,9 @@ public sealed class TileFetchScheduler
             await semaphore.WaitAsync(token).ConfigureAwait(false);
             try
             {
-                token.ThrowIfCancellationRequested();
+                // No cancellation check here on purpose: from the moment the
+                // slot is acquired the fetch counts as started and runs to
+                // completion (see the doc comment above).
 
                 var tile = await _tileSource.GetTileAsync(tileInfo).ConfigureAwait(false);
 

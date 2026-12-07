@@ -727,7 +727,7 @@ public static class RenderedTileLayerRenderer
                     }
 
                     DrawPlacementEntry(canvas, viewport, rotation, renderedLayer, drawContext, oldLayoutContext,
-                        placementWorldToScreen, drawWorldToScreen, entry, ref tree);
+                        placementWorldToScreen, drawWorldToScreen, entry, ref tree, cullRect);
                 }
 
                 canvas.Restore();
@@ -751,7 +751,7 @@ public static class RenderedTileLayerRenderer
                     }
 
                     DrawPlacementEntry(canvas, viewport, rotation, renderedLayer, drawContext, newLayoutContext,
-                        placementWorldToScreen, drawWorldToScreen, entry, ref tree);
+                        placementWorldToScreen, drawWorldToScreen, entry, ref tree, cullRect);
                 }
 
                 if (newLayerPaint != null)
@@ -927,7 +927,8 @@ public static class RenderedTileLayerRenderer
     private static void DrawPlacementEntry(SKCanvas canvas, Viewport viewport, double rotation,
         RenderedTileLayer renderedLayer, EvaluationContext drawContext, EvaluationContext context,
         Func<double, double, (double, double)> placementWorldToScreen,
-        Func<double, double, (double, double)> drawWorldToScreen, PlacementEntry entry, ref Quadtree<ISymbol> tree)
+        Func<double, double, (double, double)> drawWorldToScreen, PlacementEntry entry, ref Quadtree<ISymbol> tree,
+        SKRect? cullRect = null)
     {
         var probeSymbols = Stopwatch.StartNew();
         FrameTimingProbe.SymbolEntries++;
@@ -941,7 +942,7 @@ public static class RenderedTileLayerRenderer
         {
             LineSymbolRenderer.Draw(canvas, context, lineSymbol, ref tree,
                 placementWorldToScreen, rotation, renderedLayer.ShowValidBorders,
-                drawContext, drawWorldToScreen, entry.Run!);
+                drawContext, drawWorldToScreen, entry.Run!, cullRect);
         }
         FrameTimingProbe.Symbols += probeSymbols.ElapsedTicks;
     }

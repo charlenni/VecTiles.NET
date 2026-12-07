@@ -23,7 +23,7 @@ public static class FramePerformanceRecorder
 {
     private sealed record Frame(double LastMs, double ZoomLevel, string Path,
         double UpdateMs, double PlanMs, double UnderlayMs, double GeometryMs, double SymbolsMs,
-        long SymbolEntries, long TimestampMs);
+        long SymbolEntries, long TimestampMs, double GcPauseMs, int Gen0, int Gen1, int Gen2);
 
     private static readonly List<Frame> Frames = new();
     private static Performance? _performance;
@@ -31,6 +31,8 @@ public static class FramePerformanceRecorder
     private static double _pendingZoomLevel = double.NaN;
     private static (long Update, long Plan, long Underlay, long Geometry, long Symbols, long SymbolEntries) _lastProbe;
     private static long _startTick;
+    private static double _lastGcPauseMs;
+    private static readonly int[] LastGcCounts = new int[3];
     private static readonly List<long> Heartbeats = new();
 
     private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
@@ -57,6 +59,10 @@ public static class FramePerformanceRecorder
     {
         _performance = performance;
         _startTick = Environment.TickCount64;
+        _lastGcPauseMs = GC.GetTotalPauseDuration().TotalMilliseconds;
+        LastGcCounts[0] = GC.CollectionCount(0);
+        LastGcCounts[1] = GC.CollectionCount(1);
+        LastGcCounts[2] = GC.CollectionCount(2);
         _lastCount = performance.Count;
         _pendingZoomLevel = double.NaN;
         _lastProbe = (0, 0, 0, 0, 0, 0);
@@ -81,6 +87,10 @@ public static class FramePerformanceRecorder
             var probe = (FrameTimingProbe.Update, FrameTimingProbe.Plan,
                 FrameTimingProbe.Underlay, FrameTimingProbe.Geometry, FrameTimingProbe.Symbols,
                 FrameTimingProbe.SymbolEntries);
+            var gcPauseMs = GC.GetTotalPauseDuration().TotalMilliseconds;
+            var gc0 = GC.CollectionCount(0);
+            var gc1 = GC.CollectionCount(1);
+            var gc2 = GC.CollectionCount(2);
             Frames.Add(new Frame(_performance.LastDrawingTime, _pendingZoomLevel, FrameTimingProbe.Path,
                 Ms(probe.Update - _lastProbe.Update),
                 Ms(probe.Plan - _lastProbe.Plan),
@@ -88,7 +98,13 @@ public static class FramePerformanceRecorder
                 Ms(probe.Geometry - _lastProbe.Geometry),
                 Ms(probe.Symbols - _lastProbe.Symbols),
                 probe.SymbolEntries - _lastProbe.SymbolEntries,
-                Environment.TickCount64));
+                Environment.TickCount64,
+                gcPauseMs - _lastGcPauseMs,
+                gc0 - LastGcCounts[0], gc1 - LastGcCounts[1], gc2 - LastGcCounts[2]));
+            _lastGcPauseMs = gcPauseMs;
+            LastGcCounts[0] = gc0;
+            LastGcCounts[1] = gc1;
+            LastGcCounts[2] = gc2;
             _lastProbe = probe;
         }
 
@@ -108,7 +124,8 @@ public static class FramePerformanceRecorder
                 $"zoom {frame.ZoomLevel:F2}: {frame.LastMs,7:F2} ms | {frame.Path,-7} | " +
                 $"update {frame.UpdateMs,6:F2} plan {frame.PlanMs,5:F2} " +
                 $"underlay {frame.UnderlayMs,6:F2} geometry {frame.GeometryMs,7:F2} symbols {frame.SymbolsMs,5:F2} " +
-                $"entries {frame.SymbolEntries,5} t+{(frame.TimestampMs - _startTick) / 1000.0,7:F3} s");
+                $"entries {frame.SymbolEntries,5} t+{(frame.TimestampMs - _startTick) / 1000.0,7:F3} s " +
+                $"gc {frame.GcPauseMs,6:F1} ms {frame.Gen0}/{frame.Gen1}/{frame.Gen2}");
         }
 
         writer.WriteLine($"{Frames.Count} frames");

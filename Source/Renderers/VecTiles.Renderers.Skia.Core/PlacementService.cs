@@ -106,9 +106,10 @@ public sealed class PlacementService
     /// </summary>
     private (TilesKey Tiles, int Zoom)? _currentKey;
 
-    private CancellationTokenSource? _viewCts;
     private CancellationTokenSource? _runCts;
     private CancellationTokenSource? _debounceCts;
+    private readonly List<FetchPass> _fetchPasses = new();
+    private HashSet<TileIndex> _currentTileIndexes = new();
 
     /// <summary>
     /// The last placement result that was handed out. It keeps the current
@@ -232,16 +233,19 @@ public sealed class PlacementService
             {
                 var previousKey = _currentKey;
                 _currentKey = key;
+                _currentTileIndexes = [.. infoArray.Select(info => info.Index)];
 
-                // A change of the view stops the debounce timer, the fetch
-                // pass and the placement run of the old view in progress
+                // A change of the view stops the debounce timer and the
+                // placement run of the old view in progress. The fetch passes
+                // keep running (a fetch that has started is never cancelled):
+                // a zoom at a capped tile schema requests the same tiles as
+                // the previous views, so their fetches stay useful. A pass is
+                // only stopped when its tile set no longer overlaps the
+                // current view at all (see StartFetchPass).
                 _debounceCts?.Cancel();
                 _debounceCts?.Dispose();
                 _runCts?.Cancel();
                 _runCts?.Dispose();
-                _viewCts?.Cancel();
-                _viewCts?.Dispose();
-                _viewCts = new CancellationTokenSource();
                 _runCts = new CancellationTokenSource();
                 _debounceCts = new CancellationTokenSource();
 
@@ -258,7 +262,7 @@ public sealed class PlacementService
                     // Geometry first: the fetch of the tiles starts
                     // immediately, not debounced (every arrived tile raises
                     // TileArrived and redraws the map)
-                    StartFetchPass(infoArray, key, centerWorld, _viewCts!.Token);
+                    StartFetchPass(infoArray, key, centerWorld);
 
                     // Symbols follow, once the zoom has settled
                     StartDelayedRun(infoArray, key, zoomLevel, worldToScreen, centerWorld, _debounceCts!.Token,
@@ -297,8 +301,8 @@ public sealed class PlacementService
             {
                 // Blocks until the pass over the current view has finished;
                 // used by tests and tooling
-                _viewCts?.Dispose();
-                _viewCts = null;
+                _runCts?.Dispose();
+                _runCts = null;
             }
         }
 
@@ -352,8 +356,11 @@ public sealed class PlacementService
     /// Rebuilds the arrived tiles of the view after a view change: a pan
     /// keeps the tiles that still belong to the new tile set, so they draw
     /// immediately without waiting for the fetch pass (the map does not
-    /// flicker while panning). A zoom change keeps nothing: tiles of another
-    /// zoom level are not drawn.
+    /// flicker while panning). A zoom change keeps the tiles that still
+    /// belong to the new tile set too: at a tile schema capped by the data
+    /// zoom, the views of higher zooms request the same tiles (a subset
+    /// while zooming in), so the view fills without a refetch. Tiles of
+    /// another zoom level are not drawn and are dropped.
     /// </summary>
     private void RetainTilesOnViewChange((TilesKey Tiles, int Zoom)? previousKey, (TilesKey Tiles, int Zoom) key,
         IReadOnlyList<TileInfo> tileInfos)
@@ -365,15 +372,28 @@ public sealed class PlacementService
 
         if (previousKey is null || previousKey.Value.Zoom != key.Zoom)
         {
-            // The creator references of the old zoom are dropped; the tiles
-            // stay alive as long as the pinned placement view or the tile
-            // cache still hold them
+            var keepIndexes = new HashSet<TileIndex>(tileInfos.Select(info => info.Index));
+            var dropped = new List<ulong>();
+
             foreach (var tileInView in _viewTiles.Values)
             {
+                if (keepIndexes.Contains(tileInView.Info.Index))
+                {
+                    continue;
+                }
+
+                // The creator reference of the dropped tile goes away; the
+                // tile stays alive as long as the pinned placement view or
+                // the tile cache still hold it
                 tileInView.Tile.Release();
+                dropped.Add(tileInView.Tile.Tile.Id);
             }
 
-            _viewTiles.Clear();
+            foreach (var id in dropped)
+            {
+                _viewTiles.Remove(id);
+            }
+
             return;
         }
 
@@ -411,6 +431,14 @@ public sealed class PlacementService
             _placements.Clear();
             _inFlight.Clear();
             _incompleteAttempts.Clear();
+            // The running fetch passes belong to the old content as well:
+            // their queued fetches are stopped, started ones finish into the
+            // tile cache (harmless, the tiles are re-fetched on demand)
+            foreach (var pass in _fetchPasses)
+            {
+                pass.Cts.Cancel();
+            }
+
             foreach (var tileInView in _viewTiles.Values)
             {
                 tileInView.Tile.Release();
@@ -441,6 +469,7 @@ public sealed class PlacementService
             // the view and nothing would be fetched or drawn until the user
             // moves the map
             _currentKey = null;
+            _currentTileIndexes = new HashSet<TileIndex>();
             _generation++;
         }
     }
@@ -530,30 +559,90 @@ public sealed class PlacementService
     }
 
     /// <summary>
+    /// A running fetch pass: the tile indexes it fetches and the token that
+    /// cancels its queued (not yet started) fetches.
+    /// </summary>
+    private sealed class FetchPass
+    {
+        public required HashSet<TileIndex> TileIndexes;
+        public required CancellationTokenSource Cts;
+    }
+
+    /// <summary>
     /// Fetches the tiles of the current view immediately (center first via
     /// the scheduler); every arrived tile updates the view snapshot and
     /// raises <see cref="TileArrived"/>.
+    ///
+    /// A fetch that has started is never cancelled: the tile is rendered
+    /// into the cache and stays useful for the following views, which during
+    /// a zoom at a capped tile schema request a subset of the same tiles.
+    /// Only the fetches of a pass that are still queued are stopped when the
+    /// pass is cancelled. A pass is cancelled when its tile set no longer
+    /// overlaps the current view at all (e.g. after a fast pan): every tile
+    /// it would still fetch is irrelevant then.
     /// </summary>
     private void StartFetchPass(IReadOnlyList<TileInfo> tileInfos, (TilesKey Tiles, int Zoom) key,
-        (double X, double Y)? centerWorld, CancellationToken token)
+        (double X, double Y)? centerWorld)
     {
+        CancelIrrelevantFetchPasses(tileInfos);
+
+        var pass = new FetchPass
+        {
+            TileIndexes = [.. tileInfos.Select(info => info.Index)],
+            Cts = new CancellationTokenSource(),
+        };
+        _fetchPasses.Add(pass);
+
         _ = Task.Run(async () =>
         {
             try
             {
-                await _fetchScheduler.FetchAsync(tileInfos, centerWorld, token,
+                await _fetchScheduler.FetchAsync(tileInfos, centerWorld, pass.Cts.Token,
                     (info, tile) => AddTileToView(key, info, tile)).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
-                // The view changed; the pass of the new view is running
+                // The pass stopped: its tile set no longer overlaps the view
             }
             catch
             {
                 // A failing fetch pass stays incomplete; the placement run
                 // of the same tiles reports the incompleteness
             }
+            finally
+            {
+                lock (_lock)
+                {
+                    _fetchPasses.Remove(pass);
+                }
+
+                pass.Cts.Dispose();
+            }
         });
+    }
+
+    /// <summary>
+    /// Cancels the fetch passes whose tile set shares no tile with the given
+    /// (current) tile set. Called under the lock; the passes remove and
+    /// dispose themselves under the lock too, so a cancelled pass cannot be
+    /// disposed concurrently.
+    /// </summary>
+    private void CancelIrrelevantFetchPasses(IReadOnlyList<TileInfo> tileInfos)
+    {
+        if (_fetchPasses.Count == 0)
+        {
+            return;
+        }
+
+        var current = new HashSet<TileIndex>(tileInfos.Select(info => info.Index));
+
+        foreach (var pass in _fetchPasses)
+        {
+            if (!pass.TileIndexes.Overlaps(current))
+            {
+                pass.Cts.Cancel();
+            }
+        }
     }
 
     /// <summary>
@@ -841,8 +930,10 @@ public sealed class PlacementService
     /// Store an arrived tile in the view snapshot of its view (under the
     /// lock: fetch tasks run in parallel) and raise <see cref="TileArrived"/>
     /// outside the lock. A tile of a pass that no longer belongs to the
-    /// current view (cancelled on a view change, its completion arrives
-    /// late) is ignored.
+    /// current view (its completion arrives late) is ignored — unless it
+    /// still belongs to the tile set of the current view: the fetch passes
+    /// of consecutive views overlap while zooming, and an arrived tile of an
+    /// older pass fills the current view without a new fetch.
     /// </summary>
     private void AddTileToView((TilesKey Tiles, int Zoom) key, TileInfo info, IRenderedTile tile)
     {
@@ -850,9 +941,10 @@ public sealed class PlacementService
 
         lock (_lock)
         {
-            if (_currentKey != key || _viewTiles.ContainsKey(tile.Tile.Id))
+            if (_viewTiles.ContainsKey(tile.Tile.Id) ||
+                (_currentKey != key && !_currentTileIndexes.Contains(info.Index)))
             {
-                // A tile of a superseded view or a duplicate fetch is not
+                // A duplicate fetch or a tile of a superseded view is not
                 // stored: its reference is dropped here (the tile cache
                 // still holds its own)
                 tile.Release();

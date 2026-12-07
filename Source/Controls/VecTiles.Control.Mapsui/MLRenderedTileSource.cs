@@ -29,6 +29,12 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     // others wait for it)
     private readonly ConcurrentDictionary<ulong, Task<bool>> _ancestorRenders = new();
 
+    // The tile renders currently in flight, keyed by tile index: the fetch
+    // passes of consecutive viewport changes overlap while zooming, and the
+    // parallel fetch of the same tile must not render it once per pass (the
+    // first pass triggers the render, the others wait for it)
+    private readonly ConcurrentDictionary<TileIndex, Task<bool>> _tileRenders = new();
+
     /// <summary>
     /// Initializes a new instance of the <see cref="MLRenderedTileSource"/> class from a style file source.
     /// </summary>
@@ -157,6 +163,8 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
 
     /// <summary>
     /// Renders the tile for the given tile info, returning a cached tile when available.
+    /// A concurrent request of the same tile shares one render task; every
+    /// caller takes its own reference from the cache afterwards.
     /// </summary>
     /// <param name="tileInfo">Tile info of the tile to render.</param>
     /// <returns>The rendered tile, or null when it could not be rendered.</returns>
@@ -169,12 +177,45 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
             return tile;
         }
 
-        tile = await _renderer.Render(tileInfo.ToTile());
-        if (tile == null)
-            return null;
-        _cache.Add(tileInfo.Index, tile);
+        var renderTask = _tileRenders.GetOrAdd(tileInfo.Index, _ => RenderTileAsync(tileInfo));
+        try
+        {
+            await renderTask.ConfigureAwait(false);
+        }
+        finally
+        {
+            // Remove exactly this entry, so a concurrent caller waiting for
+            // another task instance is not disturbed
+            _tileRenders.TryRemove(new KeyValuePair<TileIndex, Task<bool>>(tileInfo.Index, renderTask));
+        }
 
-        return tile;
+        return _cache.Find(tileInfo.Index);
+    }
+
+    /// <summary>
+    /// Renders the tile once (double-checked against the cache, so a render
+    /// finished between the outer check and the start of this task is not
+    /// repeated). The cache holds its own reference; the callers re-find the
+    /// tile there with their own reference.
+    /// </summary>
+    private async Task<bool> RenderTileAsync(TileInfo tileInfo)
+    {
+        var cached = _cache.Find(tileInfo.Index);
+        if (cached != null)
+        {
+            cached.Release();
+            return true;
+        }
+
+        var rendered = await _renderer.Render(tileInfo.ToTile()).ConfigureAwait(false);
+        if (rendered == null)
+        {
+            return false;
+        }
+
+        _cache.Add(tileInfo.Index, rendered);
+        rendered.Release();
+        return true;
     }
 
     /// <inheritdoc />

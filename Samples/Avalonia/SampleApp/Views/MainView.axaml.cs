@@ -75,10 +75,15 @@ public partial class MainView : UserControl
         // (e.g. a simplified Chinese font for "zh-cn") instead of tofu
         var languageCode = "zh";
         
+        // Map normal
         _tileSource = new MLRenderedTileSource(styleSource);
+        // Map with SKMesh instead of SKVertices
         //_tileSource = new MLRenderedTileSource(styleSource, useMesh: true);
+        // Map with different language
         //_tileSource = new MLRenderedTileSource(styleSource, languageCode);
-        //_tileSource = new MLRenderedTileSource(styleSource, languageCode, tileSourcesUrls: tileSourcesUrls);
+        // Map with source replacement 
+        //_tileSource = new MLRenderedTileSource(styleSource, tileSourcesUrls: tileSourcesUrls);
+        // Map from Mapsforge source
         //_tileSource = new MFRenderedTileSource($"file://{_pathMF}/zuerich.map", new IdentityTagsConverter("mapsforge"), $"file://{_pathMF}/mapsforge/default.xml");
         
         // The label language of the tile source already activates the

@@ -1,0 +1,64 @@
+<Project Sdk="Uno.Sdk">
+    <PropertyGroup>
+			  <!-- Basis-Targets, die auf jedem Betriebssystem (inkl. Linux) funktionieren -->
+			  <TargetFrameworks>net10.0-desktop;net10.0-browserwasm</TargetFrameworks>
+
+			  <!-- Android hinzufügen (funktioniert auch unter Linux, falls das Android SDK installiert ist) -->
+	  			<TargetFrameworks>$(TargetFrameworks);net10.0-android</TargetFrameworks>
+
+	  			<!-- iOS nur hinzufügen, wenn unter Windows oder macOS gebaut wird -->
+	  			<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx')) or $([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
+
+	  			<!-- Windows App SDK nur unter Windows hinzufügen -->
+	  			<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.26100</TargetFrameworks>
+
+        <OutputType>Exe</OutputType>
+        <UnoSingleProject>true</UnoSingleProject>
+        <Nullable>enable</Nullable>
+
+        <!-- Display name -->
+        <ApplicationTitle>UnoSampleApp</ApplicationTitle>
+        <!-- App Identifier -->
+        <ApplicationId>com.companyname.unosampleapp</ApplicationId>
+        <!-- Versions -->
+        <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+        <ApplicationVersion>1</ApplicationVersion>
+
+        <!--
+          UnoFeatures are used to quickly add and manage features enabled for your app.
+          https://aka.platform.uno/singleproject-features
+    
+          Reactor references Uno.Microsoft.UI.Reactor, at the version this Uno.Sdk was released with.
+        -->
+        <UnoFeatures>
+            Reactor;
+        </UnoFeatures>
+    </PropertyGroup>
+    <PropertyGroup>
+  				<SkiaSharpVersion>4.159.0</SkiaSharpVersion>
+			<!--
+				Pairs with SkiaSharp 4.159.0. Without this, the Uno.Sdk injects
+				HarfBuzzSharp.NativeAssets.* at 14.4.0.100 and restore fails with
+				NU1605 against the HarfBuzzSharp 15.0.0.100 that the rest of the
+				graph (Uno.WinUI 7.0.65, Mapsui) requires.
+			-->
+  				<HarfBuzzSharpVersion>15.0.0.100</HarfBuzzSharpVersion>
+		</PropertyGroup>
+<ItemGroup Condition="$(TargetFramework.Contains('desktop'))">
+  <PackageReference Include="SkiaSharp" Version="4.159.0" />
+  <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.159.0" />
+  <PackageReference Include="SkiaSharp.Resources" Version="4.159.0" />
+  <PackageReference Include="SkiaSharp.SceneGraph" Version="4.159.0" />
+  <PackageReference Include="SkiaSharp.Skottie" Version="4.159.0" />
+  <!-- Activates the GL island of SKCanvasElement: without it the map draws
+       through the software fallback, which rasters at 1x and is stretched
+       by RasterizationScale on presentation (blurry map on scaled displays) -->
+  <PackageReference Include="Uno.WinUI.Graphics3DGL" Version="7.0.65" />
+</ItemGroup>
+<ItemGroup>
+  <PackageReference Include="Mapsui.Uno.WinUI" Version="5.3.0-beta.1" />
+</ItemGroup>
+<ItemGroup>
+  <ProjectReference Include="..\..\..\Source\Controls\VecTiles.Control.Mapsui\VecTiles.Controls.Mapsui.csproj" />
+</ItemGroup>
+</Project>

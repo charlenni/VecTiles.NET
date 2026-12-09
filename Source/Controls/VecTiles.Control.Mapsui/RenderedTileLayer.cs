@@ -399,6 +399,17 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
     public bool ShowValidBorders { get; set; }
 
     /// <summary>
+    /// Gets or sets the scale the canvas content is presented with, overriding
+    /// the scale the canvas matrix reports. Set this on hosts whose screen
+    /// canvas is a recording canvas in logical units that the compositor
+    /// stretches by the rasterization scale on replay (Uno software rendering):
+    /// the offscreen frames are then rasterized in real device pixels and the
+    /// blit is 1:1 after the replay stretch, instead of being upscaled (blurry).
+    /// Null (default) uses the scale of the canvas matrix.
+    /// </summary>
+    public float? PresentationScaleOverride { get; set; }
+
+    /// <summary>
     /// Gets or sets the time in milliseconds the zoom must stay constant
     /// before the placement pass starts. While the zoom keeps changing every
     /// pass would be cancelled by the next change anyway.
@@ -723,14 +734,16 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
             double Width, double Height) old, SKRect oldDestRect,
         float imageWidth, float imageHeight, Viewport current, SKMatrix canvasMatrix)
     {
-        // The image covers the old viewport in DEVICE pixels: its pixel size
-        // is the logical viewport size times the pixel density of the old
-        // draw. The corners must be converted back to the old LOGICAL
+        // The image covers the old viewport in the pixel density of the old
+        // draw: its pixel size is the logical viewport size times that
+        // density. The corners must be converted back to the old LOGICAL
         // pixels before they are mapped to world positions, otherwise the
         // frame is drawn with a wrong scale and offset (visible on HiDPI
-        // screens).
-        var densityX = oldDestRect.Width / (float)old.Width;
-        var densityY = oldDestRect.Height / (float)old.Height;
+        // screens). The density is derived from the image size, so it stays
+        // correct when the dest rect is in logical units of a recording
+        // canvas while the frame was rasterized at the presentation scale
+        var densityX = imageWidth / (float)old.Width;
+        var densityY = imageHeight / (float)old.Height;
         if (densityX <= 0 || densityY <= 0)
         {
             return null;

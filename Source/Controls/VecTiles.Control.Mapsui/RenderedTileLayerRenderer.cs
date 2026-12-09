@@ -177,6 +177,17 @@ public static class RenderedTileLayerRenderer
             densityY = 1;
         }
 
+        // The host can override the density when the canvas matrix does not
+        // carry the real presentation scale (Uno software rendering draws
+        // through a recording canvas in logical units and stretches the
+        // recorded picture by the rasterization scale on replay — rasterizing
+        // the frames at the reported 1x would blur them)
+        if (renderedLayer.PresentationScaleOverride is { } presentationScale && presentationScale > 0f)
+        {
+            densityX = presentationScale;
+            densityY = presentationScale;
+        }
+
         // The device space rect the viewport maps to: the blit target of the
         // offscreen frame (the canvas matrix is reset for the blit, so it is
         // not applied twice)
@@ -202,6 +213,10 @@ public static class RenderedTileLayerRenderer
         object frameKey = (view.Placement, tilesKey, viewport.CenterX, viewport.CenterY,
             viewport.Resolution, viewport.Rotation, viewport.Width, viewport.Height,
             destRect, zoomLevel, placementFade.Old, (byte)Math.Round(placementFade.OldAlpha * 255),
+            // The frame density changes the pixel size of the frame (a moved
+            // window on a screen with a different rasterization scale must not
+            // reuse the frame rasterized for the old scale)
+            densityX, densityY,
             // The border flags change the content of the frame: without them
             // a toggled checkbox would still blit the rasterized old frame
             renderedLayer.ShowValidBorders,

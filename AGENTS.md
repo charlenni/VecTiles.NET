@@ -32,7 +32,8 @@ dotnet build VecTiles.NET.sln
 dotnet test VecTiles.NET.sln
 ```
 
-All projects target `net10.0`.
+All projects in `Source/` and `Tests/` multi-target `net9.0;net10.0;net11.0`. Samples and
+benchmarks target `net10.0` only (Uno.WinUI 7.x requires net10.0).
 
 ## Architecture and data flow
 
@@ -80,7 +81,8 @@ Key interfaces in `Source/VecTiles.Common/Interfaces/`: `ITileDataSource`, `ITil
 
 ## Conventions
 
-- C# / .NET 10; follow the existing code style (file-scoped conventions, folder-per-concern:
+- C# / .NET 9, .NET 10 and .NET 11; code must compile against all target frameworks, so stick to
+  APIs available in net9.0 (C# 13) unless guarded. Follow the existing code style (file-scoped conventions, folder-per-concern:
   `Enums/`, `Interfaces/`, `Primitives/`, `Extensions/`, `Exceptions/` inside `VecTiles.Common`).
 - Tests are xUnit; every new feature should come with tests in the matching `Tests/*.Tests`
   project.

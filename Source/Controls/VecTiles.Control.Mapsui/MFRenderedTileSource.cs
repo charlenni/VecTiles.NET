@@ -43,9 +43,9 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
     private readonly RenderedTileCache _cache;
     private readonly ILayerStyle[] _styles;
     private readonly string _name;
-    private readonly float[] _center = [];
+    private readonly float[] _center;
     private readonly float? _zoom;
-    private readonly Dictionary<string, Attribution> _attributions = new();
+    private readonly Dictionary<string, Attribution> _attributions;
     private readonly MapsforgeTileDataSource? _mapsforgeDataSource;
     private readonly string? _tempFile;
 
@@ -72,41 +72,151 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
     /// the map draws on a GPU-backed surface; on a raster (CPU) surface the mesh draw is
     /// a no-op and fill/line layers would stay empty.</param>
     public MFRenderedTileSource(string mapSource, ITagsConverter? tagConverter, string styleSource, IVertexPipeline? vertexPipeline = null)
+        : this(LoadSync(mapSource, tagConverter, styleSource, vertexPipeline))
+    {
+    }
+
+    /// <summary>
+    /// Creates a new <see cref="MFRenderedTileSource"/> from a Mapsforge map file and a style
+    /// file. The blocking counterpart of <see cref="CreateAsync"/>; the non-blocking
+    /// alternative is to await <see cref="CreateAsync"/> instead.
+    /// </summary>
+    /// <param name="mapSource">The Mapsforge map data file (.map) in file path, file:// or
+    /// http(s):// notation, optionally prefixed with "mapsforge:"/"mapsforge://". An http(s)
+    /// source is downloaded once to a temporary file and served from there (it is deleted when
+    /// the tile source is disposed).</param>
+    /// <param name="tagConverter">Converts the raw tags of the features to the tag and source
+    /// layer conventions of the style. Pass <see cref="IdentityTagsConverter"/> with the source
+    /// layer fallback of the theme, i.e. <c>new IdentityTagsConverter("mapsforge")</c> (or
+    /// <see cref="IdentityTagsConverter.Instance"/> when the theme references empty source
+    /// layers), for a Mapsforge render theme (data file and theme share the tag conventions);
+    /// leave null for an MapLibre style, which applies the MapLibre schema.</param>
+    /// <param name="styleSource">The style file: a Mapsforge render theme (.xml) or an
+    /// MapLibre style file (.json), as path or URL.</param>
+    /// <param name="vertexPipeline">Optional vertex pipeline for the fill and line layers.
+    /// The default is the classic vertex pipeline (<see cref="VerticesPipeline.Instance"/>).
+    /// Pass <c>MeshPipeline.Instance</c> (VecTiles.Renderers.Skia.Mesh) for the GPU mesh
+    /// pipeline (SKMesh with persistent vertex buffers). Only use the mesh pipeline when
+    /// the map draws on a GPU-backed surface; on a raster (CPU) surface the mesh draw is
+    /// a no-op and fill/line layers would stay empty.</param>
+    /// <returns>The created tile source.</returns>
+    public static MFRenderedTileSource Create(string mapSource, ITagsConverter? tagConverter, string styleSource, IVertexPipeline? vertexPipeline = null)
+    {
+        return new MFRenderedTileSource(LoadSync(mapSource, tagConverter, styleSource, vertexPipeline));
+    }
+
+    /// <summary>
+    /// Loads the map file and the style file asynchronously and creates the tile source from
+    /// them. The non-blocking alternative to the
+    /// <see cref="MFRenderedTileSource(string, ITagsConverter?, string, IVertexPipeline?)"/>
+    /// constructor, which blocks until the map and the style are loaded.
+    /// </summary>
+    /// <param name="mapSource">The Mapsforge map data file (.map) in file path, file:// or
+    /// http(s):// notation, optionally prefixed with "mapsforge:"/"mapsforge://". An http(s)
+    /// source is downloaded once to a temporary file and served from there (it is deleted when
+    /// the tile source is disposed).</param>
+    /// <param name="tagConverter">Converts the raw tags of the features to the tag and source
+    /// layer conventions of the style. Pass <see cref="IdentityTagsConverter"/> with the source
+    /// layer fallback of the theme, i.e. <c>new IdentityTagsConverter("mapsforge")</c> (or
+    /// <see cref="IdentityTagsConverter.Instance"/> when the theme references empty source
+    /// layers), for a Mapsforge render theme (data file and theme share the tag conventions);
+    /// leave null for an MapLibre style, which applies the MapLibre schema.</param>
+    /// <param name="styleSource">The style file: a Mapsforge render theme (.xml) or an
+    /// MapLibre style file (.json), as path or URL.</param>
+    /// <param name="vertexPipeline">Optional vertex pipeline for the fill and line layers.
+    /// The default is the classic vertex pipeline (<see cref="VerticesPipeline.Instance"/>).
+    /// Pass <c>MeshPipeline.Instance</c> (VecTiles.Renderers.Skia.Mesh) for the GPU mesh
+    /// pipeline (SKMesh with persistent vertex buffers). Only use the mesh pipeline when
+    /// the map draws on a GPU-backed surface; on a raster (CPU) surface the mesh draw is
+    /// a no-op and fill/line layers would stay empty.</param>
+    /// <returns>A task that completes with the created tile source.</returns>
+    public static async Task<MFRenderedTileSource> CreateAsync(string mapSource, ITagsConverter? tagConverter, string styleSource, IVertexPipeline? vertexPipeline = null)
+    {
+        return new MFRenderedTileSource(await LoadAsync(mapSource, tagConverter, styleSource, vertexPipeline).ConfigureAwait(false));
+    }
+
+    private MFRenderedTileSource(LoadedSource loaded)
+    {
+        _renderer = loaded.Renderer;
+        _cache = new RenderedTileCache(200, 300);
+        _styles = loaded.Styles;
+        _name = loaded.Name;
+        _center = loaded.Center;
+        _zoom = loaded.Zoom;
+        _attributions = loaded.Attributions;
+        _mapsforgeDataSource = loaded.MapsforgeDataSource;
+        _tempFile = loaded.TempFile;
+
+        Schema = new GlobalSphericalMercator512(YAxis.OSM, 0, 24);  // Default format in VecTiles.NET
+        Name = _name;
+
+        Attribution = _attributions.Count > 0 ? _attributions.Values.First() : new Attribution(string.Empty, string.Empty);
+    }
+
+    /// <summary>
+    /// The parts of the tile source that the loading of the map file and the
+    /// style file provide; the constructor only wires them up.
+    /// </summary>
+    private sealed class LoadedSource
+    {
+        public required Renderer Renderer { get; init; }
+        public required ILayerStyle[] Styles { get; init; }
+        public required string Name { get; init; }
+        public float[] Center { get; init; } = [];
+        public float? Zoom { get; init; }
+        public Dictionary<string, Attribution> Attributions { get; init; } = [];
+        public MapsforgeTileDataSource? MapsforgeDataSource { get; init; }
+        public string? TempFile { get; init; }
+    }
+
+    private static LoadedSource LoadSync(string mapSource, ITagsConverter? tagConverter, string styleSource, IVertexPipeline? vertexPipeline)
+    {
+        return LoadAsync(mapSource, tagConverter, styleSource, vertexPipeline).GetAwaiter().GetResult();
+    }
+
+    private static async Task<LoadedSource> LoadAsync(string mapSource, ITagsConverter? tagConverter, string styleSource, IVertexPipeline? vertexPipeline)
     {
         // Style loaders expect URL notation; a plain file path is normalized to file://
         if (styleSource.IndexOf(':') < 0)
             styleSource = ToFileSource(styleSource);
         var mapPath = LoadMapFile(mapSource);
 
-        _mapsforgeDataSource = new MapsforgeTileDataSource([mapPath], 0, 24);
-        _tempFile = mapPath != mapSource ? mapPath : null;
+        var mapsforgeDataSource = new MapsforgeTileDataSource([mapPath], 0, 24);
+        var tempFile = mapPath != mapSource ? mapPath : null;
 
         var vectorDataSource = new VectorTileDataSource(
-            _mapsforgeDataSource, new MapsforgeTileConverter(tagConverter));
+            mapsforgeDataSource, new MapsforgeTileConverter(tagConverter));
+
+        ILayerStyle[] styles;
+        string name;
+        float[] center = [];
+        float? zoom = null;
+        var attributions = new Dictionary<string, Attribution>();
+        Renderer renderer;
 
         if (IsMapsforgeStyle(styleSource))
         {
-            var theme = MFRenderThemeLoader.Load(styleSource).Result;
+            var theme = await MFRenderThemeLoader.Load(styleSource).ConfigureAwait(false);
 
             // Icon and pattern sources of the theme are resolved against the folder of the
             // theme file; the sprite factory of the rendering must use the same location the
             // loader used, so SVG and raster references resolve identically at render time
             var spriteFactory = new MFSpriteFactory(MFRenderThemeLoader.GetThemeBaseDirectory(styleSource));
-            _styles = theme.Layers.Cast<ILayerStyle>().ToArray();
-            _name = Path.GetFileNameWithoutExtension(styleSource);
+            styles = theme.Layers.Cast<ILayerStyle>().ToArray();
+            name = Path.GetFileNameWithoutExtension(styleSource);
 
             // Mapsforge theme layers render the features of the map file directly; all of them
             // reference the single source layer "mapsforge" of the identity-converted data
-            _renderer = new Renderer(
+            renderer = new Renderer(
                 [new KeyValuePair<string, ITileDataSource>(theme.Source, vectorDataSource)],
-                _styles,
-                new RenderFactory(_styles, new MFPaintFactory(spriteFactory), new MFSymbolFactory(spriteFactory), vertexPipeline ?? VerticesPipeline.Instance));
+                styles,
+                new RenderFactory(styles, new MFPaintFactory(spriteFactory), new MFSymbolFactory(spriteFactory), vertexPipeline ?? VerticesPipeline.Instance));
         }
         else
         {
             // Sources are created manually below, because vector data comes from the map file
-            var styleFile = StyleFileLoader.Load(styleSource, createSources: false,
-                vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory).Result;
+            var styleFile = await StyleFileLoader.Load(styleSource, createSources: false,
+                vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory).ConfigureAwait(false);
 
             foreach (var omtSource in styleFile.Sources.Values)
             {
@@ -120,7 +230,7 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
                     // a source that cannot be created is skipped, its layers render nothing
                     try
                     {
-                        omtSource.CreateAsync().Wait();
+                        await omtSource.CreateAsync().ConfigureAwait(false);
                     }
                     catch (Exception exception)
                     {
@@ -130,36 +240,41 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
                 }
             }
 
-            _styles = styleFile.Layers;
-            _name = styleFile.Name;
-            _center = styleFile.Center;
-            _zoom = styleFile.Zoom;
+            styles = styleFile.Layers;
+            name = styleFile.Name;
+            center = styleFile.Center;
+            zoom = styleFile.Zoom;
 
-            _renderer = new Renderer(
+            renderer = new Renderer(
                 styleFile.Sources
                     .Where(s => s.Value.DataSource != null)
                     .Select(s => new KeyValuePair<string, ITileDataSource>(s.Key, s.Value.DataSource!)),
-                _styles,
-                new RenderFactory(_styles, new PaintFactory(styleFile.Sprites), new SymbolFactory(styleFile.Sprites), vertexPipeline ?? VerticesPipeline.Instance));
+                styles,
+                new RenderFactory(styles, new PaintFactory(styleFile.Sprites), new SymbolFactory(styleFile.Sprites), vertexPipeline ?? VerticesPipeline.Instance));
 
             SourceWarnings.ReportSourcesWithoutDataSource(styleFile.Name, styleFile);
 
-            foreach (var s in styleFile.Sources.Values.Where(s => _styles.Any(l => l.Source == s.Name)))
+            foreach (var s in styleFile.Sources.Values.Where(s => styles.Any(l => l.Source == s.Name)))
             {
                 if (string.IsNullOrEmpty(s.Attribution))
                     continue;
 
                 var attribution = new Attribution(RemoveHtmlTags(s.Attribution), ExtractHtmlUrl(s.Attribution) ?? (s.Url ?? string.Empty));
-                _attributions.Add(s.Name, attribution);
+                attributions.Add(s.Name, attribution);
             }
         }
 
-        _cache = new RenderedTileCache(200, 300);
-
-        Schema = new GlobalSphericalMercator512(YAxis.OSM, 0, 24);  // Default format in VecTiles.NET
-        Name = _name;
-
-        Attribution = _attributions.Count > 0 ? _attributions.Values.First() : new Attribution(string.Empty, string.Empty);
+        return new LoadedSource
+        {
+            Renderer = renderer,
+            Styles = styles,
+            Name = name,
+            Center = center,
+            Zoom = zoom,
+            Attributions = attributions,
+            MapsforgeDataSource = mapsforgeDataSource,
+            TempFile = tempFile
+        };
     }
 
     /// <summary>

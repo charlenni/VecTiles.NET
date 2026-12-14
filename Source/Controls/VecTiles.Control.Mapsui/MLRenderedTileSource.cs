@@ -35,8 +35,36 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     private readonly ConcurrentDictionary<TileIndex, Task<bool>> _tileRenders = new();
 
     /// <summary>
+    /// Creates a new <see cref="MLRenderedTileSource"/> from a style file source. The blocking
+    /// counterpart of <see cref="CreateAsync"/>; the non-blocking alternative is to await
+    /// <see cref="CreateAsync"/> instead.
+    /// </summary>
+    /// <param name="source">Source in URL notation pointing to the MapLibre style file, including to the data sources and sprites it references.</param>
+    /// <param name="labelLanguage">Optional language code that rewrites the text fields of the
+    /// layers which show a name to prefer the localized name attribute ("name:&lt;language code&gt;")
+    /// of the tile data (see <see cref="StyleRewrite.RewriteLabelLanguage"/>). It also activates
+    /// the script-aware font resolution of the FontCache (see
+    /// <see cref="FontCache.SetLabelLanguage"/>), so the localized labels are drawn with a font
+    /// that covers their script.</param>
+    /// <param name="tileSourceUrl">Optional TileJSON URL or tile URL template that replaces the
+    /// URLs of the vector sources of the style, so the style draws other tile data of the same
+    /// schema (see <see cref="StyleRewrite.RewriteTileSourceUrls"/>).</param>
+    /// <param name="vertexPipeline">Optional vertex pipeline for the fill and line layers.
+    /// The default is the classic vertex pipeline (<see cref="VerticesPipeline.Instance"/>).
+    /// Pass <c>MeshPipeline.Instance</c> (VecTiles.Renderers.Skia.Mesh) for the GPU mesh
+    /// pipeline (SKMesh with persistent vertex buffers). Only use the mesh pipeline when
+    /// the map draws on a GPU-backed surface; on a raster (CPU) surface the mesh draw is
+    /// a no-op and fill/line layers would stay empty.</param>
+    /// <returns>The created tile source.</returns>
+    public static MLRenderedTileSource Create(string source, string? labelLanguage = null,
+        IReadOnlyDictionary<string, string>? tileSourcesUrls = null, IVertexPipeline? vertexPipeline = null)
+    {
+        return CreateAsync(source, labelLanguage, tileSourcesUrls, vertexPipeline).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
     /// Loads the style file source asynchronously and creates the tile source from it. The
-    /// non-blocking alternative to the <see cref="MLRenderedTileSource(string, string?, IReadOnlyDictionary{string, string}?, bool)"/>
+    /// non-blocking alternative to the <see cref="MLRenderedTileSource(string, string?, IReadOnlyDictionary{string, string}?, IVertexPipeline?)"/>
     /// constructor, which blocks until the style file and its sources and sprites are loaded.
     /// </summary>
     /// <param name="source">Source in URL notation pointing to the MapLibre style file, including to the data sources and sprites it references.</param>

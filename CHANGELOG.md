@@ -5,6 +5,46 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions correspond to the Git tags of the same name.
 
+## [0.6.1] – 2026-12-14
+
+### Added
+
+- `MLRenderedTileSource.CreateAsync`: loads the style file asynchronously and
+  creates the tile source without blocking the caller, so style file downloads
+  no longer freeze the UI thread. `MFRenderedTileSource.CreateAsync` does the
+  same for the Mapsforge map file and the style file. The blocking
+  counterparts are the static `Create` methods and the constructors; both
+  samples create their tile source asynchronously; the Uno sample loads its
+  layers in an asynchronous effect and keeps its checkboxes responsive while
+  the online styles download. ([1df35b5])
+- New Uno 7.x sample app (`Samples/Uno/UnoSampleApp`): one map control with
+  lazily created layers for two online MapLibre styles and a local Mapsforge
+  map, per-layer error display instead of a crash on load failure, and a
+  Reactor-style component tree around a stable Mapsui control.
+  ([8ba6684], [2892ba5])
+
+### Changed
+
+- The libraries and tests multi-target `net9.0`, `net10.0` and `net11.0`, so
+  the NuGet packages carry a lib folder per framework. Samples and benchmarks
+  stay on net10.0 (Uno.WinUI 7.x requires net10.0); `global.json` moves from
+  SDK 10.0.115 to 11.0.100, since the pinned SDK refused the net11.0 target.
+  ([255970a])
+- The mesh pipeline is decoupled from the rest: the `useMesh` flag of
+  `MLRenderedTileSource` and `MFRenderedTileSource` is replaced by an optional
+  `IVertexPipeline vertexPipeline` parameter (default: the classic
+  `VerticesPipeline`; pass `MeshPipeline.Instance` for the GPU mesh pipeline).
+  The Controls project no longer references `VecTiles.Renderers.Skia.Mesh`
+  and the `VecTiles.Skia` package no longer ships it, so the package can run
+  without the SkiaSharp version the mesh APIs require; a separate mesh
+  package may follow. ([2fadc4b])
+- SkiaSharp, HarfBuzz and the Linux native assets of `Skia.Core`,
+  `Skia.Vertices` and the `VecTiles.Skia` package are pinned to 4.158.1; the
+  Mesh project stays on 4.159.0 for its `SKMesh` APIs (NuGet unifies to
+  4.159.0 automatically when it is referenced). ([2fadc4b])
+- Removed the compiler warnings thrown while creating the NuGet packages.
+  ([f69b177])
+
 ## [0.6.0] – 2026-12-07
 
 ### Added
@@ -517,7 +557,9 @@ This release comprises 134 commits; the list below shows the highlights.
   and credits (Mapbox, OpenMapTiles, Protomaps, Mapsforge,
   mapbox-vector-tile-cs). ([5385b5f], [b0dfc6b], [a1677f5], [eda31f3])
 
-[Unreleased]: https://github.com/charlenni/VecTiles.NET/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/charlenni/VecTiles.NET/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/charlenni/VecTiles.NET/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/charlenni/VecTiles.NET/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.3.0...v0.4.0
@@ -619,3 +661,9 @@ This release comprises 134 commits; the list below shows the highlights.
 [44264e9]: https://github.com/charlenni/VecTiles.NET/commit/44264e9
 [0cd1b3c]: https://github.com/charlenni/VecTiles.NET/commit/0cd1b3c
 [0f97141]: https://github.com/charlenni/VecTiles.NET/commit/0f97141
+[f69b177]: https://github.com/charlenni/VecTiles.NET/commit/f69b177
+[8ba6684]: https://github.com/charlenni/VecTiles.NET/commit/8ba6684
+[2892ba5]: https://github.com/charlenni/VecTiles.NET/commit/2892ba5
+[1df35b5]: https://github.com/charlenni/VecTiles.NET/commit/1df35b5
+[255970a]: https://github.com/charlenni/VecTiles.NET/commit/255970a
+[2fadc4b]: https://github.com/charlenni/VecTiles.NET/commit/2fadc4b

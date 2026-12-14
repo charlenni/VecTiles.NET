@@ -26,7 +26,6 @@
     <ProjectReference Include="..\..\Renderers\VecTiles.Renderers.Common\VecTiles.Renderers.Common.csproj" />
     <ProjectReference Include="..\..\Renderers\VecTiles.Renderers.Skia.Core\VecTiles.Renderers.Skia.Core.csproj" />
     <ProjectReference Include="..\..\Renderers\VecTiles.Renderers.Skia.Vertices\VecTiles.Renderers.Skia.Vertices.csproj" />
-    <ProjectReference Include="..\..\Renderers\VecTiles.Renderers.Skia.Mesh\VecTiles.Renderers.Skia.Mesh.csproj" />
     <ProjectReference Include="..\..\Styles\VecTiles.Styles.Mapsforge\VecTiles.Styles.Mapsforge.csproj" />
     <ProjectReference Include="..\..\Styles\VecTiles.Styles.MapLibre\VecTiles.Styles.MapLibre.csproj" />
   </ItemGroup>

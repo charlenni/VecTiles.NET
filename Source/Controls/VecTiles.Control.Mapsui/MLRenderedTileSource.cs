@@ -7,7 +7,6 @@ using VecTiles.Common.Primitives;
 using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Renderers.Skia;
-using VecTiles.Renderers.Skia.Mesh;
 using VecTiles.Renderers.Skia.Primitives;
 using VecTiles.Styles.MapLibre;
 using MapsuiLogger = Mapsui.Logging.Logger;
@@ -50,21 +49,20 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// <param name="tileSourceUrl">Optional TileJSON URL or tile URL template that replaces the
     /// URLs of the vector sources of the style, so the style draws other tile data of the same
     /// schema (see <see cref="StyleRewrite.RewriteTileSourceUrls"/>).</param>
-    /// <param name="useMesh">
-    /// Draws fill and line layers with the GPU mesh pipeline (SKMesh with
-    /// persistent vertex buffers) instead of the classic vertex pipeline.
-    /// Only set this when the map draws on a GPU-backed surface; on a raster
-    /// (CPU) surface the mesh draw is a no-op and fill/line layers would stay
-    /// empty (see <see cref="MeshPipeline"/>).
-    /// </param>
+    /// <param name="vertexPipeline">Optional vertex pipeline for the fill and line layers.
+    /// The default is the classic vertex pipeline (<see cref="VerticesPipeline.Instance"/>).
+    /// Pass <c>MeshPipeline.Instance</c> (VecTiles.Renderers.Skia.Mesh) for the GPU mesh
+    /// pipeline (SKMesh with persistent vertex buffers). Only use the mesh pipeline when
+    /// the map draws on a GPU-backed surface; on a raster (CPU) surface the mesh draw is
+    /// a no-op and fill/line layers would stay empty.</param>
     /// <returns>A task that completes with the created tile source.</returns>
     public static async Task<MLRenderedTileSource> CreateAsync(string source, string? labelLanguage = null,
-        IReadOnlyDictionary<string, string>? tileSourcesUrls = null, bool useMesh = false)
+        IReadOnlyDictionary<string, string>? tileSourcesUrls = null, IVertexPipeline? vertexPipeline = null)
     {
         var styleFile = await StyleFileLoader.Load(source, vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory,
             labelLanguage: labelLanguage, tileSourcesUrls: tileSourcesUrls).ConfigureAwait(false);
 
-        return new MLRenderedTileSource(styleFile, labelLanguage, useMesh);
+        return new MLRenderedTileSource(styleFile, labelLanguage, vertexPipeline ?? VerticesPipeline.Instance);
     }
 
     /// <summary>
@@ -94,22 +92,21 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// <param name="tileSourceUrl">Optional TileJSON URL or tile URL template that replaces the
     /// URLs of the vector sources of the style, so the style draws other tile data of the same
     /// schema (see <see cref="StyleRewrite.RewriteTileSourceUrls"/>).</param>
-    /// <param name="useMesh">
-    /// Draws fill and line layers with the GPU mesh pipeline (SKMesh with
-    /// persistent vertex buffers) instead of the classic vertex pipeline.
-    /// Only set this when the map draws on a GPU-backed surface; on a raster
-    /// (CPU) surface the mesh draw is a no-op and fill/line layers would stay
-    /// empty (see <see cref="MeshPipeline"/>).
-    /// </param>
+    /// <param name="vertexPipeline">Optional vertex pipeline for the fill and line layers.
+    /// The default is the classic vertex pipeline (<see cref="VerticesPipeline.Instance"/>).
+    /// Pass <c>MeshPipeline.Instance</c> (VecTiles.Renderers.Skia.Mesh) for the GPU mesh
+    /// pipeline (SKMesh with persistent vertex buffers). Only use the mesh pipeline when
+    /// the map draws on a GPU-backed surface; on a raster (CPU) surface the mesh draw is
+    /// a no-op and fill/line layers would stay empty.</param>
     public MLRenderedTileSource(string source, string? labelLanguage = null, IReadOnlyDictionary<string, string>? tileSourcesUrls = null,
-        bool useMesh = false)
+        IVertexPipeline? vertexPipeline = null)
         : this(StyleFileLoader.Load(source, vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory,
                 labelLanguage: labelLanguage, tileSourcesUrls: tileSourcesUrls).GetAwaiter().GetResult(),
-            labelLanguage, useMesh)
+            labelLanguage, vertexPipeline ?? VerticesPipeline.Instance)
     {
     }
 
-    private MLRenderedTileSource(StyleFile styleFile, string? labelLanguage, bool useMesh)
+    private MLRenderedTileSource(StyleFile styleFile, string? labelLanguage, IVertexPipeline vertexPipeline)
     {
         _styleFile = styleFile;
 
@@ -126,7 +123,7 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
         var minZoom = 0;
         var maxZoom = 24;
 
-        _renderer = new Renderer(omtStyleFile.Sources.Where(s => s.Value.DataSource != null).Select(s => new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource!)), omtStyleFile.Layers, new RenderFactory(omtStyleFile.Layers, new PaintFactory(omtStyleFile.Sprites), new SymbolFactory(omtStyleFile.Sprites), useMesh ? MeshPipeline.Instance : VerticesPipeline.Instance), EnsureAncestorRenderedAsync);
+        _renderer = new Renderer(omtStyleFile.Sources.Where(s => s.Value.DataSource != null).Select(s => new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource!)), omtStyleFile.Layers, new RenderFactory(omtStyleFile.Layers, new PaintFactory(omtStyleFile.Sprites), new SymbolFactory(omtStyleFile.Sprites), vertexPipeline), EnsureAncestorRenderedAsync);
         SourceWarnings.ReportSourcesWithoutDataSource(omtStyleFile.Name, omtStyleFile);
         _cache = new RenderedTileCache(200, 300);
 

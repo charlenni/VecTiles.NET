@@ -108,8 +108,9 @@ public partial class MainView : UserControl
         
         // Map normal
         _tileSource = await MLRenderedTileSource.CreateAsync(styleSource);
-        // Map with SKMesh instead of SKVertices
-        //_tileSource = await MLRenderedTileSource.CreateAsync(styleSource, useMesh: true);
+        // Map with SKMesh instead of SKVertices (requires a reference to
+        // VecTiles.Renderers.Skia.Mesh)
+        //_tileSource = await MLRenderedTileSource.CreateAsync(styleSource, vertexPipeline: MeshPipeline.Instance);
         // Map with different language
         //_tileSource = await MLRenderedTileSource.CreateAsync(styleSource, languageCode);
         // Map with source replacement 

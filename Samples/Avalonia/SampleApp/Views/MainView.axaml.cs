@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reactive;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -36,9 +37,9 @@ public partial class MainView : UserControl
     private readonly string _pathPMT = "Files/Protomaps";
     private readonly string _pathVT = "Files/VersaTiles";
     private readonly string _pathMLT = "Files/MapLibreTiles";
-    private readonly TileGridDebugLayer _debugLayer;
-    private readonly IRenderedTileSource _tileSource;
-    private readonly RenderedTileLayer _tileLayer;
+    private TileGridDebugLayer? _debugLayer;
+    private IRenderedTileSource? _tileSource;
+    private RenderedTileLayer? _tileLayer;
     private bool _updatingRotationSlider;
 
     /// <summary>
@@ -49,7 +50,37 @@ public partial class MainView : UserControl
     public MainView()
     {
         InitializeComponent();
-                
+
+        // The tile source is created after the view is loaded, so the style
+        // file load does not block the UI thread (see MLRenderedTileSource.CreateAsync)
+        Loaded += async (_, _) => await LoadMapAsync();
+
+        var rotationSliderObservable = RotationSlider.GetObservable(Slider.ValueProperty);
+        rotationSliderObservable.Subscribe(new AnonymousObserver<double>(value =>
+        {
+            // Skip updates that only mirror the map rotation back into the slider
+            if (_updatingRotationSlider)
+            {
+                return;
+            }
+
+            MapControl.Map.Navigator.RotateTo(value);
+        }));
+
+        // Keep the slider in sync with the map rotation, e.g. while rotating
+        // by gesture or by the "Rotate map" button animation
+        MapControl.Map.Navigator.ViewportChanged += Navigator_ViewportChanged;
+
+        MapControl.PointerReleased += MapControl_PointerReleased;
+    }
+
+    /// <summary>
+    /// Loads the style file asynchronously, adds the rendered tile layer and
+    /// the tile grid debug layer to the map, creates the style checkboxes and
+    /// the zoom widget and centers the map on the style's center/zoom.
+    /// </summary>
+    private async Task LoadMapAsync()
+    {
         var styleSource = $"file://{_pathOMT}/osm-liberty.json";
         //var styleSource = $"file://{_pathOMT}/osm-liberty-for-mapsforge.json";
         //var styleSource = $"file://{_pathPMT}/protomaps-light-style.json";
@@ -76,13 +107,13 @@ public partial class MainView : UserControl
         var languageCode = "zh";
         
         // Map normal
-        _tileSource = new MLRenderedTileSource(styleSource);
+        _tileSource = await MLRenderedTileSource.CreateAsync(styleSource);
         // Map with SKMesh instead of SKVertices
-        //_tileSource = new MLRenderedTileSource(styleSource, useMesh: true);
+        //_tileSource = await MLRenderedTileSource.CreateAsync(styleSource, useMesh: true);
         // Map with different language
-        //_tileSource = new MLRenderedTileSource(styleSource, languageCode);
+        //_tileSource = await MLRenderedTileSource.CreateAsync(styleSource, languageCode);
         // Map with source replacement 
-        //_tileSource = new MLRenderedTileSource(styleSource, tileSourcesUrls: tileSourcesUrls);
+        //_tileSource = await MLRenderedTileSource.CreateAsync(styleSource, tileSourcesUrls: tileSourcesUrls);
         // Map from Mapsforge source
         //_tileSource = new MFRenderedTileSource($"file://{_pathMF}/zuerich.map", new IdentityTagsConverter("mapsforge"), $"file://{_pathMF}/mapsforge/default.xml");
         
@@ -132,8 +163,6 @@ public partial class MainView : UserControl
 
         MapControl.Map.Widgets.Add(new MouseCoordinatesWidget());
 
-        MapControl.PointerReleased += MapControl_PointerReleased;
-
         MapControl.Map.Widgets.Add(new ZoomWidget(MapControl.Map)
         {
             // Change ZoomPosition to place the widget: TopLeft, TopCenter, TopRight,
@@ -163,22 +192,6 @@ public partial class MainView : UserControl
             }
         }
 
-        var rotationSliderObservable = RotationSlider.GetObservable(Slider.ValueProperty);
-        rotationSliderObservable.Subscribe(new AnonymousObserver<double>(value =>
-        {
-            // Skip updates that only mirror the map rotation back into the slider
-            if (_updatingRotationSlider)
-            {
-                return;
-            }
-
-            MapControl.Map.Navigator.RotateTo(value);
-        }));
-
-        // Keep the slider in sync with the map rotation, e.g. while rotating
-        // by gesture or by the "Rotate map" button animation
-        MapControl.Map.Navigator.ViewportChanged += Navigator_ViewportChanged;
-
         var (centerPoint, zoom) = GetCenterPoint();
 
         MapControl.Map.Navigator.CenterOnAndZoomTo(centerPoint, zoom.ToResolution());
@@ -186,6 +199,11 @@ public partial class MainView : UserControl
 
     private void CheckBoxDebugLayer_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
+        if (_debugLayer == null)
+        {
+            return;
+        }
+
         _debugLayer.Enabled = CheckBoxDebugLayer.IsChecked ?? false;
 
         MapControl.Map.RefreshGraphics();
@@ -194,6 +212,11 @@ public partial class MainView : UserControl
 
     private void CheckBoxValid_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
+        if (_tileLayer == null)
+        {
+            return;
+        }
+
         _tileLayer.ShowValidBorders = CheckBoxValidBorder.IsChecked ?? false;
 
         MapControl.Map.RefreshGraphics();
@@ -201,7 +224,7 @@ public partial class MainView : UserControl
 
     private void StyleCheckBox_Click(ILayerStyle style, CheckBox checkBox)
     {
-        if (style is not LayerStyle layerStyle)
+        if (style is not LayerStyle layerStyle || _tileSource == null || _tileLayer == null)
         {
             return;
         }
@@ -254,11 +277,11 @@ public partial class MainView : UserControl
     private (MPoint centerPoint, float zoom) GetCenterPoint()
     {
         // Center and zoom the map on the center/zoom of the style file, if they are set
-        var center = _tileSource.Center;
+        var center = _tileSource?.Center ?? [];
         var mPoint = center.Length >= 2
             ? Mapsui.Projections.SphericalMercator.FromLonLat(new Mapsui.MPoint(center[0], center[1]))
             : Mapsui.Projections.SphericalMercator.FromLonLat(new Mapsui.MPoint(8.5417, 47.3769));
-        var f = _tileSource.Zoom ?? 17.9f;
+        var f = _tileSource?.Zoom ?? 17.9f;
         return (mPoint, f);
     }
 

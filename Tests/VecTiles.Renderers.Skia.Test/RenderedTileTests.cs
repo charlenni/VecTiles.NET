@@ -77,6 +77,26 @@ public class RenderedTileTests
     }
 
     /// <summary>
+    /// The async factory loads the style file without blocking the caller and
+    /// creates a tile source that behaves like the synchronously created one.
+    /// </summary>
+    [Fact]
+    public async Task CreateAsync_LoadsStyleAndRendersTile()
+    {
+        var styleSource = $"file://{_path}/osm-liberty.json";
+
+        var tileSource = await MLRenderedTileSource.CreateAsync(styleSource);
+
+        Assert.NotEmpty(tileSource.Styles);
+        Assert.NotEmpty(tileSource.Center);
+        Assert.Equal("OSM Liberty", tileSource.Name);
+
+        var tile = await tileSource.GetTileAsync(new TileInfo { Index = new TileIndex(CenterX, CenterY, Zoom) });
+
+        Assert.NotNull(tile);
+    }
+
+    /// <summary>
     /// Renders the given tile with the unified tile layer renderer on a canvas,
     /// surrounded by a ring of neighboring tiles (3x3), so that geometry and
     /// line symbols crossing the tile border are drawn correctly. The renderer

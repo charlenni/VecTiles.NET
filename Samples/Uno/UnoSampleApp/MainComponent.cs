@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Mapsui;
 using Mapsui.UI.WinUI;
 using Microsoft.UI.Reactor;
@@ -23,14 +24,14 @@ public class MainComponent : Component
     /// </summary>
     private sealed class LayerEntry
     {
-        public LayerEntry(string name, Func<RenderedTileLayer> createLayer)
+        public LayerEntry(string name, Func<Task<RenderedTileLayer>> createLayer)
         {
             Name = name;
             CreateLayer = createLayer;
         }
 
         public string Name { get; }
-        public Func<RenderedTileLayer> CreateLayer { get; }
+        public Func<Task<RenderedTileLayer>> CreateLayer { get; }
         public RenderedTileLayer? Layer { get; set; }
         public string? Error { get; set; }
     }
@@ -48,17 +49,17 @@ public class MainComponent : Component
     // Mapsforge map with its render theme (local files from the repository).
     private readonly List<LayerEntry> _layers =
     [
-        new("basemap.de", () => new RenderedTileLayer(
-            new MLRenderedTileSource("https://sgx.geodatenzentrum.de/gdz_basemapde_vektor/styles/bm_web_col.json"))),
+        new("basemap.de", async () => new RenderedTileLayer(
+            await MLRenderedTileSource.CreateAsync("https://sgx.geodatenzentrum.de/gdz_basemapde_vektor/styles/bm_web_col.json"))),
 
-        new("OpenFreeMap", () => new RenderedTileLayer(
-            new MLRenderedTileSource("https://tiles.openfreemap.org/styles/liberty"))),
+        new("OpenFreeMap", async () => new RenderedTileLayer(
+            await MLRenderedTileSource.CreateAsync("https://tiles.openfreemap.org/styles/liberty"))),
 
-        new("Mapsforge Zuerich", () => new RenderedTileLayer(
+        new("Mapsforge Zuerich", () => Task.FromResult(new RenderedTileLayer(
             new MFRenderedTileSource(
                 FindRepoFile("Files/Mapsforge/zuerich.map"),
                 new IdentityTagsConverter("mapsforge"),
-                FindRepoFile("Files/Mapsforge/mapsforge/default.xml")))),
+                FindRepoFile("Files/Mapsforge/mapsforge/default.xml"))))),
     ];
 
     public override Element Render()
@@ -72,32 +73,41 @@ public class MainComponent : Component
 
         // Create every layer once. A failed entry keeps its error text and
         // shows up as a disabled checkbox instead of taking the app down.
+        // The loading runs asynchronously, so the style file downloads do
+        // not block the UI thread (see MLRenderedTileSource.CreateAsync);
+        // the effect itself stays synchronous, so the loading task is only
+        // started here
         UseEffect(() =>
         {
-            for (var i = 0; i < _layers.Count; i++)
-            {
-                if (_layers[i].Layer != null || _layers[i].Error != null)
-                {
-                    continue;
-                }
+            LoadLayersAsync();
 
-                try
+            async void LoadLayersAsync()
+            {
+                for (var i = 0; i < _layers.Count; i++)
                 {
-                    if (_layers[i].CreateLayer() is { } layer)
+                    if (_layers[i].Layer != null || _layers[i].Error != null)
                     {
-                        layer.PresentationScaleOverride = _mapControl.PresentationScale;
-                        _layers[i].Layer = layer;
-                        _mapControl.Map.Layers.Add(layer);
+                        continue;
+                    }
+
+                    try
+                    {
+                        if (await _layers[i].CreateLayer() is { } layer)
+                        {
+                            layer.PresentationScaleOverride = _mapControl.PresentationScale;
+                            _layers[i].Layer = layer;
+                            _mapControl.Map.Layers.Add(layer);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _layers[i].Error = ex.Message;
                     }
                 }
-                catch (Exception ex)
-                {
-                    _layers[i].Error = ex.Message;
-                }
-            }
 
-            CenterOnFirstLayer();
-            setLoaded(1);
+                CenterOnFirstLayer();
+                setLoaded(1);
+            }
         }, []);
 
         // Mirror the checkbox state onto the layer visibility. Layers are

@@ -36,7 +36,41 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     private readonly ConcurrentDictionary<TileIndex, Task<bool>> _tileRenders = new();
 
     /// <summary>
+    /// Loads the style file source asynchronously and creates the tile source from it. The
+    /// non-blocking alternative to the <see cref="MLRenderedTileSource(string, string?, IReadOnlyDictionary{string, string}?, bool)"/>
+    /// constructor, which blocks until the style file and its sources and sprites are loaded.
+    /// </summary>
+    /// <param name="source">Source in URL notation pointing to the MapLibre style file, including to the data sources and sprites it references.</param>
+    /// <param name="labelLanguage">Optional language code that rewrites the text fields of the
+    /// layers which show a name to prefer the localized name attribute ("name:&lt;language code&gt;")
+    /// of the tile data (see <see cref="StyleRewrite.RewriteLabelLanguage"/>). It also activates
+    /// the script-aware font resolution of the FontCache (see
+    /// <see cref="FontCache.SetLabelLanguage"/>), so the localized labels are drawn with a font
+    /// that covers their script.</param>
+    /// <param name="tileSourceUrl">Optional TileJSON URL or tile URL template that replaces the
+    /// URLs of the vector sources of the style, so the style draws other tile data of the same
+    /// schema (see <see cref="StyleRewrite.RewriteTileSourceUrls"/>).</param>
+    /// <param name="useMesh">
+    /// Draws fill and line layers with the GPU mesh pipeline (SKMesh with
+    /// persistent vertex buffers) instead of the classic vertex pipeline.
+    /// Only set this when the map draws on a GPU-backed surface; on a raster
+    /// (CPU) surface the mesh draw is a no-op and fill/line layers would stay
+    /// empty (see <see cref="MeshPipeline"/>).
+    /// </param>
+    /// <returns>A task that completes with the created tile source.</returns>
+    public static async Task<MLRenderedTileSource> CreateAsync(string source, string? labelLanguage = null,
+        IReadOnlyDictionary<string, string>? tileSourcesUrls = null, bool useMesh = false)
+    {
+        var styleFile = await StyleFileLoader.Load(source, vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory,
+            labelLanguage: labelLanguage, tileSourcesUrls: tileSourcesUrls).ConfigureAwait(false);
+
+        return new MLRenderedTileSource(styleFile, labelLanguage, useMesh);
+    }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="MLRenderedTileSource"/> class from a style file source.
+    /// Blocks until the style file and its sources and sprites are loaded; the style file load
+    /// happens asynchronously, so prefer <see cref="CreateAsync"/> when the caller can await it.
     /// </summary>
     /// <param name="source">Source in URL notation pointing to the MapLibre style file, including to the data sources and sprites it references.</param>
     public MLRenderedTileSource(string source) : this(source, labelLanguage: null, tileSourcesUrls: null)
@@ -46,7 +80,9 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// <summary>
     /// Initializes a new instance of the <see cref="MLRenderedTileSource"/> class from a style
     /// file source, with the label language and the tile source of the style rewritten before
-    /// it is loaded.
+    /// it is loaded. Blocks until the style file and its sources and sprites are loaded; the
+    /// style file load happens asynchronously, so prefer <see cref="CreateAsync"/> when the
+    /// caller can await it.
     /// </summary>
     /// <param name="source">Source in URL notation pointing to the MapLibre style file, including to the data sources and sprites it references.</param>
     /// <param name="labelLanguage">Optional language code that rewrites the text fields of the
@@ -67,9 +103,15 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// </param>
     public MLRenderedTileSource(string source, string? labelLanguage = null, IReadOnlyDictionary<string, string>? tileSourcesUrls = null,
         bool useMesh = false)
+        : this(StyleFileLoader.Load(source, vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory,
+                labelLanguage: labelLanguage, tileSourcesUrls: tileSourcesUrls).GetAwaiter().GetResult(),
+            labelLanguage, useMesh)
     {
-        _styleFile = StyleFileLoader.Load(source, vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory,
-            labelLanguage: labelLanguage, tileSourcesUrls: tileSourcesUrls).Result;
+    }
+
+    private MLRenderedTileSource(StyleFile styleFile, string? labelLanguage, bool useMesh)
+    {
+        _styleFile = styleFile;
 
         // The label language activates the script-aware font resolution of
         // the FontCache (see FontCache.SetLabelLanguage), so the labels of

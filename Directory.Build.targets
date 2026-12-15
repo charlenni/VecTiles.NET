@@ -2,13 +2,13 @@
 
   <!-- SkiaSharp native library on Linux.
 
-       Third-party dependencies (Topten.RichTextKit, Mapsui, Avalonia.Skia) pull in the
-       fontconfig-linked SkiaSharp.NativeAssets.Linux, which on older patch versions is
+       The managed SkiaSharp packages bring no Linux native assets themselves, so
+       SkiaSharp.NativeAssets.Linux.NoDependencies provides the libSkiaSharp used here.
+       Third-party dependencies (Topten.RichTextKit, the Uno Skia runtimes) still pull in
+       the fontconfig-linked SkiaSharp.NativeAssets.Linux, which on older patch versions is
        incompatible with the managed SkiaSharp packages used here and requires system
-       libfontconfig at runtime. All VecTiles projects therefore reference
-       SkiaSharp.NativeAssets.Linux.NoDependencies and the fontconfig-linked package's
-       native assets are removed below, so only the NoDependencies libSkiaSharp remains
-       in the output and deps.json. -->
+       libfontconfig at runtime. The fontconfig-linked package's native assets are removed
+       below, so only the NoDependencies libSkiaSharp remains in the output and deps.json. -->
   <Target Name="RemoveFontconfigSkiaNativeAssets" AfterTargets="ResolvePackageAssets">
     <ItemGroup>
       <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"

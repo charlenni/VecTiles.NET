@@ -16,6 +16,16 @@ namespace UnoSampleApp;
 
 public class MainComponent : Component
 {
+    // Mapsui flings the map on pointer release (UseFling defaults to true,
+    // same on Avalonia and Uno). A quick mouse pan easily reaches the default
+    // velocity cap of 4000 px/s, after which the map glides for up to a
+    // second; that feels far too aggressive on the desktop, so cap the fling
+    // velocity lower.
+    static MainComponent()
+    {
+        Mapsui.Manipulations.FlingTracker.MaxVelocity = 2000;
+    }
+
     /// <summary>
     /// One map layer: a display name plus the factory that builds its tile
     /// source and layer. Layer creation reads style or map files (network or
@@ -39,10 +49,7 @@ public class MainComponent : Component
     // A stable Mapsui control: Reactor re-renders this component many times,
     // but the control and its layers live across renders. It is mounted into
     // the element tree once, through the .Set() escape hatch on a Grid.
-    // The RasterizationAware subclass feeds XamlRoot.RasterizationScale into
-    // the layers (Uno software renderer records at 1x and stretches on
-    // replay; see RasterizationAwareMapControl).
-    private readonly RasterizationAwareMapControl _mapControl = new();
+    private readonly Mapsui.UI.WinUI.MapControl _mapControl = new();
 
     // The layer catalog. Every entry is created from a VecTiles rendered tile
     // source: a MapLibre style (online), another MapLibre style (online) and a
@@ -94,7 +101,6 @@ public class MainComponent : Component
                     {
                         if (await _layers[i].CreateLayer() is { } layer)
                         {
-                            layer.PresentationScaleOverride = _mapControl.PresentationScale;
                             _layers[i].Layer = layer;
                             _mapControl.Map.Layers.Add(layer);
                         }

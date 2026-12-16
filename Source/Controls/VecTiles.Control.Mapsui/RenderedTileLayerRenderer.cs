@@ -177,15 +177,22 @@ public static class RenderedTileLayerRenderer
             densityY = 1;
         }
 
-        // The host can override the density when the canvas matrix does not
-        // carry the real presentation scale (Uno software rendering draws
-        // through a recording canvas in logical units and stretches the
-        // recorded picture by the rasterization scale on replay — rasterizing
-        // the frames at the reported 1x would blur them)
-        if (renderedLayer.PresentationScaleOverride is { } presentationScale && presentationScale > 0f)
+        // The scale the canvas content is presented with: the canvas matrix
+        // does not carry it on all platforms (Uno records the drawing in
+        // logical units and applies the display scale when it replays the
+        // recording), so Mapsui reports the display scale separately
+        // (RenderService.PixelDensity). The offscreen frames must be
+        // rasterized at that scale, so the blit is 1:1 after the
+        // presentation instead of being stretched (blurry)
+        var pixelDensity = (float)renderService.PixelDensity;
+        if (pixelDensity > densityX)
         {
-            densityX = presentationScale;
-            densityY = presentationScale;
+            densityX = pixelDensity;
+        }
+
+        if (pixelDensity > densityY)
+        {
+            densityY = pixelDensity;
         }
 
         // The device space rect the viewport maps to: the blit target of the

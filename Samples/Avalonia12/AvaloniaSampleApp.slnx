@@ -1,0 +1,11 @@
+﻿<Solution>
+  <Project Path="AvaloniaSampleApp.Android/AvaloniaSampleApp.Android.csproj">
+    <Deploy />
+  </Project>
+  <Project Path="AvaloniaSampleApp.Browser/AvaloniaSampleApp.Browser.csproj" />
+  <Project Path="AvaloniaSampleApp.Desktop/AvaloniaSampleApp.Desktop.csproj" />
+  <Project Path="AvaloniaSampleApp.iOS/AvaloniaSampleApp.iOS.csproj">
+    <Deploy />
+  </Project>
+  <Project Path="AvaloniaSampleApp/AvaloniaSampleApp.csproj" />
+</Solution>

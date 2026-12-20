@@ -19,7 +19,7 @@ class Program
         // starve, paints stop, and the wall-clock zoom animation sleeps until
         // the next paint catches up with a jump. A higher minimum thread count
         // keeps the loop responsive while the pool is busy.
-        ThreadPool.SetMinThreads(workerThreads: 64, completionPortThreads: 16);
+        //ThreadPool.SetMinThreads(workerThreads: 64, completionPortThreads: 16);
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }

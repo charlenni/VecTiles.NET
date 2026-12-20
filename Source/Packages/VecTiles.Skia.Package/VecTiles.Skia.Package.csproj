@@ -18,11 +18,11 @@
 
   <ItemGroup>
     <PackageReference Include="Earcut.NET" Version="1.2.0" />
-    <PackageReference Include="protobuf-net" Version="3.4.51" />
+    <PackageReference Include="protobuf-net" Version="3.4.68" />
     <PackageReference Include="SkiaSharp" Version="4.158.1" />
     <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.158.1" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.158.1" />
-    <PackageReference Include="Topten.RichTextKit" Version="0.7.177" />
+    <PackageReference Include="Topten.RichTextKit" Version="0.7.178" />
   </ItemGroup>
 
   <!-- NuGet dependencies on the VecTiles packages, only used while packing

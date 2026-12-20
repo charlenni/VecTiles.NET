@@ -11,8 +11,8 @@
     <PackageReference Include="SkiaSharp" Version="4.158.1" />
     <PackageReference Include="SkiaSharp.HarfBuzz" Version="4.158.1" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.158.1" />
-    <PackageReference Include="Svg.Skia" Version="5.2.5" />
-    <PackageReference Include="Topten.RichTextKit" Version="0.7.177" />
+    <PackageReference Include="Svg.Skia" Version="6.0.0" />
+    <PackageReference Include="Topten.RichTextKit" Version="0.7.178" />
   </ItemGroup>
 
   <ItemGroup>

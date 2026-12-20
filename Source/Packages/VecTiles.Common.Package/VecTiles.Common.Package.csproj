@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <PackageReference Include="NetTopologySuite.Features" Version="2.2.0" />
-    <PackageReference Include="BruTile" Version="6.0.0" />
+    <PackageReference Include="BruTile" Version="6.1.0-beta.1" />
     <PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
   </ItemGroup>
 

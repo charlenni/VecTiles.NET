@@ -399,17 +399,6 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
     public bool ShowValidBorders { get; set; }
 
     /// <summary>
-    /// Gets or sets the scale the canvas content is presented with, overriding
-    /// the scale the canvas matrix reports. Set this on hosts whose screen
-    /// canvas is a recording canvas in logical units that the compositor
-    /// stretches by the rasterization scale on replay (Uno software rendering):
-    /// the offscreen frames are then rasterized in real device pixels and the
-    /// blit is 1:1 after the replay stretch, instead of being upscaled (blurry).
-    /// Null (default) uses the scale of the canvas matrix.
-    /// </summary>
-    public float? PresentationScaleOverride { get; set; }
-
-    /// <summary>
     /// Gets or sets the time in milliseconds the zoom must stay constant
     /// before the placement pass starts. While the zoom keeps changing every
     /// pass would be cancelled by the next change anyway.

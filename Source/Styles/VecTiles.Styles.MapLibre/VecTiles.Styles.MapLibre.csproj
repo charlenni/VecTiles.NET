@@ -8,7 +8,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="VecTiles.Styles.Tests" />
-    <PackageReference Include="protobuf-net" Version="3.4.51" />
+    <PackageReference Include="protobuf-net" Version="3.4.68" />
   </ItemGroup>
 
   <ItemGroup>

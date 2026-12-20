@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace VecTiles.Styles.MapLibre.Json;
 
@@ -23,6 +24,10 @@ public static class StyleJson
             NumberHandling = JsonNumberHandling.AllowReadingFromString,
             PropertyNameCaseInsensitive = true,
             ReadCommentHandling = JsonCommentHandling.Skip,
+            // Explicitly set the reflection-based resolver. In .NET WASM,
+            // the default resolver is disabled by trimming; setting it
+            // explicitly re-enables reflection-based deserialization.
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
         };
 
         return options;

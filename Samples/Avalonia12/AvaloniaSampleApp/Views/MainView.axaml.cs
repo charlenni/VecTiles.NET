@@ -117,14 +117,14 @@ public partial class MainView : UserControl
     /// </summary>
     private async Task LoadMapAsync()
     {
-        //var styleSource = ToUrl($"{_pathOMT}/osm-liberty.json");
+        var styleSource = ToUrl($"{_pathOMT}/osm-liberty.json");
         //var styleSource = ToUrl($"{_pathOMT}/osm-liberty-for-mapsforge.json");
         //var styleSource = ToUrl($"{_pathPMT}/protomaps-light-style.json");
         //var styleSource = ToUrl($"{_pathVT}/versatiles-en-style.json");
         //var styleSource = ToUrl($"{_pathMLT}/MapLibreTiles-osm-liberty.json");
         //var styleSource = ToUrl($"{_pathMLT}/MapLibreTiles-style.json");
         //var styleSource = $"https://api.protomaps.com/styles/v5/light/en.json?key=YOUR_API_KEY";
-        var styleSource = "https://sgx.geodatenzentrum.de/gdz_basemapde_vektor/styles/bm_web_col.json";
+        //var styleSource = "https://sgx.geodatenzentrum.de/gdz_basemapde_vektor/styles/bm_web_col.json";
         //var styleSource = "https://tiles.openfreemap.org/styles/liberty";
 
         // A TileJSON or a tile template describes the tile data (tile urls,

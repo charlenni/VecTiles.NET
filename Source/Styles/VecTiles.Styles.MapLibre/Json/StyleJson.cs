@@ -12,9 +12,7 @@ namespace VecTiles.Styles.MapLibre.Json;
 public static class StyleJson
 {
     /// <summary>
-    /// Shared options for all style file deserialization. Uses the
-    /// source-generated <see cref="StyleJsonContext"/> for AOT/trimming
-    /// compatibility in .NET WASM.
+    /// Shared options for all style file deserialization
     /// </summary>
     public static JsonSerializerOptions Options { get; } = CreateOptions();
 
@@ -26,7 +24,10 @@ public static class StyleJson
             NumberHandling = JsonNumberHandling.AllowReadingFromString,
             PropertyNameCaseInsensitive = true,
             ReadCommentHandling = JsonCommentHandling.Skip,
-            TypeInfoResolver = StyleJsonContext.Default,
+            // Explicitly set the reflection-based resolver. In .NET WASM,
+            // the default resolver is disabled by trimming; setting it
+            // explicitly re-enables reflection-based deserialization.
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
         };
 
         return options;

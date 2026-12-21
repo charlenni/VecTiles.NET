@@ -4,13 +4,27 @@
         <OutputType>Exe</OutputType>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <Nullable>enable</Nullable>
+        <!-- Disable trimming so reflection-based JSON serialization works -->
+        <PublishTrimmed>false</PublishTrimmed>
+        <IlcDisableReflection>false</IlcDisableReflection>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="Avalonia.Browser"/>
+        <PackageReference Include="HarfBuzzSharp.NativeAssets.WebAssembly"/>
     </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\AvaloniaSampleApp\AvaloniaSampleApp.csproj" />
+    </ItemGroup>
+
+    <!-- Copy sample files to wwwroot so the dev server serves them.
+         The dev server serves static files from wwwroot/, not from the
+         output root where the shared project copies them. -->
+    <ItemGroup>
+        <Content Include="..\..\..\Files\**\*">
+            <Link>wwwroot\Files\%(RecursiveDir)%(Filename)%(Extension)</Link>
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
     </ItemGroup>
 </Project>

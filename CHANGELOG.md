@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions correspond to the Git tags of the same name.
 
+## [Unreleased]
+
+### Fixed
+
+- **WASM:** `HttpTileDataSource` no longer hangs in .NET WASM. BruTile's
+  `HttpTileSource.GetTileAsync` never completes in WASM; it is replaced with a
+  direct `HttpClient.GetAsync` call (same pattern as `ByteDataSource`).
+  Tile fetching now works in the browser. ([0145fd4])
+- **WASM:** Sprite JSON deserialization fixed. `Sprite` gets a parameterless
+  constructor, `Atlas`/`Native` are `[JsonIgnore]`, and `Sprite` plus
+  `Dictionary<string, Sprite>` are registered in `StyleJsonContext`.
+  Sprite loading no longer fails with `NoMetadataForType`. ([3c1f3b6])
+
 ## [0.6.1] – 2026-12-14
 
 ### Added

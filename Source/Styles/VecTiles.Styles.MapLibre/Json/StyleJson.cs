@@ -24,10 +24,8 @@ public static class StyleJson
             NumberHandling = JsonNumberHandling.AllowReadingFromString,
             PropertyNameCaseInsensitive = true,
             ReadCommentHandling = JsonCommentHandling.Skip,
-            // Explicitly set the reflection-based resolver. In .NET WASM,
-            // the default resolver is disabled by trimming; setting it
-            // explicitly re-enables reflection-based deserialization.
-            TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
+            // Use the source-generated context for AOT/trimming compatibility.
+            TypeInfoResolver = StyleJsonContext.Default,
         };
 
         return options;

@@ -7,6 +7,14 @@ Versions correspond to the Git tags of the same name.
 
 ## [Unreleased]
 
+### Changed
+
+- `Directory.Build.targets` removes the `net11.0` target centrally when the
+  active .NET SDK is older than 11 (detected via `NETSDKVersion`), so builds
+  with SDK 10.0.202 — required for Xcode/iOS compatibility — no longer fail
+  with NETSDK1045. The csproj files keep multi-targeting
+  `net9.0;net10.0;net11.0`; builds with SDK 11 or newer are unchanged.
+
 ### Fixed
 
 - **WASM:** `HttpTileDataSource` no longer hangs in .NET WASM. BruTile's

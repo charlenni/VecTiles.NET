@@ -1,5 +1,16 @@
 <Project>
 
+  <!-- When building with a .NET SDK older than 11 (e.g. SDK 10.0.202, required for
+       Xcode/iOS compatibility), the net11.0 target cannot be built (NETSDK1045).
+       Remove it centrally here instead of editing every csproj. Projects keep all
+       their target frameworks when built with SDK 11 or newer. -->
+  <PropertyGroup Condition="'$(NETSDKVersion)' != '' And $([System.Version]::Parse($(NETSDKVersion)).Major) &lt; 11">
+    <!-- Replace() results keep their semicolons escaped (%3B); Unescape is required
+         so the value splits into individual target frameworks again. -->
+    <_VecTilesTargetFrameworks>$(TargetFrameworks.Replace(';net11.0', '').Replace('net11.0;', '').Replace('net11.0', ''))</_VecTilesTargetFrameworks>
+    <TargetFrameworks>$([MSBuild]::Unescape('$(_VecTilesTargetFrameworks)'))</TargetFrameworks>
+  </PropertyGroup>
+
   <!-- SkiaSharp native library on Linux.
 
        The managed SkiaSharp packages bring no Linux native assets themselves, so

@@ -7,6 +7,15 @@ Versions correspond to the Git tags of the same name.
 
 ## [Unreleased]
 
+### Added
+
+- `MLRenderedTileSource` and `MFRenderedTileSource` accept optional
+  `minCachedTiles`/`maxCachedTiles` parameters (defaults 200/300, exposed as
+  `DefaultMinCachedTiles`/`DefaultMaxCachedTiles`) to bound the rendered
+  tile cache; `RenderedTileCache` validates the bounds. The Avalonia sample
+  uses smaller bounds on iOS (60/100), where every cached tile holds native
+  resources and the jetsam memory limit applies.
+
 ### Changed
 
 - The local package feed is no longer listed in `NuGet.config`; normal
@@ -14,12 +23,12 @@ Versions correspond to the Git tags of the same name.
   the packaging projects are active only while packing). `pack-nuget.sh`
   now passes the local feed `artifacts/nugets` explicitly to `dotnet
   restore` (with `CreateNuGets=true` and `--force`) and packs with
-  `--no-restore`.
+  `--no-restore`. ([07ec61a])
 - `Directory.Build.targets` removes the `net11.0` target centrally when the
   active .NET SDK is older than 11 (detected via `NETSDKVersion`), so builds
   with SDK 10.0.202 — required for Xcode/iOS compatibility — no longer fail
   with NETSDK1045. The csproj files keep multi-targeting
-  `net9.0;net10.0;net11.0`; builds with SDK 11 or newer are unchanged.
+  `net9.0;net10.0;net11.0`; builds with SDK 11 or newer are unchanged. ([73be160])
 
 ### Fixed
 
@@ -29,7 +38,7 @@ Versions correspond to the Git tags of the same name.
   the method returns (~168 bytes per segment), which could overflow the
   smaller iOS thread stacks. The buffers are now allocated once outside
   the loop and reused — every iteration fully overwrites them before
-  reading them.
+  reading them. ([cb37ba9])
 - **WASM:** `HttpTileDataSource` no longer hangs in .NET WASM. BruTile's
   `HttpTileSource.GetTileAsync` never completes in WASM; it is replaced with a
   direct `HttpClient.GetAsync` call (same pattern as `ByteDataSource`).
@@ -600,8 +609,10 @@ This release comprises 134 commits; the list below shows the highlights.
 [0.3.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/charlenni/VecTiles.NET/compare/0f1f8f3...v0.2.0
 
+[07ec61a]: https://github.com/charlenni/VecTiles.NET/commit/07ec61a
 [ae3f952]: https://github.com/charlenni/VecTiles.NET/commit/ae3f952
 [b9e32fa]: https://github.com/charlenni/VecTiles.NET/commit/b9e32fa
+[cb37ba9]: https://github.com/charlenni/VecTiles.NET/commit/cb37ba9
 [ceec8a6]: https://github.com/charlenni/VecTiles.NET/commit/ceec8a6
 [c9e797c]: https://github.com/charlenni/VecTiles.NET/commit/c9e797c
 [d3d6b57]: https://github.com/charlenni/VecTiles.NET/commit/d3d6b57
@@ -612,6 +623,7 @@ This release comprises 134 commits; the list below shows the highlights.
 [fb453a8]: https://github.com/charlenni/VecTiles.NET/commit/fb453a8
 [fb831df]: https://github.com/charlenni/VecTiles.NET/commit/fb831df
 [ffb55f9]: https://github.com/charlenni/VecTiles.NET/commit/ffb55f9
+[73be160]: https://github.com/charlenni/VecTiles.NET/commit/73be160
 [0e37424]: https://github.com/charlenni/VecTiles.NET/commit/0e37424
 [0bd89f3]: https://github.com/charlenni/VecTiles.NET/commit/0bd89f3
 [1f0677e]: https://github.com/charlenni/VecTiles.NET/commit/1f0677e

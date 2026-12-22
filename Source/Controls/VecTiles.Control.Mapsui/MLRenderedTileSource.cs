@@ -18,6 +18,18 @@ namespace VecTiles.Controls.Mapsui;
 /// </summary>
 public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
 {
+    /// <summary>
+    /// Default lower bound of the rendered tile cache: when the upper bound
+    /// is exceeded, tiles are evicted down to this count.
+    /// </summary>
+    public const int DefaultMinCachedTiles = 200;
+
+    /// <summary>
+    /// Default upper bound of the rendered tile cache. Every cached tile
+    /// holds the native resources of its layer renderers.
+    /// </summary>
+    public const int DefaultMaxCachedTiles = 300;
+
     private readonly Renderer _renderer;
     private readonly RenderedTileCache _cache;
     private readonly StyleFile _styleFile;
@@ -55,11 +67,18 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// pipeline (SKMesh with persistent vertex buffers). Only use the mesh pipeline when
     /// the map draws on a GPU-backed surface; on a raster (CPU) surface the mesh draw is
     /// a no-op and fill/line layers would stay empty.</param>
+    /// <param name="minCachedTiles">Lower bound of the rendered tile cache:
+    /// when the upper bound is exceeded, tiles are evicted down to this
+    /// count. Lower values reduce the native memory footprint on
+    /// memory-constrained devices (e.g. iOS).</param>
+    /// <param name="maxCachedTiles">Upper bound of the rendered tile cache;
+    /// every cached tile holds the native resources of its layer renderers.</param>
     /// <returns>The created tile source.</returns>
     public static MLRenderedTileSource Create(string source, string? labelLanguage = null,
-        IReadOnlyDictionary<string, string>? tileSourcesUrls = null, IVertexPipeline? vertexPipeline = null)
+        IReadOnlyDictionary<string, string>? tileSourcesUrls = null, IVertexPipeline? vertexPipeline = null,
+        int minCachedTiles = DefaultMinCachedTiles, int maxCachedTiles = DefaultMaxCachedTiles)
     {
-        return CreateAsync(source, labelLanguage, tileSourcesUrls, vertexPipeline).GetAwaiter().GetResult();
+        return CreateAsync(source, labelLanguage, tileSourcesUrls, vertexPipeline, minCachedTiles, maxCachedTiles).GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -83,14 +102,22 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// pipeline (SKMesh with persistent vertex buffers). Only use the mesh pipeline when
     /// the map draws on a GPU-backed surface; on a raster (CPU) surface the mesh draw is
     /// a no-op and fill/line layers would stay empty.</param>
+    /// <param name="minCachedTiles">Lower bound of the rendered tile cache:
+    /// when the upper bound is exceeded, tiles are evicted down to this
+    /// count. Lower values reduce the native memory footprint on
+    /// memory-constrained devices (e.g. iOS).</param>
+    /// <param name="maxCachedTiles">Upper bound of the rendered tile cache;
+    /// every cached tile holds the native resources of its layer renderers.</param>
     /// <returns>A task that completes with the created tile source.</returns>
     public static async Task<MLRenderedTileSource> CreateAsync(string source, string? labelLanguage = null,
-        IReadOnlyDictionary<string, string>? tileSourcesUrls = null, IVertexPipeline? vertexPipeline = null)
+        IReadOnlyDictionary<string, string>? tileSourcesUrls = null, IVertexPipeline? vertexPipeline = null,
+        int minCachedTiles = DefaultMinCachedTiles, int maxCachedTiles = DefaultMaxCachedTiles)
     {
         var styleFile = await StyleFileLoader.Load(source, vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory,
             labelLanguage: labelLanguage, tileSourcesUrls: tileSourcesUrls).ConfigureAwait(false);
 
-        return new MLRenderedTileSource(styleFile, labelLanguage, vertexPipeline ?? VerticesPipeline.Instance);
+        return new MLRenderedTileSource(styleFile, labelLanguage, vertexPipeline ?? VerticesPipeline.Instance,
+            minCachedTiles, maxCachedTiles);
     }
 
     /// <summary>
@@ -126,15 +153,22 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// pipeline (SKMesh with persistent vertex buffers). Only use the mesh pipeline when
     /// the map draws on a GPU-backed surface; on a raster (CPU) surface the mesh draw is
     /// a no-op and fill/line layers would stay empty.</param>
+    /// <param name="minCachedTiles">Lower bound of the rendered tile cache:
+    /// when the upper bound is exceeded, tiles are evicted down to this
+    /// count. Lower values reduce the native memory footprint on
+    /// memory-constrained devices (e.g. iOS).</param>
+    /// <param name="maxCachedTiles">Upper bound of the rendered tile cache;
+    /// every cached tile holds the native resources of its layer renderers.</param>
     public MLRenderedTileSource(string source, string? labelLanguage = null, IReadOnlyDictionary<string, string>? tileSourcesUrls = null,
-        IVertexPipeline? vertexPipeline = null)
+        IVertexPipeline? vertexPipeline = null, int minCachedTiles = DefaultMinCachedTiles, int maxCachedTiles = DefaultMaxCachedTiles)
         : this(StyleFileLoader.Load(source, vectorTileConnectionFactory: DefaultVectorTileConverterFactory.Factory,
                 labelLanguage: labelLanguage, tileSourcesUrls: tileSourcesUrls).GetAwaiter().GetResult(),
-            labelLanguage, vertexPipeline ?? VerticesPipeline.Instance)
+            labelLanguage, vertexPipeline ?? VerticesPipeline.Instance, minCachedTiles, maxCachedTiles)
     {
     }
 
-    private MLRenderedTileSource(StyleFile styleFile, string? labelLanguage, IVertexPipeline vertexPipeline)
+    private MLRenderedTileSource(StyleFile styleFile, string? labelLanguage, IVertexPipeline vertexPipeline,
+        int minCachedTiles, int maxCachedTiles)
     {
         _styleFile = styleFile;
 
@@ -153,7 +187,7 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
 
         _renderer = new Renderer(omtStyleFile.Sources.Where(s => s.Value.DataSource != null).Select(s => new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource!)), omtStyleFile.Layers, new RenderFactory(omtStyleFile.Layers, new PaintFactory(omtStyleFile.Sprites), new SymbolFactory(omtStyleFile.Sprites), vertexPipeline), EnsureAncestorRenderedAsync);
         SourceWarnings.ReportSourcesWithoutDataSource(omtStyleFile.Name, omtStyleFile);
-        _cache = new RenderedTileCache(200, 300);
+        _cache = new RenderedTileCache(minCachedTiles, maxCachedTiles);
 
         // The missing font check runs in RenderedTileLayer after the font
         // resolvers passed to it were registered (see IFontChecker)

@@ -39,6 +39,18 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
     public bool OrdersPlacementByPriority => true;
     private const string TempFolderName = "VecTilesMapsforge";
 
+    /// <summary>
+    /// Default lower bound of the rendered tile cache: when the upper bound
+    /// is exceeded, tiles are evicted down to this count.
+    /// </summary>
+    public const int DefaultMinCachedTiles = 200;
+
+    /// <summary>
+    /// Default upper bound of the rendered tile cache. Every cached tile
+    /// holds the native resources of its layer renderers.
+    /// </summary>
+    public const int DefaultMaxCachedTiles = 300;
+
     private readonly Renderer _renderer;
     private readonly RenderedTileCache _cache;
     private readonly ILayerStyle[] _styles;
@@ -71,8 +83,15 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
     /// pipeline (SKMesh with persistent vertex buffers). Only use the mesh pipeline when
     /// the map draws on a GPU-backed surface; on a raster (CPU) surface the mesh draw is
     /// a no-op and fill/line layers would stay empty.</param>
-    public MFRenderedTileSource(string mapSource, ITagsConverter? tagConverter, string styleSource, IVertexPipeline? vertexPipeline = null)
-        : this(LoadSync(mapSource, tagConverter, styleSource, vertexPipeline))
+    /// <param name="minCachedTiles">Lower bound of the rendered tile cache:
+    /// when the upper bound is exceeded, tiles are evicted down to this
+    /// count. Lower values reduce the native memory footprint on
+    /// memory-constrained devices (e.g. iOS).</param>
+    /// <param name="maxCachedTiles">Upper bound of the rendered tile cache;
+    /// every cached tile holds the native resources of its layer renderers.</param>
+    public MFRenderedTileSource(string mapSource, ITagsConverter? tagConverter, string styleSource, IVertexPipeline? vertexPipeline = null,
+        int minCachedTiles = DefaultMinCachedTiles, int maxCachedTiles = DefaultMaxCachedTiles)
+        : this(LoadSync(mapSource, tagConverter, styleSource, vertexPipeline), minCachedTiles, maxCachedTiles)
     {
     }
 
@@ -99,10 +118,17 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
     /// pipeline (SKMesh with persistent vertex buffers). Only use the mesh pipeline when
     /// the map draws on a GPU-backed surface; on a raster (CPU) surface the mesh draw is
     /// a no-op and fill/line layers would stay empty.</param>
+    /// <param name="minCachedTiles">Lower bound of the rendered tile cache:
+    /// when the upper bound is exceeded, tiles are evicted down to this
+    /// count. Lower values reduce the native memory footprint on
+    /// memory-constrained devices (e.g. iOS).</param>
+    /// <param name="maxCachedTiles">Upper bound of the rendered tile cache;
+    /// every cached tile holds the native resources of its layer renderers.</param>
     /// <returns>The created tile source.</returns>
-    public static MFRenderedTileSource Create(string mapSource, ITagsConverter? tagConverter, string styleSource, IVertexPipeline? vertexPipeline = null)
+    public static MFRenderedTileSource Create(string mapSource, ITagsConverter? tagConverter, string styleSource, IVertexPipeline? vertexPipeline = null,
+        int minCachedTiles = DefaultMinCachedTiles, int maxCachedTiles = DefaultMaxCachedTiles)
     {
-        return new MFRenderedTileSource(LoadSync(mapSource, tagConverter, styleSource, vertexPipeline));
+        return new MFRenderedTileSource(LoadSync(mapSource, tagConverter, styleSource, vertexPipeline), minCachedTiles, maxCachedTiles);
     }
 
     /// <summary>
@@ -129,16 +155,24 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
     /// pipeline (SKMesh with persistent vertex buffers). Only use the mesh pipeline when
     /// the map draws on a GPU-backed surface; on a raster (CPU) surface the mesh draw is
     /// a no-op and fill/line layers would stay empty.</param>
+    /// <param name="minCachedTiles">Lower bound of the rendered tile cache:
+    /// when the upper bound is exceeded, tiles are evicted down to this
+    /// count. Lower values reduce the native memory footprint on
+    /// memory-constrained devices (e.g. iOS).</param>
+    /// <param name="maxCachedTiles">Upper bound of the rendered tile cache;
+    /// every cached tile holds the native resources of its layer renderers.</param>
     /// <returns>A task that completes with the created tile source.</returns>
-    public static async Task<MFRenderedTileSource> CreateAsync(string mapSource, ITagsConverter? tagConverter, string styleSource, IVertexPipeline? vertexPipeline = null)
+    public static async Task<MFRenderedTileSource> CreateAsync(string mapSource, ITagsConverter? tagConverter, string styleSource, IVertexPipeline? vertexPipeline = null,
+        int minCachedTiles = DefaultMinCachedTiles, int maxCachedTiles = DefaultMaxCachedTiles)
     {
-        return new MFRenderedTileSource(await LoadAsync(mapSource, tagConverter, styleSource, vertexPipeline).ConfigureAwait(false));
+        return new MFRenderedTileSource(await LoadAsync(mapSource, tagConverter, styleSource, vertexPipeline).ConfigureAwait(false),
+            minCachedTiles, maxCachedTiles);
     }
 
-    private MFRenderedTileSource(LoadedSource loaded)
+    private MFRenderedTileSource(LoadedSource loaded, int minCachedTiles, int maxCachedTiles)
     {
         _renderer = loaded.Renderer;
-        _cache = new RenderedTileCache(200, 300);
+        _cache = new RenderedTileCache(minCachedTiles, maxCachedTiles);
         _styles = loaded.Styles;
         _name = loaded.Name;
         _center = loaded.Center;

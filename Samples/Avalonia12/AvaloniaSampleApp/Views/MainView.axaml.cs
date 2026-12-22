@@ -142,8 +142,13 @@ public partial class MainView : UserControl
         // (e.g. a simplified Chinese font for "zh-cn") instead of tofu
         var languageCode = "zh";
         
-        // Map normal
-        _tileSource = await MLRenderedTileSource.CreateAsync(styleSource);
+        // Map normal. On memory-constrained devices (e.g. iOS) every cached
+        // tile holds native resources, so smaller cache bounds keep the
+        // memory footprint within the jetsam limit; the values are starting
+        // points to tune with Xcode Instruments
+        var (minCachedTiles, maxCachedTiles) = OperatingSystem.IsIOS() ? (60, 100) : (200, 300);
+        _tileSource = await MLRenderedTileSource.CreateAsync(styleSource,
+            minCachedTiles: minCachedTiles, maxCachedTiles: maxCachedTiles);
         // Map with SKMesh instead of SKVertices (requires a reference to
         // VecTiles.Renderers.Skia.Mesh)
         //_tileSource = await MLRenderedTileSource.CreateAsync(styleSource, vertexPipeline: MeshPipeline.Instance);

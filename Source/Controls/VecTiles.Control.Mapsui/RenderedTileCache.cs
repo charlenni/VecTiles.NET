@@ -33,6 +33,16 @@ internal sealed class RenderedTileCache : IDisposable
     /// </summary>
     public RenderedTileCache(int minTiles, int maxTiles)
     {
+        if (maxTiles < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxTiles));
+        }
+
+        if (minTiles < 0 || minTiles > maxTiles)
+        {
+            throw new ArgumentOutOfRangeException(nameof(minTiles));
+        }
+
         _minTiles = minTiles;
         _maxTiles = maxTiles;
     }

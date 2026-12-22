@@ -105,9 +105,16 @@ public class StyleFileLoader
 
         if (createSources)
         {
-            await CreateSources(omtStyleFile.Sources).ConfigureAwait(false);
-
-            ApplySourceCenterAndZoom(omtStyleFile);
+            try
+            {
+                await CreateSources(omtStyleFile.Sources).ConfigureAwait(false);
+                ApplySourceCenterAndZoom(omtStyleFile);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"CreateSources failed: {ex.GetType().Name}: {ex.Message}");
+                throw;
+            }
         }
 
         try

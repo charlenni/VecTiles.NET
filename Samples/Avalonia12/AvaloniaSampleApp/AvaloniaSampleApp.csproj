@@ -3,7 +3,7 @@
         <TargetFramework>net10.0</TargetFramework>
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
-        <RootNamespace>AvaloniaApplication1</RootNamespace>
+        <RootNamespace>AvaloniaSampleApp</RootNamespace>
     </PropertyGroup>
 
     <ItemGroup>

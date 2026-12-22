@@ -274,6 +274,16 @@ public static class Tessellation
         //    normal-handedness convention (works with left AND right
         //    normals; a flipped normal convention flips sigma and
         //    (nSelf+nOther) together, leaving the miter point unchanged).
+        // Scratch buffers for the segment quads below, allocated once
+        // outside the segment loop: stackalloc inside a loop is not
+        // reclaimed per iteration but accumulates on the stack until this
+        // method returns (~168 bytes per segment), which overflows the
+        // smaller iOS thread stacks on long polylines. Every iteration
+        // fully overwrites all three spans before reading them.
+        Span<(PointF P, float U)> startPts = stackalloc (PointF P, float U)[3];
+        Span<(PointF P, float U)> endPts = stackalloc (PointF P, float U)[3];
+        Span<(PointF P, float U, float V)> cycle = stackalloc (PointF P, float U, float V)[6];
+
         for (int i = 0; i < pointCount - 1; i++)
         {
             PointF segmentStart = pts[i], segmentEnd = pts[i + 1];
@@ -351,9 +361,7 @@ public static class Tessellation
             // on the own inner offset edge -> u = sigma (= +-1); the
             // corner has u = 0. All start points carry v = cumLen[i]
             // (same convention as joins/caps: points "belong" to their
-            // corner). Stack-allocated: at most three entries, and this
-            // runs per segment of every line of every tile.
-            Span<(PointF P, float U)> startPts = stackalloc (PointF P, float U)[3];
+            // corner). At most three entries (scratch buffer above).
             int startCount = 0;
             if (startTrimmed)
             {
@@ -377,9 +385,7 @@ public static class Tessellation
             }
 
             // End edge (point, u), also u-ascending (appended reversed
-            // below), v = cumLen[i + 1]. Stack-allocated: at most three
-            // entries.
-            Span<(PointF P, float U)> endPts = stackalloc (PointF P, float U)[3];
+            // below), v = cumLen[i + 1]. At most three entries.
             int endCount = 0;
             if (endTrimmed)
             {
@@ -409,8 +415,7 @@ public static class Tessellation
             // lengths). The v "crack" along the trim edge is intentional
             // (matches Skia's butt-cut dash behaviour at corners).
             var direct = Normalize(Sub(segmentEnd, segmentStart));
-            // Stack-allocated: at most 3 start + 3 end points
-            Span<(PointF P, float U, float V)> cycle = stackalloc (PointF P, float U, float V)[6];
+            // At most 3 start + 3 end points (scratch buffer above).
             int cycleCount = 0;
             for (int k = 0; k < startCount; k++)
                 cycle[cycleCount++] = (startPts[k].P, startPts[k].U,

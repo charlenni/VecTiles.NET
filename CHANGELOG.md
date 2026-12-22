@@ -17,6 +17,13 @@ Versions correspond to the Git tags of the same name.
 
 ### Fixed
 
+- **iOS:** `TessellatePolylineCore` no longer accumulates stack memory on
+  long polylines. `startPts`, `endPts` and `cycle` were `stackalloc`'d
+  inside the per-segment loop; stackalloc memory is only reclaimed when
+  the method returns (~168 bytes per segment), which could overflow the
+  smaller iOS thread stacks. The buffers are now allocated once outside
+  the loop and reused — every iteration fully overwrites them before
+  reading them.
 - **WASM:** `HttpTileDataSource` no longer hangs in .NET WASM. BruTile's
   `HttpTileSource.GetTileAsync` never completes in WASM; it is replaced with a
   direct `HttpClient.GetAsync` call (same pattern as `ByteDataSource`).

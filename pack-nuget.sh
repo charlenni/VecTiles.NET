@@ -15,6 +15,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT_DIR="$REPO_ROOT/artifacts/nugets"
 CONFIG="Release"
+NUGET_ORG="https://api.nuget.org/v3/index.json"
 
 # Some shells (e.g. inside Rider) fail to start dotnet without the system library path.
 if ! dotnet --version >/dev/null 2>&1; then
@@ -41,7 +42,16 @@ done
 
 for proj in "${PACKAGES[@]}"; do
     echo "=== Packing $proj"
-    dotnet pack "$REPO_ROOT/$proj" -c "$CONFIG" -p:CreateNuGets=true -o "$OUT_DIR"
+    # The package projects reference each other's VecTiles packages via
+    # PackageReference, but only while packing (CreateNuGets=true). The global
+    # cache was cleared above, so restore must resolve them from the local
+    # feed; NuGet.config lists nuget.org only. CreateNuGets=true must be
+    # passed to restore as well, otherwise the assets file (and with it the
+    # nuspec dependencies) would lack the VecTiles packages. --force is
+    # required: the up-to-date check would otherwise skip the restore even
+    # though the cache entries were deleted.
+    dotnet restore "$REPO_ROOT/$proj" -p:CreateNuGets=true --force --source "$OUT_DIR" --source "$NUGET_ORG"
+    dotnet pack "$REPO_ROOT/$proj" -c "$CONFIG" -p:CreateNuGets=true -o "$OUT_DIR" --no-restore
 done
 
 echo

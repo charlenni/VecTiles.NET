@@ -23,7 +23,9 @@ VecTiles.Mapsui).
 - `Logos/`, `Files/OpenMapTiles` — assets used by the packages and samples
 - `Directory.Build.props` — shared package metadata (version, author, repository)
 - `pack-nuget.sh` — builds/pushes all NuGet packages in dependency order
-- `NuGet.config` — nuget.org plus a local feed at `artifacts/nugets` (created by `pack-nuget.sh`)
+- `NuGet.config` — nuget.org only. `pack-nuget.sh` restores the package projects
+  with the local feed `artifacts/nugets` (created by the script) passed explicitly
+  as an additional source
 
 Build and test from the repository root:
 

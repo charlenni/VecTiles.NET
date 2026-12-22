@@ -9,6 +9,12 @@ Versions correspond to the Git tags of the same name.
 
 ### Changed
 
+- The local package feed is no longer listed in `NuGet.config`; normal
+  builds and tests only need nuget.org (the VecTiles package references of
+  the packaging projects are active only while packing). `pack-nuget.sh`
+  now passes the local feed `artifacts/nugets` explicitly to `dotnet
+  restore` (with `CreateNuGets=true` and `--force`) and packs with
+  `--no-restore`.
 - `Directory.Build.targets` removes the `net11.0` target centrally when the
   active .NET SDK is older than 11 (detected via `NETSDKVersion`), so builds
   with SDK 10.0.202 — required for Xcode/iOS compatibility — no longer fail

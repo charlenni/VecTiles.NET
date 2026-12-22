@@ -7,6 +7,8 @@ Versions correspond to the Git tags of the same name.
 
 ## [Unreleased]
 
+## [0.7.0] – 2026-12-22
+
 ### Added
 
 - `MLRenderedTileSource` and `MFRenderedTileSource` accept optional
@@ -14,7 +16,7 @@ Versions correspond to the Git tags of the same name.
   `DefaultMinCachedTiles`/`DefaultMaxCachedTiles`) to bound the rendered
   tile cache; `RenderedTileCache` validates the bounds. The Avalonia sample
   uses smaller bounds on iOS (60/100), where every cached tile holds native
-  resources and the jetsam memory limit applies.
+  resources and the jetsam memory limit applies. ([dac35f5])
 
 ### Changed
 
@@ -37,7 +39,7 @@ Versions correspond to the Git tags of the same name.
   `MainView.DataRoot` at the bundle directory, so the file:// style and
   tile sources resolve them; the relative `./Files/...` tile source URL
   uses the data root as well. The ineffective `GCHeapHardLimit` property
-  was removed from the iOS csproj.
+  was removed from the iOS csproj. ([bfdb226])
 - **iOS:** `TessellatePolylineCore` no longer accumulates stack memory on
   long polylines. `startPts`, `endPts` and `cycle` were `stackalloc`'d
   inside the per-segment loop; stackalloc memory is only reclaimed when
@@ -606,7 +608,8 @@ This release comprises 134 commits; the list below shows the highlights.
   and credits (Mapbox, OpenMapTiles, Protomaps, Mapsforge,
   mapbox-vector-tile-cs). ([5385b5f], [b0dfc6b], [a1677f5], [eda31f3])
 
-[Unreleased]: https://github.com/charlenni/VecTiles.NET/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/charlenni/VecTiles.NET/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/charlenni/VecTiles.NET/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.4.1...v0.5.0
@@ -618,6 +621,7 @@ This release comprises 134 commits; the list below shows the highlights.
 [07ec61a]: https://github.com/charlenni/VecTiles.NET/commit/07ec61a
 [ae3f952]: https://github.com/charlenni/VecTiles.NET/commit/ae3f952
 [b9e32fa]: https://github.com/charlenni/VecTiles.NET/commit/b9e32fa
+[bfdb226]: https://github.com/charlenni/VecTiles.NET/commit/bfdb226
 [cb37ba9]: https://github.com/charlenni/VecTiles.NET/commit/cb37ba9
 [ceec8a6]: https://github.com/charlenni/VecTiles.NET/commit/ceec8a6
 [c9e797c]: https://github.com/charlenni/VecTiles.NET/commit/c9e797c
@@ -625,6 +629,7 @@ This release comprises 134 commits; the list below shows the highlights.
 [d50ed1d]: https://github.com/charlenni/VecTiles.NET/commit/d50ed1d
 [d6d87a3]: https://github.com/charlenni/VecTiles.NET/commit/d6d87a3
 [da6b787]: https://github.com/charlenni/VecTiles.NET/commit/da6b787
+[dac35f5]: https://github.com/charlenni/VecTiles.NET/commit/dac35f5
 [ec15ea8]: https://github.com/charlenni/VecTiles.NET/commit/ec15ea8
 [fb453a8]: https://github.com/charlenni/VecTiles.NET/commit/fb453a8
 [fb831df]: https://github.com/charlenni/VecTiles.NET/commit/fb831df

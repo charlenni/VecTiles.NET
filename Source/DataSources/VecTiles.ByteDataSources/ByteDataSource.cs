@@ -142,7 +142,7 @@ public static class ByteDataSource
     {
         try
         {
-            using HttpResponseMessage response = await _httpClient.GetAsync(imageSource, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
+            using HttpResponseMessage response = await _httpClient.GetAsync(imageSource, HttpCompletionOption.ResponseContentRead).ConfigureAwait(false);
             response.EnsureSuccessStatusCode(); // Throws an exception if the HTTP response status is unsuccessful
             return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
         }

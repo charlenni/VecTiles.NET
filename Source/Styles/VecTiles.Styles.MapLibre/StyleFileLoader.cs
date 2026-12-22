@@ -110,9 +110,8 @@ public class StyleFileLoader
                 await CreateSources(omtStyleFile.Sources).ConfigureAwait(false);
                 ApplySourceCenterAndZoom(omtStyleFile);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Console.WriteLine($"CreateSources failed: {ex.GetType().Name}: {ex.Message}");
                 throw;
             }
         }
@@ -121,11 +120,10 @@ public class StyleFileLoader
         {
             omtStyleFile.Sprites = await LoadSprites(omtStyleFile.SpriteDefinitions).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             // Sprite loading can fail on AOT platforms (WASM/iOS) where
             // SkiaSharp image decoding is limited. Continue without sprites.
-            Console.WriteLine($"Sprite loading failed: {ex.Message}");
             omtStyleFile.Sprites = new SpriteDictionary(new Dictionary<string, Sprite>());
         }
 

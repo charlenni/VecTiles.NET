@@ -128,13 +128,11 @@ public static class DefaultTileDataSourceFactory
         var source = sources[0];
 
         var (channel, target) = SplitSource(source);
-        Console.WriteLine($"CreateTileDataSource: channel={channel}, target='{target}'");
 
         // Slippy tile templates cannot be sniffed: requesting a URL with placeholders
         // would yield a meaningless response
         if (channel == Channel.Http && target.Contains('{'))
         {
-            Console.WriteLine("CreateTileDataSource: creating HttpTileDataSource");
             return new HttpTileDataSourceClass(sources, minZoom, maxZoom);
         }
 

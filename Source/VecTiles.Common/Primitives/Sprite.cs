@@ -9,6 +9,15 @@ namespace VecTiles.Common.Primitives;
 public class Sprite : ISprite
 {
     /// <summary>
+    /// Initializes a new instance of the <see cref="Sprite"/> class.
+    /// Parameterless constructor for JSON deserialization.
+    /// </summary>
+    public Sprite()
+    {
+        Atlas = null!;
+    }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="Sprite"/> class from a region within an atlas bitmap.
     /// </summary>
     /// <param name="atlas">The atlas bitmap containing the sprite.</param>
@@ -28,6 +37,7 @@ public class Sprite : ISprite
     }
 
     /// <inheritdoc/>
+    [JsonIgnore]
     public IBitmap Atlas { get; set; }
 
     /// <inheritdoc/>
@@ -45,6 +55,7 @@ public class Sprite : ISprite
     /// <summary>
     /// Store for native bitmap region object.
     /// </summary>
+    [JsonIgnore]
     public object? Native { get; set; }
 
     /// <inheritdoc/>

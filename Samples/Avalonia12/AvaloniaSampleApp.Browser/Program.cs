@@ -25,16 +25,13 @@ internal sealed partial class Program
             // so that sample files can be loaded via absolute HTTP URLs.
             // file:// and relative HttpClient URIs are not supported in WASM.
             var origin = GetOrigin();
-            Console.WriteLine($"JS Interop: origin = '{origin}'");
             if (!string.IsNullOrEmpty(origin))
                 MainView.BaseUrl = origin;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Console.WriteLine($"JS Interop failed: {ex.Message}");
             // Fallback to a hardcoded URL for local development
             MainView.BaseUrl = "http://localhost:5235";
-            Console.WriteLine($"Fallback BaseUrl = '{MainView.BaseUrl}'");
         }
 
         await BuildAvaloniaApp()

@@ -360,9 +360,7 @@ public class Source
             sourceUrl = await ResolveTileJson(sourceUrl).ConfigureAwait(false);
         }
 
-        Console.WriteLine($"CreateAsync: sourceUrl = '{sourceUrl}'");
         var dataSource = DefaultTileDataSourceFactory.CreateTileDataSource([sourceUrl], MinZoom, MaxZoom);
-        Console.WriteLine($"CreateAsync: dataSource = {dataSource?.GetType().Name ?? "null"}");
 
         if (dataSource == null)
             return;
@@ -402,13 +400,10 @@ public class Source
         
         if (SourceType == SourceType.Vector)
         {
-            Console.WriteLine($"CreateAsync: creating vector converter for {dataSource.GetType().Name}");
             var converter = VectorTileConverterFactory?.Invoke(dataSource)
                 ?? throw new InvalidOperationException(
                     $"Vector source '{Name}' is missing a {nameof(VectorTileConverterFactory)}.");
-            Console.WriteLine($"CreateAsync: converter = {converter.GetType().Name}");
             dataSource = new VectorTileDataSource(dataSource, converter);
-            Console.WriteLine($"CreateAsync: VectorTileDataSource created");
         }
         
         DataSource = dataSource;

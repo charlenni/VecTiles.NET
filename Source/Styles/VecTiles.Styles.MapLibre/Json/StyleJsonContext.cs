@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using VecTiles.Common.Primitives;
 
 namespace VecTiles.Styles.MapLibre.Json;
 
@@ -20,6 +21,8 @@ namespace VecTiles.Styles.MapLibre.Json;
 [JsonSerializable(typeof(LayerStylePaint))]
 [JsonSerializable(typeof(SpriteDefinitionCollection))]
 [JsonSerializable(typeof(SpriteDefinition))]
+[JsonSerializable(typeof(Sprite))]
+[JsonSerializable(typeof(Dictionary<string, Sprite>))]
 public partial class StyleJsonContext : JsonSerializerContext
 {
 }

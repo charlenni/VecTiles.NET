@@ -142,11 +142,9 @@ public static class ByteDataSource
     {
         try
         {
-            Console.WriteLine($"HTTP GET: {imageSource}");
             using HttpResponseMessage response = await _httpClient.GetAsync(imageSource, HttpCompletionOption.ResponseContentRead).ConfigureAwait(false);
             response.EnsureSuccessStatusCode(); // Throws an exception if the HTTP response status is unsuccessful
             var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-            Console.WriteLine($"HTTP Response: {bytes.Length} bytes, first 50: {System.Text.Encoding.UTF8.GetString(bytes, 0, Math.Min(50, bytes.Length))}");
             return bytes;
         }
         catch (Exception ex)

@@ -7,7 +7,6 @@
         <SupportedOSPlatformVersion>13.0</SupportedOSPlatformVersion>
         <Nullable>enable</Nullable>
         <ValidateXcodeVersion>false</ValidateXcodeVersion>
-        <GCHeapHardLimit>0x25800000</GCHeapHardLimit>
     </PropertyGroup>
   
     <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'ios-arm64'">
@@ -23,6 +22,16 @@
     <PropertyGroup Condition="'$(Configuration)' == 'Release'">
         <MtouchLink>SdkOnly</MtouchLink>
     </PropertyGroup>
+
+    <!-- Sample files embedded in the app bundle; AppDelegate points
+         MainView.DataRoot at the bundle directory, so the file:// style and
+         tile sources resolve them. Mirrors the AndroidAsset inclusion of the
+         Android head; the other Files folders are left out to keep the
+         bundle small -->
+    <ItemGroup>
+        <BundleResource Include="..\..\..\Files\OpenMapTiles\**"
+                        Link="Files\OpenMapTiles\%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Avalonia.iOS"/>

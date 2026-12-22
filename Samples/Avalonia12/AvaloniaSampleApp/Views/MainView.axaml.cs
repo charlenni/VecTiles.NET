@@ -133,7 +133,7 @@ public partial class MainView : UserControl
         // MLRenderedTileSource), not as the style itself
         var tileSourcesUrls = new Dictionary<string, string>
         {
-            { "openmaptiles", ToUrl("./Files/OpenMapTiles/zurich.mbtiles") }
+            { "openmaptiles", ToUrl($"{_pathOMT}/zurich.mbtiles") }
         };
 
         // To change the language of text on the map: the label language also

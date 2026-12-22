@@ -32,6 +32,12 @@ Versions correspond to the Git tags of the same name.
 
 ### Fixed
 
+- **iOS sample:** The Avalonia iOS head now embeds the OpenMapTiles
+  sample files in the app bundle (`BundleResource`) and points
+  `MainView.DataRoot` at the bundle directory, so the file:// style and
+  tile sources resolve them; the relative `./Files/...` tile source URL
+  uses the data root as well. The ineffective `GCHeapHardLimit` property
+  was removed from the iOS csproj.
 - **iOS:** `TessellatePolylineCore` no longer accumulates stack memory on
   long polylines. `startPts`, `endPts` and `cycle` were `stackalloc`'d
   inside the per-segment loop; stackalloc memory is only reclaimed when

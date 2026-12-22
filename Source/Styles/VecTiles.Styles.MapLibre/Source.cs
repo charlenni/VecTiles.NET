@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using VecTiles.Common.Enums;
 using VecTiles.Common.Interfaces;
@@ -359,7 +360,9 @@ public class Source
             sourceUrl = await ResolveTileJson(sourceUrl).ConfigureAwait(false);
         }
 
+        Console.WriteLine($"CreateAsync: sourceUrl = '{sourceUrl}'");
         var dataSource = DefaultTileDataSourceFactory.CreateTileDataSource([sourceUrl], MinZoom, MaxZoom);
+        Console.WriteLine($"CreateAsync: dataSource = {dataSource?.GetType().Name ?? "null"}");
 
         if (dataSource == null)
             return;
@@ -399,17 +402,13 @@ public class Source
         
         if (SourceType == SourceType.Vector)
         {
-            // Which converter a vector source needs depends on the tile data format:
-            // the tiles of a mapsforge file are raw mapsforge data, their source layers
-            // and tags follow the MapLibre schema only after the conversion of the
-            // mapsforge tile converter; MVT data is already organized in the
-            // source layers and tags of the style, so its converter gets the (strict)
-            // identity tags converter. The style layer itself stays independent of the
-            // converters, the consumer of the style file provides the factory.
+            Console.WriteLine($"CreateAsync: creating vector converter for {dataSource.GetType().Name}");
             var converter = VectorTileConverterFactory?.Invoke(dataSource)
                 ?? throw new InvalidOperationException(
                     $"Vector source '{Name}' is missing a {nameof(VectorTileConverterFactory)}.");
+            Console.WriteLine($"CreateAsync: converter = {converter.GetType().Name}");
             dataSource = new VectorTileDataSource(dataSource, converter);
+            Console.WriteLine($"CreateAsync: VectorTileDataSource created");
         }
         
         DataSource = dataSource;
@@ -446,25 +445,31 @@ public class Source
         var bytes = await ByteDataSource.GetBytesAsync(tileJsonUrl).ConfigureAwait(false)
             ?? throw new ArgumentException($"Could not load TileJSON '{tileJsonUrl}'");
 
-        var tileJson = JsonSerializer.Deserialize<TileJson>(System.Text.Encoding.UTF8.GetString(bytes), StyleJson.Options)
+        // Parse manually with JsonNode to avoid reflection-based deserialization,
+        // which is not available on AOT platforms (WASM/iOS).
+        var node = JsonNode.Parse(bytes) as JsonObject
             ?? throw new ArgumentException($"TileJSON '{tileJsonUrl}' isn't valid");
 
-        if (tileJson.Tiles is { Count: > 0 })
-            Tiles = ResolveTileJsonTileUrls(tileJson.Tiles, tileJsonUrl);
+        var tilesNode = node["tiles"] as JsonArray;
+        if (tilesNode is { Count: > 0 })
+        {
+            var tiles = tilesNode.Select(t => t?.GetValue<string>() ?? string.Empty).ToList();
+            Tiles = ResolveTileJsonTileUrls(tiles, tileJsonUrl);
+        }
 
-        // The tile format of an HTTP source is not part of the HTTP response
-        // headers (tiles are usually served as 'application/octet-stream');
-        // the 'encoding' entry of the TileJSON is the reliable source for it.
-        _tileEncoding = tileJson.Encoding;
+        _tileEncoding = node["encoding"]?.GetValue<string>();
 
-        if (tileJson.Minzoom > 0)
-            MinZoom = tileJson.Minzoom;
+        var minzoom = node["minzoom"]?.GetValue<int>() ?? 0;
+        if (minzoom > 0)
+            MinZoom = minzoom;
 
-        if (tileJson.Maxzoom > 0)
-            MaxZoom = tileJson.Maxzoom;
+        var maxzoom = node["maxzoom"]?.GetValue<int>() ?? 0;
+        if (maxzoom > 0)
+            MaxZoom = maxzoom;
 
-        if (!string.IsNullOrEmpty(tileJson.Attribution) && string.IsNullOrEmpty(Attribution))
-            Attribution = tileJson.Attribution;
+        var attribution = node["attribution"]?.GetValue<string>();
+        if (!string.IsNullOrEmpty(attribution) && string.IsNullOrEmpty(Attribution))
+            Attribution = attribution;
 
         return Tiles![0];
     }

@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>AvaloniaApplication1</string>
+	<string>AvaloniaSampleApp</string>
 	<key>CFBundleIdentifier</key>
-	<string>companyName.AvaloniaApplication1</string>
+	<string>de.net.VecTiles</string>
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
 	<key>CFBundleVersion</key>

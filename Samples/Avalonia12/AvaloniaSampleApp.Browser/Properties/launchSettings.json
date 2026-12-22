@@ -1,6 +1,6 @@
 {
     "profiles": {
-    "AvaloniaApplication1.Browser": {
+    "AvaloniaSampleApp.Browser": {
         "commandName": "Project",
         "launchBrowser": true,
         "environmentVariables": {

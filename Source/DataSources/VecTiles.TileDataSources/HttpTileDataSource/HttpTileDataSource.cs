@@ -40,13 +40,23 @@ public class HttpTileDataSource : ITileDataSource
         // Compression is a responsibility of the transport: servers that answer with a
         // 'Content-Encoding' header get their responses decompressed here, so tile
         // converters always receive uncompressed data
-        _httpHandler = new HttpClientHandler
+        if (OperatingSystem.IsBrowser())
         {
-            AllowAutoRedirect = true,
-            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
-        };
-        _httpClient = new HttpClient(_httpHandler);
-        _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"user-agent-of-{Path.GetFileNameWithoutExtension(System.AppDomain.CurrentDomain.FriendlyName)}");
+            // In .NET WASM, HttpClientHandler.AutomaticDecompression is not supported;
+            // the browser's fetch API handles decompression automatically.
+            _httpHandler = new HttpClientHandler { AllowAutoRedirect = true };
+            _httpClient = new HttpClient(_httpHandler);
+        }
+        else
+        {
+            _httpHandler = new HttpClientHandler
+            {
+                AllowAutoRedirect = true,
+                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
+            };
+            _httpClient = new HttpClient(_httpHandler);
+            _httpClient.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"user-agent-of-{Path.GetFileNameWithoutExtension(System.AppDomain.CurrentDomain.FriendlyName)}");
+        }
         // Expose the zoom range of the source: the overzoom fallback of the
         // VectorTileDataSource relies on it
         MinZoom = minZoom;

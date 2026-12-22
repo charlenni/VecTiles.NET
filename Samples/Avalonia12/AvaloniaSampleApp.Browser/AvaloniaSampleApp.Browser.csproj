@@ -18,25 +18,12 @@
         <ProjectReference Include="..\AvaloniaSampleApp\AvaloniaSampleApp.csproj" />
     </ItemGroup>
 
-    <!-- Copy sample files to the project's wwwroot so the dev server serves them.
-         The dev server serves static files from the project's wwwroot/ directory,
-         not from bin/. -->
+    <!-- Copy sample files to wwwroot so the dev server serves them.
+         The dev server serves static files from wwwroot/. -->
     <ItemGroup>
         <Content Include="..\..\..\Files\**\*">
             <Link>wwwroot\Files\%(RecursiveDir)%(Filename)%(Extension)</Link>
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <TargetPath>wwwroot\Files\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
         </Content>
     </ItemGroup>
-
-    <!-- Also copy to the project's wwwroot folder (not just bin/) so the
-         dev server can serve them. -->
-    <Target Name="CopyFilesToProjectWwwroot" AfterTargets="Build">
-        <ItemGroup>
-            <_FilesToCopy Include="..\..\..\Files\**\*" />
-        </ItemGroup>
-        <Copy SourceFiles="@(_FilesToCopy)"
-              DestinationFiles="@( _FilesToCopy->'$(MSBuildProjectDirectory)\wwwroot\Files\%(RecursiveDir)%(Filename)%(Extension)')"
-              SkipUnchangedFiles="true" />
-    </Target>
 </Project>

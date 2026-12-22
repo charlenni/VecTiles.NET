@@ -1,6 +1,4 @@
-﻿using System.Net;
-using BruTile.Predefined;
-using BruTile.Web;
+using System.Net;
 using VecTiles.Common.Enums;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
@@ -21,10 +19,10 @@ public class HttpTileDataSource : ITileDataSource
     /// </summary>
     public const int DefaultTileCacheCapacity = 256;
 
-    HttpTileSource _httpTileSource;
-    HttpClientHandler _httpHandler;
-    HttpClient _httpClient;
-    LruCache<Tile, byte[]?> _tileCache;
+    private readonly string _urlTemplate;
+    private readonly HttpClientHandler _httpHandler;
+    private readonly HttpClient _httpClient;
+    private readonly LruCache<Tile, byte[]?> _tileCache;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HttpTileDataSource"/> class for the given tile source URL.
@@ -36,7 +34,7 @@ public class HttpTileDataSource : ITileDataSource
     /// (see <see cref="DefaultTileCacheCapacity"/>).</param>
     public HttpTileDataSource(string[] sources, int minZoom, int maxZoom, int tileCacheCapacity = DefaultTileCacheCapacity)
     {
-        _httpTileSource = new HttpTileSource(new GlobalSphericalMercator(minZoom, maxZoom), sources[0]);
+        _urlTemplate = sources[0];
         // Compression is a responsibility of the transport: servers that answer with a
         // 'Content-Encoding' header get their responses decompressed here, so tile
         // converters always receive uncompressed data
@@ -82,7 +80,7 @@ public class HttpTileDataSource : ITileDataSource
     public string? TileEncoding { get; set; }
 
     /// <inheritdoc/>
-    public string Name => _httpTileSource.Name;
+    public string Name => _urlTemplate;
 
     /// <summary>
     /// Gets or sets the attribution text of the tile source.
@@ -117,8 +115,21 @@ public class HttpTileDataSource : ITileDataSource
 
         try
         {
-            var data = await _httpTileSource.GetTileAsync(_httpClient,
-                new BruTile.TileInfo { Index = new BruTile.TileIndex(tile.X, tile.Y, tile.Zoom) }).ConfigureAwait(false);
+            var url = _urlTemplate
+                .Replace("{z}", tile.Zoom.ToString())
+                .Replace("{x}", tile.X.ToString())
+                .Replace("{y}", tile.Y.ToString());
+
+            using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseContentRead).ConfigureAwait(false);
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                _tileCache.Add(tile, null);
+                return null;
+            }
+
+            response.EnsureSuccessStatusCode();
+            var data = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
 
             // Cache also the miss (null): sparse tiles answered with 404 are looked up
             // repeatedly by the overzoom fallback of the VectorTileDataSource

@@ -60,6 +60,7 @@
 				</Grid>
 			</Border>
 			<Button x:Name="TogglePanelButton" Grid.Column="2" Content="&lt;"
+			        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
 			        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,4,0,0"
 			        Width="28" Height="28" Padding="0" Click="TogglePanel_Click" />
 		</Grid>

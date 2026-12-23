@@ -229,14 +229,13 @@ public partial class MainView : UserControl
         {
             return;
         }
-        
+
         layerStyle.Layout.Visibility = checkBox.IsChecked == true ? "visible" : "none";
 
-        // Styles are baked into the rendered tiles, so all caches have to be cleared, before redrawing the map
-        _tileSource.ClearCache();
-        _tileLayer.ClearCache();
-
-        MapControl.Map.RefreshData(Mapsui.ChangeType.Discrete);
+        // The dirty flag is set automatically by the Visibility setter.
+        // RefreshGraphics triggers a redraw; the renderer detects the dirty
+        // flag, increments ContentVersion, and redraws.
+        MapControl.Map.RefreshGraphics();
     }
 
     private async void MapControl_PointerReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)

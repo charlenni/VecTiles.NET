@@ -33,7 +33,7 @@ namespace VecTiles.Controls.Mapsui;
 /// vector sources of the style (e.g. raster overlays) are created from the style file as usual
 /// and skipped when they cannot be loaded.
 /// </remarks>
-public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, IDisposable
+public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, IStyleProvider, IDisposable
 {
     /// <inheritdoc />
     public bool OrdersPlacementByPriority => true;
@@ -335,6 +335,9 @@ public class MFRenderedTileSource : IRenderedTileSource, IPlacementOrderSource, 
     /// Styles of the loaded style file.
     /// </summary>
     public ILayerStyle[] Styles => _styles;
+
+    /// <inheritdoc />
+    IReadOnlyList<ILayerStyle> IStyleProvider.Styles => _styles;
 
     /// <summary>
     /// Center of the loaded style file as longitude/latitude, empty if not set.

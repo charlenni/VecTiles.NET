@@ -7,6 +7,18 @@ Versions correspond to the Git tags of the same name.
 
 ## [Unreleased]
 
+### Added
+
+- Dirty-flag system for style properties: `LayerStyleLayout` and
+  `LayerStylePaint` manage their own `StyleDirtyState` (`Clean`/`RedrawOnly`/
+  `Retessellate`). Property setters use a generic `SetWithMarkDirty<T>` helper
+  to automatically mark the style as dirty when a property changes. The
+  `RenderedTileLayerRenderer` checks dirty states before frame key computation
+  and increments `ContentVersion` to invalidate the retained frame, enabling
+  redraw without re-tessellation for visibility, color, and opacity changes.
+  Styles are collected via the new `IStyleProvider` interface, implemented by
+  both `MLRenderedTileSource` and `MFRenderedTileSource`.
+
 ## [0.7.0] – 2026-12-22
 
 ### Added

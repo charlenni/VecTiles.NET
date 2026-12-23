@@ -16,7 +16,7 @@ namespace VecTiles.Controls.Mapsui;
 /// <summary>
 /// A tile source that renders vector tile data according to a loaded MapLibre style file.
 /// </summary>
-public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
+public class MLRenderedTileSource : IRenderedTileSource, IFontChecker, IStyleProvider
 {
     /// <summary>
     /// Default lower bound of the rendered tile cache: when the upper bound
@@ -243,6 +243,9 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker
     /// Styles of the loaded style file
     /// </summary>
     public LayerStyle[] Styles => _styleFile.Layers;
+
+    /// <inheritdoc />
+    IReadOnlyList<ILayerStyle> IStyleProvider.Styles => _styleFile.Layers;
 
     /// <summary>
     /// Center of the loaded style file as longitude/latitude, empty if not set

@@ -1,4 +1,4 @@
-﻿using NetTopologySuite.Features;
+using NetTopologySuite.Features;
 using System.Text.Json.Serialization;
 using System.Text.Json.Nodes;
 using VecTiles.Common.Enums;

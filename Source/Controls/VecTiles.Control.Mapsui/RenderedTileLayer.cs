@@ -59,6 +59,27 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
     /// <summary>Gets the version of the drawn content; changes when arrived tiles change what a frame draws.</summary>
     internal int ContentVersion => _contentVersion;
 
+    /// <summary>
+    /// Notifies the layer that its content changed (e.g. a style layer's
+    /// visibility was toggled). Increments the content version so the frame
+    /// key changes and the retained frame is not reused, then requests a redraw.
+    /// </summary>
+    public void NotifyContentChanged()
+    {
+        Interlocked.Increment(ref _contentVersion);
+        DataHasChanged();
+    }
+
+    /// <summary>
+    /// Increments the content version without requesting a redraw.
+    /// Used by the renderer when it detects dirty styles during a draw
+    /// that is already in progress.
+    /// </summary>
+    internal void IncrementContentVersion()
+    {
+        Interlocked.Increment(ref _contentVersion);
+    }
+
     // The geometry-only frame of the last fully drawn state (same raster
     // pass, but drawn without the placed symbols): it is mapped into
     // changed viewports while tiles are missing. The symbols of the old

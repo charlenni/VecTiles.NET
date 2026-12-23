@@ -7,6 +7,7 @@ using Mapsui.Tiling.Extensions;
 using NetTopologySuite.Index.Quadtree;
 using SkiaSharp;
 using System.Diagnostics;
+using VecTiles.Common.Enums;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 using VecTiles.Controls.Mapsui.Extensions;
@@ -14,6 +15,7 @@ using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Renderers.Skia;
 using VecTiles.Renderers.Skia.Primitives;
+using VecTiles.Styles.MapLibre;
 
 namespace VecTiles.Controls.Mapsui;
 
@@ -215,6 +217,29 @@ public static class RenderedTileLayerRenderer
         foreach (var tileInView in view.Tiles)
         {
             tilesKey = (tilesKey ^ tileInView.Tile.Tile.Id) * 1099511628211;
+        }
+
+        // Check if any style has a dirty flag set. If so, increment the content
+        // version so the frame key changes and the retained frame is not reused.
+        // Styles are collected from the tile source via IStyleProvider,
+        // because view.Tiles only contains symbol tiles, not geometry tiles.
+        var allStyles = (renderedLayer.TileSource as IStyleProvider)?.Styles
+            ?.Where(s => s is LayerStyle)
+            .Cast<LayerStyle>()
+            .ToList() ?? [];
+
+        bool anyDirty = allStyles.Any(s =>
+            s.Layout.DirtyState != StyleDirtyState.Clean ||
+            s.Paint.DirtyState != StyleDirtyState.Clean);
+
+        if (anyDirty)
+        {
+            renderedLayer.IncrementContentVersion();
+            foreach (var s in allStyles)
+            {
+                s.Layout.ClearDirty();
+                s.Paint.ClearDirty();
+            }
         }
 
         object frameKey = (view.Placement, tilesKey, viewport.CenterX, viewport.CenterY,
@@ -739,7 +764,8 @@ public static class RenderedTileLayerRenderer
             }
 
             if (FindSymbolLayer(view, name) is { } symbolLayer &&
-                !SymbolPlacementEngine.IsVisibleAtZoom((symbolLayer.MinZoom, symbolLayer.MaxZoom), drawZoom))
+                (!SymbolPlacementEngine.IsVisibleAtZoom((symbolLayer.MinZoom, symbolLayer.MaxZoom), drawZoom) ||
+                 symbolLayer.Style is { Visible: false }))
             {
                 return;
             }
@@ -813,7 +839,8 @@ public static class RenderedTileLayerRenderer
                         continue;
                     }
 
-                    if (!SymbolPlacementEngine.IsVisibleAtZoom((geometryLayer.MinZoom, geometryLayer.MaxZoom), drawZoom))
+                    if (!SymbolPlacementEngine.IsVisibleAtZoom((geometryLayer.MinZoom, geometryLayer.MaxZoom), drawZoom) ||
+                        geometryLayer.Style is { Visible: false })
                     {
                         continue;
                     }
@@ -829,7 +856,8 @@ public static class RenderedTileLayerRenderer
                         continue;
                     }
 
-                    if (!SymbolPlacementEngine.IsVisibleAtZoom((ancestorLayer.MinZoom, ancestorLayer.MaxZoom), drawZoom))
+                    if (!SymbolPlacementEngine.IsVisibleAtZoom((ancestorLayer.MinZoom, ancestorLayer.MaxZoom), drawZoom) ||
+                        ancestorLayer.Style is { Visible: false })
                     {
                         continue;
                     }

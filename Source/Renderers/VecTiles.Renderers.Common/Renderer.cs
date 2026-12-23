@@ -251,7 +251,7 @@ public class Renderer
     {
         var allocStart = GC.GetAllocatedBytesForCurrentThread();
         renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
-            renderFactory.CreateBackgroundLayer(style), style.MinZoom, style.MaxZoom, order));
+            renderFactory.CreateBackgroundLayer(style), style.MinZoom, style.MaxZoom, order, style));
         FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
             GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
@@ -265,7 +265,7 @@ public class Renderer
 
         var allocStart = GC.GetAllocatedBytesForCurrentThread();
         renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name, renderFactory.CreateRasterLayer(style, data),
-            style.MinZoom, style.MaxZoom, order));
+            style.MinZoom, style.MaxZoom, order, style));
         FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
             GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
@@ -279,7 +279,7 @@ public class Renderer
 
         var allocStart = GC.GetAllocatedBytesForCurrentThread();
         renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
-            renderFactory.CreateVectorFillLayer(style, context, features!), style.MinZoom, style.MaxZoom, order));
+            renderFactory.CreateVectorFillLayer(style, context, features!), style.MinZoom, style.MaxZoom, order, style));
         FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
             GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
@@ -293,7 +293,7 @@ public class Renderer
 
         var allocStart = GC.GetAllocatedBytesForCurrentThread();
         renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
-            renderFactory.CreateVectorLineLayer(style, context, features!), style.MinZoom, style.MaxZoom, order));
+            renderFactory.CreateVectorLineLayer(style, context, features!), style.MinZoom, style.MaxZoom, order, style));
         FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
             GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
@@ -307,7 +307,7 @@ public class Renderer
 
         var allocStart = GC.GetAllocatedBytesForCurrentThread();
         renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
-            renderFactory.CreateVectorCircleLayer(style, context, features!), style.MinZoom, style.MaxZoom, order));
+            renderFactory.CreateVectorCircleLayer(style, context, features!), style.MinZoom, style.MaxZoom, order, style));
         FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
             GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
@@ -319,7 +319,7 @@ public class Renderer
         if (!ExtractFeatures(data, style, context, out var features))
         {
             // Add SymbolLayer, even if it contains no symbols
-            renderedTile.Layers.Add(new RenderedSymbolLayer(style.Name, new SymbolLayer(symbols), style.MinZoom, style.MaxZoom, order));
+            renderedTile.Layers.Add(new RenderedSymbolLayer(style.Name, new SymbolLayer(symbols), style.MinZoom, style.MaxZoom, order, style));
             return;
         }
 
@@ -346,15 +346,14 @@ public class Renderer
         FetchAllocProbe.Add(ref FetchAllocProbe.Symbols,
             GC.GetAllocatedBytesForCurrentThread() - symbolAllocStart);
 
-        renderedTile.Layers.Add(new RenderedSymbolLayer(style.Name, new SymbolLayer(symbols), style.MinZoom, style.MaxZoom, order));
+        renderedTile.Layers.Add(new RenderedSymbolLayer(style.Name, new SymbolLayer(symbols), style.MinZoom, style.MaxZoom, order, style));
     }
 
     private static bool IsVisible(int zoom, ILayerStyle style)
     {
-        if (!style.Visible)
-        {
-            return false;
-        }
+        // Only filter by zoom range here, not by visibility.
+        // Visibility is checked at draw time in RenderedTileLayerRenderer,
+        // so toggling a layer on/off does not require re-tessellation.
         // Unset zoom values are per default -1. So, if zoom value is bigger than -1 it is set by style file.
         if (style.MinZoom > -1 && style.MinZoom > zoom)
         {

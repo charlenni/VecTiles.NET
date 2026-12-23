@@ -117,14 +117,14 @@ public partial class MainView : UserControl
     /// </summary>
     private async Task LoadMapAsync()
     {
-        //var styleSource = ToUrl($"{_pathOMT}/osm-liberty.json");
+        var styleSource = ToUrl($"{_pathOMT}/osm-liberty.json");
         //var styleSource = ToUrl($"{_pathOMT}/osm-liberty-for-mapsforge.json");
         //var styleSource = ToUrl($"{_pathPMT}/protomaps-light-style.json");
         //var styleSource = ToUrl($"{_pathVT}/versatiles-en-style.json");
         //var styleSource = ToUrl($"{_pathMLT}/MapLibreTiles-osm-liberty.json");
         //var styleSource = ToUrl($"{_pathMLT}/MapLibreTiles-style.json");
         //var styleSource = $"https://api.protomaps.com/styles/v5/light/en.json?key=YOUR_API_KEY";
-        var styleSource = "https://sgx.geodatenzentrum.de/gdz_basemapde_vektor/styles/bm_web_col.json";
+        //var styleSource = "https://sgx.geodatenzentrum.de/gdz_basemapde_vektor/styles/bm_web_col.json";
         //var styleSource = "https://tiles.openfreemap.org/styles/liberty";
 
         // A TileJSON or a tile template describes the tile data (tile urls,
@@ -273,11 +273,10 @@ public partial class MainView : UserControl
         
         layerStyle.Layout.Visibility = checkBox.IsChecked == true ? "visible" : "none";
 
-        // Styles are baked into the rendered tiles, so all caches have to be cleared, before redrawing the map
-        _tileSource.ClearCache();
-        _tileLayer.ClearCache();
-
-        MapControl.Map.RefreshData(Mapsui.ChangeType.Discrete);
+        // The dirty flag is set automatically by the Visibility setter.
+        // RefreshGraphics triggers a redraw; the renderer detects the dirty
+        // flag, increments ContentVersion, and redraws.
+        MapControl.Map.RefreshGraphics();
     }
 
     private async void MapControl_PointerReleased(object? sender, Avalonia.Input.PointerReleasedEventArgs e)

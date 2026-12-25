@@ -19,6 +19,17 @@ Versions correspond to the Git tags of the same name.
   Styles are collected via the new `IStyleProvider` interface, implemented by
   both `MLRenderedTileSource` and `MFRenderedTileSource`.
 
+### Changed
+
+- Placement runs in two phases while persistent placement decisions are
+  active (`SymbolPlacementEngine.Compute`): all pinned decisions of earlier
+  passes re-affirm their space first, and only then do the new candidates
+  fill the remaining gaps. While panning, an already placed label keeps its
+  place even when a newly visible symbol would be drawn earlier in the
+  candidate order (lower sort order, other tile order) – previously the
+  fresh symbol could take the space and the pinned label was dropped for
+  that pass, which let labels disappear and reappear while panning.
+
 ## [0.7.0] – 2026-12-22
 
 ### Added

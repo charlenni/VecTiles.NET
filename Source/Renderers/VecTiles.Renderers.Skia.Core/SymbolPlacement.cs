@@ -205,7 +205,11 @@ public sealed record PlacementResult
 /// still-existing placed symbol occupies its space again, the boxes of
 /// vanished symbols are gone (the old grow-only tree kept them forever and
 /// blocked other symbols that took the space meanwhile — the reported case
-/// of the canoe_polo icons remaining invisible at zoom 17).
+/// of the canoe_polo icons remaining invisible at zoom 17). Placed decisions
+/// are re-affirmed before the fresh candidates of a pass are examined
+/// (two-phase placement in <see cref="SymbolPlacementEngine.Compute"/>), so
+/// an existing label keeps its space even when a newly visible symbol would
+/// be drawn earlier in the candidate order.
 /// </summary>
 public sealed class IncrementalPlacementState
 {
@@ -527,35 +531,44 @@ public static class SymbolPlacementEngine
         // labels of every style layer, and block nothing
         Quadtree<ISymbol>? lineIconTree = orderByPriority ? new Quadtree<ISymbol>() : null;
 
-        foreach (var (symbol, layer) in candidateList)
+        // Phase 1: re-affirm the pinned decisions of earlier passes first,
+        // so an existing label keeps its space even when a new candidate
+        // would be drawn earlier in the candidate order. While panning this
+        // keeps the picture calm: the labels that are already placed stay,
+        // and new candidates only fill the space that is still free.
+        // Pinned symbols never collide with each other (of two colliding
+        // symbols the second one was rejected when it was pinned), so their
+        // relative order does not matter
+        if (incremental is not null)
         {
-            token.ThrowIfCancellationRequested();
-
-            if (incremental is not null &&
-                !seenSymbols!.Add(symbol))
+            foreach (var (symbol, layer) in candidateList)
             {
-                // A later occurrence of the same feature: decided or
-                // rejected already in this very pass
-                continue;
-            }
+                token.ThrowIfCancellationRequested();
 
-            if (symbol.Id != 0 && !examinedIds.Add((layer, symbol.Id)))
-            {
-                continue;
-            }
+                // A later occurrence of a symbol (or of the same feature id)
+                // that was already handled in this pass, or a symbol without
+                // a pinned decision: leave it to the fresh pass below
+                if (seenSymbols!.Contains(symbol) ||
+                    (symbol.Id != 0 && examinedIds.Contains((layer, symbol.Id))) ||
+                    !incremental.TryGetDecision(symbol, layer, out var decided) ||
+                    decided is null)
+                {
+                    continue;
+                }
 
-            var placements = placesTopFirst[layer];
+                seenSymbols.Add(symbol);
+                if (symbol.Id != 0)
+                {
+                    examinedIds.Add((layer, symbol.Id));
+                }
 
-            // A persistent state keeps the decision of an earlier pass:
-            // the label stays at the position of the pass that placed
-            // it, also when tiles appear or disappear. The collision
-            // check still runs again (the tree is fresh), so the space
-            // of the pinned symbol is re-affirmed in the current pass
-            // and the boxes of vanished symbols free their space
-            if (incremental is not null &&
-                incremental.TryGetDecision(symbol, layer, out var decided) &&
-                decided is not null)
-            {
+                var placements = placesTopFirst[layer];
+
+                // The label stays at the position of the pass that placed
+                // it, also when tiles appear or disappear. The collision
+                // check still runs again (the tree is fresh), so the space
+                // of the pinned symbol is re-affirmed in the current pass
+                // and the boxes of vanished symbols free their space
                 if (symbol is PointSymbol pinnedPoint)
                 {
                     var status = PointSymbolRenderer.CheckForSpace(canvas, context, pinnedPoint, tree,
@@ -568,9 +581,9 @@ public static class SymbolPlacementEngine
                     }
                     else
                     {
-                        // The space of the pinned symbol is taken in this
-                        // pass: drawing it anyway would overlap the symbol
-                        // that took it. Drop it for this pass; like a fresh
+                        // The space of the pinned symbol is taken by another
+                        // pinned symbol of this pass: drawing it anyway would
+                        // overlap. Drop it for this pass; like a fresh
                         // rejection it is re-examined in the next passes (the
                         // stored decision stays, so no rejection is pinned)
                         rejected.Add(symbol);
@@ -618,8 +631,30 @@ public static class SymbolPlacementEngine
                 }
 
                 placements.Add(decided);
+            }
+        }
+
+        // Phase 2: the remaining candidates fill the space that is still
+        // free, in the candidate order of the pass
+        foreach (var (symbol, layer) in candidateList)
+        {
+            token.ThrowIfCancellationRequested();
+
+            if (incremental is not null &&
+                !seenSymbols!.Add(symbol))
+            {
+                // A later occurrence of the same feature: decided or
+                // rejected already in this very pass (including the pinned
+                // re-affirmation of phase 1)
                 continue;
             }
+
+            if (symbol.Id != 0 && !examinedIds.Add((layer, symbol.Id)))
+            {
+                continue;
+            }
+
+            var placements = placesTopFirst[layer];
 
             if (symbol is PointSymbol pointSymbol)
             {

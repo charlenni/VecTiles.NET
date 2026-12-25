@@ -27,10 +27,13 @@ public class IncrementalPlacementStateTests
     /// A point symbol with only text; the envelope is preset, so no font
     /// measuring is needed. The envelope is relative to the anchor (0, 0).
     /// </summary>
-    private static PointSymbol TextSymbol(ulong id, double x, double y, Envelope envelope)
+    private static PointSymbol TextSymbol(ulong id, double x, double y, Envelope envelope, double sortOrder = 0)
     {
         return new PointSymbol(Tile, id, new Point(x, y), null,
-            new TextPointSymbol(Tile, id, new Point(x, y), $"text-{id}") { Envelope = envelope });
+            new TextPointSymbol(Tile, id, new Point(x, y), $"text-{id}") { Envelope = envelope })
+        {
+            SortOrder = sortOrder,
+        };
     }
 
     private static RenderedTile Layer(params (string Name, PointSymbol[] Symbols)[] layers)
@@ -241,6 +244,36 @@ public class IncrementalPlacementStateTests
 
         Assert.Equal(2, second.PlacedByLayer["place_city"].Count);
         Assert.Empty(second.Rejected);
+    }
+
+    /// <summary>
+    /// Verifies the two-phase placement: a pinned decision keeps its space
+    /// even when a newly visible candidate is drawn earlier in the candidate
+    /// order (lower sort order). Without the pinned-first pass the fresh
+    /// symbol would take the space and the pinned label would be dropped.
+    /// </summary>
+    [Fact]
+    public void SecondPass_PinnedKeepsItsSpaceAgainstAnEarlierFreshCandidate()
+    {
+        var state = new IncrementalPlacementState();
+        var envelope = new Envelope(-10, 10, -10, 10);
+
+        // The label of the first pass (pinned from there on): sort order 1
+        var pinned = TextSymbol(2, 100, 100, envelope, sortOrder: 1);
+        var first = Compute(state, Layer(("place_low", [pinned])));
+        var firstEntry = Assert.Single(first.PlacedByLayer["place_low"]);
+
+        // A second pass in which a newly visible candidate with a LOWER sort
+        // order (drawn earlier in the candidate order) appears and collides
+        // with the pinned label
+        var fresh = TextSymbol(1, 105, 100, envelope, sortOrder: 0);
+        var second = Compute(state, Layer(("place_low", [fresh, pinned])));
+
+        // The pinned label keeps its place and its entry; the fresh
+        // candidate is rejected because the space is already taken
+        var entry = Assert.Single(second.PlacedByLayer["place_low"]);
+        Assert.Same(firstEntry, entry);
+        Assert.Contains(fresh, second.Rejected);
     }
 
     /// <summary>

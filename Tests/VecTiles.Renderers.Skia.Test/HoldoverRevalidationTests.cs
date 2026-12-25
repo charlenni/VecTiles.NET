@@ -216,7 +216,7 @@ public class HoldoverRevalidationTests
 
         // Finish the placement of zoom 8: both labels are placed
         service.Update(keyZoom8, 8, Identity);
-        Assert.True(firstPlacementDone.Task.Wait(TimeSpan.FromSeconds(30)), "first placement pass did not finish");
+        Assert.True(await firstPlacementDone.Task.WaitAsync(TimeSpan.FromSeconds(30)), "first placement pass did not finish");
         var placed = service.Update(keyZoom8, 8, Identity).Placement;
         Assert.Equal(2, placed.PlacedByLayer["label"].Count);
 

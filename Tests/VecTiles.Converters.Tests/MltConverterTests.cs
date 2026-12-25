@@ -24,12 +24,12 @@ public class MltConverterTests
     /// geometry and attributes.
     /// </summary>
     [Fact]
-    public void SyntheticPointLayerTest()
+    public async Task SyntheticPointLayerTest()
     {
         var data = BuildSyntheticTile(includeAttributes: false);
         var tile = new Tile(0, 0, 0);
 
-        var vectorTile = new MltTileConverter().Convert(tile, tile, data).Result;
+        var vectorTile = await new MltTileConverter().Convert(tile, tile, data);
 
         Assert.NotNull(vectorTile);
         Assert.False(vectorTile.IsEmpty);
@@ -47,12 +47,12 @@ public class MltConverterTests
     /// decodes the ZigZag encoded attribute value.
     /// </summary>
     [Fact]
-    public void SyntheticAttributeTest()
+    public async Task SyntheticAttributeTest()
     {
         var data = BuildSyntheticTile(includeAttributes: true);
         var tile = new Tile(0, 0, 0);
 
-        var vectorTile = new MltTileConverter().Convert(tile, tile, data).Result;
+        var vectorTile = await new MltTileConverter().Convert(tile, tile, data);
 
         Assert.NotNull(vectorTile);
         var layer = Assert.Single(vectorTile.Layers);
@@ -125,13 +125,13 @@ public class MltConverterTests
     /// wrapped coordinates (diagonal garbage lines).
     /// </summary>
     [Fact]
-    public void MlTDemotilesMortonDictionaryTest()
+    public async Task MlTDemotilesMortonDictionaryTest()
     {
         var path = Path.Combine(RepoData.MapLibreTilesFiles, "demotiles-3-4-2.mlt");
         var data = File.ReadAllBytes(path);
         var tile = new Tile(4, 2, 3);
 
-        var vectorTile = new MltTileConverter().Convert(tile, tile, data).Result;
+        var vectorTile = await new MltTileConverter().Convert(tile, tile, data);
 
         Assert.NotNull(vectorTile);
         var geolines = vectorTile.Layers.Single(l => l.Name == "geolines");

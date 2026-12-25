@@ -55,14 +55,14 @@ public class PmTilesMltProbe
             }
 
             var tile = TileAt(lon: 8.5417, lat: 47.3769, zoom);
-            var bytes = pmTiles.GetTileAsync(tile).Result;
+            var bytes = await pmTiles.GetTileAsync(tile);
             log.AppendLine($"zoom {zoom} tile {tile.X}/{tile.Y}: {bytes?.Length ?? 0} bytes");
 
             if (bytes is { Length: > 0 })
             {
                 try
                 {
-                    var vectorTile = converter.Convert(tile, tile, bytes).Result;
+                    var vectorTile = await converter.Convert(tile, tile, bytes);
                     var layers = vectorTile?.Layers ?? [];
                     log.AppendLine("  converted layers: " +
                         string.Join(", ", layers.Select(l => $"'{l.Name}'={l.Features.Count}")));
@@ -96,7 +96,7 @@ public class PmTilesMltProbe
                     Index = new BruTile.TileIndex(tile.X, tile.Y, zoom),
                 };
 
-                var rendered = tileSource.GetTileAsync(tileInfo).Result;
+                var rendered = await tileSource.GetTileAsync(tileInfo);
 
                 if (rendered is RenderedTile renderedTile)
                 {
@@ -163,7 +163,7 @@ public class PmTilesMltProbe
         var tile = TileAt(8.5417, 47.3769, 14);
         var tileInfo = new BruTile.TileInfo { Index = new BruTile.TileIndex(tile.X, tile.Y, 14) };
         var tileSource = new MLRenderedTileSource($"file://{stylePath}");
-        var rendered = tileSource.GetTileAsync(tileInfo).Result;
+        var rendered = await tileSource.GetTileAsync(tileInfo);
 
         if (rendered is RenderedTile renderedTile)
         {

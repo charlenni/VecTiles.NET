@@ -97,7 +97,7 @@ public class PlacementServiceTests
     /// the retained set of the previous pass is handed out, so symbols stay on screen.
     /// </summary>
     [Fact]
-    public void RetainedSet_KeepsSymbolsWhileNewPassRuns()
+    public async Task RetainedSet_KeepsSymbolsWhileNewPassRuns()
     {
         var source = new GatedRenderedTileSource();
         var service = new PlacementService(source) { PlacementDebounceMs = 0 };
@@ -131,7 +131,7 @@ public class PlacementServiceTests
         // Finish the first pass; the next call for the same tile set returns
         // the (cached) result
         source.Gate.TrySetResult(true);
-        Assert.True(firstPlacement.Task.Wait(TimeSpan.FromSeconds(30)), "first placement pass did not finish");
+        Assert.True(await firstPlacement.Task.WaitAsync(TimeSpan.FromSeconds(30)), "first placement pass did not finish");
         var resultA = service.Update(keyA, 8, (x, y) => (x, y)).Placement;
 
         // Viewport change: a new tile set (key B) has no result yet and its
@@ -143,7 +143,7 @@ public class PlacementServiceTests
 
         // As soon as the new pass finishes, the new result replaces the old
         source.Gate.TrySetResult(true);
-        Assert.True(secondPlacement.Task.Wait(TimeSpan.FromSeconds(30)), "second placement pass did not finish");
+        Assert.True(await secondPlacement.Task.WaitAsync(TimeSpan.FromSeconds(30)), "second placement pass did not finish");
         var resultB = service.Update(keyB, 8, (x, y) => (x, y)).Placement;
         Assert.NotSame(resultA, resultB);
     }
@@ -153,7 +153,7 @@ public class PlacementServiceTests
     /// as an incomplete, rescaled holdover until the new pass finishes.
     /// </summary>
     [Fact]
-    public void ZoomChange_HandsOutTheRetainedSetAsRescaledHoldover()
+    public async Task ZoomChange_HandsOutTheRetainedSetAsRescaledHoldover()
     {
         var source = new GatedRenderedTileSource
         {
@@ -172,7 +172,7 @@ public class PlacementServiceTests
         // Finish the placement of zoom 8
         Assert.Empty(service.Update(keyA, 8, (x, y) => (x, y)).Placement.PlacedByLayer);
         source.Gate.TrySetResult(true);
-        Assert.True(firstPlacementDone.Task.Wait(TimeSpan.FromSeconds(30)), "first placement pass did not finish");
+        Assert.True(await firstPlacementDone.Task.WaitAsync(TimeSpan.FromSeconds(30)), "first placement pass did not finish");
         var resultZoom8 = service.Update(keyA, 8, (x, y) => (x, y)).Placement;
 
         // Zoom change: until the placement of the new zoom exists, the

@@ -26,10 +26,10 @@ public class RoadShieldPlacementTests
     /// <param name="output">The xUnit output helper.</param>
     public RoadShieldPlacementTests(ITestOutputHelper output) => _output = output;
 
-    private static (SymbolFactory Factory, LayerStyle Layer) CreateRoadShield()
+    private static async Task<(SymbolFactory Factory, LayerStyle Layer)> CreateRoadShield()
     {
         var styleSource = $"file://{_path}/osm-liberty.json";
-        var styleFile = StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance)).Result;
+        var styleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
         var layer = styleFile.Layers.First(l => l.Name == "road_shield");
 
         return (new SymbolFactory(styleFile.Sprites!), layer);
@@ -65,9 +65,9 @@ public class RoadShieldPlacementTests
     [InlineData(10)]
     [InlineData(11)]
     [InlineData(14)]
-    public void RoadShieldStaysAPointSymbol(int zoom)
+    public async Task RoadShieldStaysAPointSymbol(int zoom)
     {
-        var (factory, layer) = CreateRoadShield();
+        var (factory, layer) = await CreateRoadShield();
 
         var symbol = factory.CreateSymbol(new Tile(0, 0, zoom), layer,
             new EvaluationContext(zoom), CreateRoadFeature());
@@ -81,10 +81,10 @@ public class RoadShieldPlacementTests
     /// (placed along the road) instead of becoming a point symbol.
     /// </summary>
     [Fact]
-    public void RoadLabelsStayLineSymbols()
+    public async Task RoadLabelsStayLineSymbols()
     {
         var styleSource = $"file://{_path}/osm-liberty.json";
-        var styleFile = StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance)).Result;
+        var styleFile = await StyleFileLoader.Load(styleSource, vectorTileConnectionFactory: dataSource => new MvtTileConverter(IdentityTagsConverter.Instance));
         var layer = styleFile.Layers.First(l => l.Name == "road_label");
         var factory = new SymbolFactory(styleFile.Sprites!);
 

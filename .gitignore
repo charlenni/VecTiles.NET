@@ -16,6 +16,13 @@
 # Mono auto generated files
 mono_crash.*
 
+# AI files
+.scratch/
+.scratch-avapk/
+
+# JetBrains Rider
+.idea/
+
 # Build results
 [Dd]ebug/
 [Dd]ebugPublic/

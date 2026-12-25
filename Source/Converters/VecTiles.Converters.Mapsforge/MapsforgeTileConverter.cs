@@ -879,11 +879,11 @@ public class MapsforgeTileConverter : ITileConverter
                     pos += 4;
                     break;
                 case 's':
-                {
-                    var length = (int)ReadVbeu(data, ref pos);
-                    pos += length;
-                    break;
-                }
+                    {
+                        var length = (int)ReadVbeu(data, ref pos);
+                        pos += length;
+                        break;
+                    }
             }
         }
     }

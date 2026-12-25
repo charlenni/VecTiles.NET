@@ -125,7 +125,7 @@ public static class Parser
             var layerOverzoom = overzoom.WithExtent(pbfLayer.Extent);
 
             // Convert all features
-            for(var j = 0; j < pbfLayer.Features.Count; j++)
+            for (var j = 0; j < pbfLayer.Features.Count; j++)
             {
                 var pbfFeature = pbfLayer.Features[j];
 
@@ -440,7 +440,7 @@ public static class Parser
 
         return polygons.ToArray();
     }
-    
+
     /// <summary>
     /// Function to calculate the area of a polygon. If it is CW then area is negative, if CCW then positive
     /// </summary>

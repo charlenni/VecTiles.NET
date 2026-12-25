@@ -16,7 +16,6 @@
     <Project Path="Source/Converters/VecTiles.Converters.Mapsforge/VecTiles.Converters.Mapsforge.csproj" />
     <Project Path="Source/Converters/VecTiles.Converters.MLT/VecTiles.Converters.MLT.csproj" />
     <Project Path="Source/Converters/VecTiles.Converters.MVT/VecTiles.Converters.MVT.csproj" />
-    <Project Path="Source/Converters/VecTiles.Converters.SdfFont/VecTiles.Converters.SdfFont.csproj" />
   </Folder>
   <Folder Name="/DataSources/">
     <Project Path="Source/DataSources/VecTiles.ByteDataSources/VecTiles.ByteDataSources.csproj" />

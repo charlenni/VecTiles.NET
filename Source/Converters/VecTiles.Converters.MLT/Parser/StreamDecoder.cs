@@ -35,101 +35,101 @@ internal static class StreamDecoder
         switch (logical)
         {
             case LogicalRle:
-            {
-                var values = ExpandRuns(stream, DecodeWords(stream, wordBytes));
-                if (signed)
                 {
-                    for (var i = 0; i < values.Length; i++)
-                        values[i] = MltReader.ZigZagDecode((ulong)values[i]);
+                    var values = ExpandRuns(stream, DecodeWords(stream, wordBytes));
+                    if (signed)
+                    {
+                        for (var i = 0; i < values.Length; i++)
+                            values[i] = MltReader.ZigZagDecode((ulong)values[i]);
+                    }
+
+                    return values;
                 }
 
-                return values;
-            }
-
             case LogicalDeltaRle:
-            {
-                var values = ExpandRuns(stream, DecodeWords(stream, wordBytes));
-                for (var i = 0; i < values.Length; i++)
-                    values[i] = MltReader.ZigZagDecode((ulong)values[i]);
-                PrefixSum(values);
-                return values;
-            }
+                {
+                    var values = ExpandRuns(stream, DecodeWords(stream, wordBytes));
+                    for (var i = 0; i < values.Length; i++)
+                        values[i] = MltReader.ZigZagDecode((ulong)values[i]);
+                    PrefixSum(values);
+                    return values;
+                }
 
             case LogicalDelta:
-            {
-                var words = DecodeWords(stream, wordBytes);
-                var values = new long[words.Length];
-                for (var i = 0; i < words.Length; i++)
-                    values[i] = MltReader.ZigZagDecode(words[i]);
-                PrefixSum(values);
-                return values;
-            }
+                {
+                    var words = DecodeWords(stream, wordBytes);
+                    var values = new long[words.Length];
+                    for (var i = 0; i < words.Length; i++)
+                        values[i] = MltReader.ZigZagDecode(words[i]);
+                    PrefixSum(values);
+                    return values;
+                }
 
             case LogicalComponentwiseDelta:
-            {
-                // The words are interleaved (x, y) coordinate deltas; the x and y
-                // predecessors are separate and both start at 0
-                var words = DecodeWords(stream, wordBytes);
-                var values = new long[words.Length];
-                long x = 0;
-                long y = 0;
-                for (var i = 0; i < words.Length; i++)
                 {
-                    if ((i & 1) == 0)
+                    // The words are interleaved (x, y) coordinate deltas; the x and y
+                    // predecessors are separate and both start at 0
+                    var words = DecodeWords(stream, wordBytes);
+                    var values = new long[words.Length];
+                    long x = 0;
+                    long y = 0;
+                    for (var i = 0; i < words.Length; i++)
                     {
-                        x += MltReader.ZigZagDecode(words[i]);
-                        values[i] = x;
+                        if ((i & 1) == 0)
+                        {
+                            x += MltReader.ZigZagDecode(words[i]);
+                            values[i] = x;
+                        }
+                        else
+                        {
+                            y += MltReader.ZigZagDecode(words[i]);
+                            values[i] = y;
+                        }
+                    }
+
+                    return values;
+                }
+
+            case LogicalMortonDelta:
+                {
+                    // The words are plain deltas between the Morton codes of a sorted
+                    // vertex dictionary: the codes are sorted, so the deltas are never
+                    // negative and are not ZigZag encoded (the reference decoder only
+                    // prefix sums them, see fastInverseDelta). Bits and shift come from
+                    // the stream header
+                    var words = DecodeWords(stream, wordBytes);
+                    var bits = stream.Bits ?? throw new InvalidDataException("Morton encoded vertex stream without bits");
+                    var shift = stream.Shift ?? throw new InvalidDataException("Morton encoded vertex stream without shift");
+                    var values = new long[words.Length * 2];
+                    ulong code = 0;
+                    for (var i = 0; i < words.Length; i++)
+                    {
+                        code += words[i];
+                        var (x, y) = MltReader.MortonDecode(code, bits, shift);
+                        values[2 * i] = x;
+                        values[2 * i + 1] = y;
+                    }
+
+                    return values;
+                }
+
+            case LogicalNone:
+                {
+                    var words = DecodeWords(stream, wordBytes);
+                    var values = new long[words.Length];
+                    if (signed)
+                    {
+                        for (var i = 0; i < words.Length; i++)
+                            values[i] = MltReader.ZigZagDecode(words[i]);
                     }
                     else
                     {
-                        y += MltReader.ZigZagDecode(words[i]);
-                        values[i] = y;
+                        for (var i = 0; i < words.Length; i++)
+                            values[i] = (long)words[i];
                     }
+
+                    return values;
                 }
-
-                return values;
-            }
-
-            case LogicalMortonDelta:
-            {
-                // The words are plain deltas between the Morton codes of a sorted
-                // vertex dictionary: the codes are sorted, so the deltas are never
-                // negative and are not ZigZag encoded (the reference decoder only
-                // prefix sums them, see fastInverseDelta). Bits and shift come from
-                // the stream header
-                var words = DecodeWords(stream, wordBytes);
-                var bits = stream.Bits ?? throw new InvalidDataException("Morton encoded vertex stream without bits");
-                var shift = stream.Shift ?? throw new InvalidDataException("Morton encoded vertex stream without shift");
-                var values = new long[words.Length * 2];
-                ulong code = 0;
-                for (var i = 0; i < words.Length; i++)
-                {
-                    code += words[i];
-                    var (x, y) = MltReader.MortonDecode(code, bits, shift);
-                    values[2 * i] = x;
-                    values[2 * i + 1] = y;
-                }
-
-                return values;
-            }
-
-            case LogicalNone:
-            {
-                var words = DecodeWords(stream, wordBytes);
-                var values = new long[words.Length];
-                if (signed)
-                {
-                    for (var i = 0; i < words.Length; i++)
-                        values[i] = MltReader.ZigZagDecode(words[i]);
-                }
-                else
-                {
-                    for (var i = 0; i < words.Length; i++)
-                        values[i] = (long)words[i];
-                }
-
-                return values;
-            }
 
             default:
                 throw new InvalidDataException($"Unsupported logical encoding {stream.Encoding:X2} of an MLT stream");

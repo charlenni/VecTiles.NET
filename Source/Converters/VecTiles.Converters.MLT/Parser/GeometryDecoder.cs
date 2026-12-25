@@ -48,75 +48,75 @@ internal static class GeometryDecoder
             switch (types[feature])
             {
                 case PointType:
-                {
-                    var point = ReadVertex(vertices, ref vertexIndex, overzoom);
-                    result[feature] = Finish(GeometryFactory.CreatePoint(point));
-                    break;
-                }
+                    {
+                        var point = ReadVertex(vertices, ref vertexIndex, overzoom);
+                        result[feature] = Finish(GeometryFactory.CreatePoint(point));
+                        break;
+                    }
 
                 case MultiPointType:
-                {
-                    var count = NextLength(geometries, ref geometryIndex, "NumGeometries");
-                    var points = new Point[count];
-                    for (var i = 0; i < count; i++)
-                        points[i] = GeometryFactory.CreatePoint(ReadVertex(vertices, ref vertexIndex, overzoom));
-                    result[feature] = Finish(GeometryFactory.CreateMultiPoint(points));
-                    break;
-                }
+                    {
+                        var count = NextLength(geometries, ref geometryIndex, "NumGeometries");
+                        var points = new Point[count];
+                        for (var i = 0; i < count; i++)
+                            points[i] = GeometryFactory.CreatePoint(ReadVertex(vertices, ref vertexIndex, overzoom));
+                        result[feature] = Finish(GeometryFactory.CreateMultiPoint(points));
+                        break;
+                    }
 
                 case LineStringType:
-                {
-                    // When polygons are also present in the column, the vertex counts of
-                    // lines are stored in the NumRings stream instead of NumParts
-                    var vertexCount = ringsPresent
-                        ? NextLength(rings, ref ringIndex, "NumRings")
-                        : NextLength(parts, ref partIndex, "NumParts");
-                    result[feature] = Finish(CreateLineString(ReadVertices(vertices, ref vertexIndex, vertexCount, overzoom)));
-                    break;
-                }
-
-                case MultiLineStringType:
-                {
-                    var count = NextLength(geometries, ref geometryIndex, "NumGeometries");
-                    var lines = new List<LineString>((int)count);
-                    for (var i = 0; i < count; i++)
                     {
+                        // When polygons are also present in the column, the vertex counts of
+                        // lines are stored in the NumRings stream instead of NumParts
                         var vertexCount = ringsPresent
                             ? NextLength(rings, ref ringIndex, "NumRings")
                             : NextLength(parts, ref partIndex, "NumParts");
-                        var line = CreateLineString(ReadVertices(vertices, ref vertexIndex, vertexCount, overzoom));
-                        if (line != null)
-                            lines.Add(line);
+                        result[feature] = Finish(CreateLineString(ReadVertices(vertices, ref vertexIndex, vertexCount, overzoom)));
+                        break;
                     }
 
-                    result[feature] = Finish(GeometryFactory.CreateMultiLineString([.. lines]));
-                    break;
-                }
+                case MultiLineStringType:
+                    {
+                        var count = NextLength(geometries, ref geometryIndex, "NumGeometries");
+                        var lines = new List<LineString>((int)count);
+                        for (var i = 0; i < count; i++)
+                        {
+                            var vertexCount = ringsPresent
+                                ? NextLength(rings, ref ringIndex, "NumRings")
+                                : NextLength(parts, ref partIndex, "NumParts");
+                            var line = CreateLineString(ReadVertices(vertices, ref vertexIndex, vertexCount, overzoom));
+                            if (line != null)
+                                lines.Add(line);
+                        }
+
+                        result[feature] = Finish(GeometryFactory.CreateMultiLineString([.. lines]));
+                        break;
+                    }
 
                 case PolygonType:
-                {
-                    var ringCount = NextLength(parts, ref partIndex, "NumParts");
-                    var polygonRings = ReadRings(rings, ref ringIndex, vertices, ref vertexIndex, ringCount, overzoom);
-                    result[feature] = Finish(CreatePolygon(polygonRings));
-                    break;
-                }
-
-                case MultiPolygonType:
-                {
-                    var count = NextLength(geometries, ref geometryIndex, "NumGeometries");
-                    var polygons = new List<Polygon>((int)count);
-                    for (var i = 0; i < count; i++)
                     {
                         var ringCount = NextLength(parts, ref partIndex, "NumParts");
                         var polygonRings = ReadRings(rings, ref ringIndex, vertices, ref vertexIndex, ringCount, overzoom);
-                        var polygon = CreatePolygon(polygonRings);
-                        if (polygon != null)
-                            polygons.Add(polygon);
+                        result[feature] = Finish(CreatePolygon(polygonRings));
+                        break;
                     }
 
-                    result[feature] = Finish(GeometryFactory.CreateMultiPolygon([.. polygons]));
-                    break;
-                }
+                case MultiPolygonType:
+                    {
+                        var count = NextLength(geometries, ref geometryIndex, "NumGeometries");
+                        var polygons = new List<Polygon>((int)count);
+                        for (var i = 0; i < count; i++)
+                        {
+                            var ringCount = NextLength(parts, ref partIndex, "NumParts");
+                            var polygonRings = ReadRings(rings, ref ringIndex, vertices, ref vertexIndex, ringCount, overzoom);
+                            var polygon = CreatePolygon(polygonRings);
+                            if (polygon != null)
+                                polygons.Add(polygon);
+                        }
+
+                        result[feature] = Finish(GeometryFactory.CreateMultiPolygon([.. polygons]));
+                        break;
+                    }
 
                 default:
                     throw new InvalidDataException($"Unsupported MLT geometry type {types[feature]}");

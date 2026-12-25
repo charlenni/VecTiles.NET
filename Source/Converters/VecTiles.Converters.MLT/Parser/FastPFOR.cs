@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace VecTiles.Converters.MLT.Parser;
 
 /// <summary>

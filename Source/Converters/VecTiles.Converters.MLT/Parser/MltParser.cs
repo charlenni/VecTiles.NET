@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using NetTopologySuite.Features;
-using NetTopologySuite.Geometries;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 
@@ -507,10 +506,10 @@ public static class MltParser
         }
 
         var rest = streams.Skip(first).ToList();
-        long[]? lengths = null;
         long[]? codes = null;
         byte[] blob;
 
+        long[]? lengths;
         switch (rest.Count)
         {
             case 2: // plain: Length/VarBinary, Data/None

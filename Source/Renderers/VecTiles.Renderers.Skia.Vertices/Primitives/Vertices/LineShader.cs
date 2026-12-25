@@ -1,7 +1,6 @@
 using SkiaSharp;
 using VecTiles.Common.Interfaces;
 using VecTiles.Renderers.Skia.Extensions;
-using VecTiles.Renderers.Skia.Primitives;
 
 namespace VecTiles.Renderers.Skia.Primitives.Vertices;
 
@@ -67,7 +66,7 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
                                     return half4(uColor.rgb * uColor.a, uColor.a) * coverage;
                                 }
                                 """;
-    
+
     // 1x1 white dummy image shader as the solid fallback for the dash child
     // shader. Lazy: created on first access, thread-safe.
     private static readonly Lazy<SKShader> _whiteShader =
@@ -117,7 +116,7 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
         if (_sharedEffect.IsValueCreated)
             _sharedEffect.Value.Dispose();
     }
-    
+
     // One shared SKRuntimeEffect for all line shaders. SkiaSharp keeps a managed
     // copy of every uniform name per effect (created by native marshaling, not
     // interned), so an effect per renderer instance would duplicate every
@@ -256,19 +255,19 @@ public class LineShader(SKRuntimeEffect effect, float maxWidth) : IDisposable
         var uniforms = new SKRuntimeEffectUniforms(_effect)
         {
             ["uMaxHalfWidth"] = _maxHalfWidth,
-            ["uHalfWidth"]    = strokeWidth / 2f,
-            ["uAa"]           = MathF.Max(aaWidth, 1e-3f),
-            ["uColor"]        = new[] { color.Red / 255f, color.Green / 255f, color.Blue / 255f, color.Alpha / 255f },
+            ["uHalfWidth"] = strokeWidth / 2f,
+            ["uAa"] = MathF.Max(aaWidth, 1e-3f),
+            ["uColor"] = new[] { color.Red / 255f, color.Green / 255f, color.Blue / 255f, color.Alpha / 255f },
             ["uDashTexelsPerWorldPx"] = dashTexelsPerWorldPx,
-            ["uSprite"]       = new[] { spriteW, spriteH },
+            ["uSprite"] = new[] { spriteW, spriteH },
             ["uPatternScale"] = new[] { patternScaleX, patternScaleY },
-            ["uUsePattern"]   = pattern is not null ? 1f : 0f,
+            ["uUsePattern"] = pattern is not null ? 1f : 0f,
         };
 
         var children = new SKRuntimeEffectChildren(_effect)
         {
             ["uDashPattern"] = _dashShader ?? WhiteShader,
-            ["uPattern"]     = _patternShader ?? WhiteShader,
+            ["uPattern"] = _patternShader ?? WhiteShader,
         };
 
         return RuntimeEffectShader.Create(_effect, uniforms, children);

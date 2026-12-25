@@ -47,7 +47,7 @@ public static class IFeatureExtensions
         VertexBuilder builder,
         StrokeJoin join)
     {
-        return FilledPolygonGeometryToVertices(builder, feature.Geometry, join); 
+        return FilledPolygonGeometryToVertices(builder, feature.Geometry, join);
     }
 
     /// <summary>
@@ -105,10 +105,10 @@ public static class IFeatureExtensions
                 }
                 break;
 
-            case Point point: 
-            case MultiPoint multiPoint:
+            case Point:
+            case MultiPoint:
                 break;
-            
+
             default:
                 throw new NotSupportedException($"Geometry type '{geometry.GeometryType}' is not supported.");
         }
@@ -135,10 +135,10 @@ public static class IFeatureExtensions
                 }
                 break;
 
-            case Point point: 
-            case MultiPoint multiPoint:
+            case Point:
+            case MultiPoint:
                 break;
-            
+
             default:
                 throw new NotSupportedException($"Geometry type '{geometry.GeometryType}' is not supported.");
         }
@@ -165,10 +165,10 @@ public static class IFeatureExtensions
                 }
                 break;
 
-            case Point point: 
-            case MultiPoint multiPoint:
+            case Point:
+            case MultiPoint:
                 break;
-            
+
             default:
                 throw new NotSupportedException($"Geometry type '{geometry.GeometryType}' is not supported.");
         }
@@ -176,7 +176,7 @@ public static class IFeatureExtensions
         return builder;
     }
 
-    private static VertexBuilder LineStringToVertices(VertexBuilder builder, LineString line,
+    private static VertexBuilder? LineStringToVertices(VertexBuilder builder, LineString line,
         float maxWidth,
         StrokeCap startCap,
         StrokeCap endCap,
@@ -187,7 +187,7 @@ public static class IFeatureExtensions
         if (line.NumPoints == 0) return null;
         var coords = line.Coordinates;
         builder.AddLines([coords], maxWidth, startCap, endCap, join, miterLimit, roundLimit);
-        
+
         return builder;
     }
 
@@ -216,7 +216,7 @@ public static class IFeatureExtensions
 
         return builder;
     }
-    
+
     private static VertexBuilder OutlinedPolygonToVertices(VertexBuilder builder, Polygon polygon,
         float maxWidth,
         StrokeJoin join,
@@ -234,7 +234,7 @@ public static class IFeatureExtensions
         }
 
         builder.AddOutline(rings, maxWidth, join, miterLimit, roundLimit);
-        
+
         return builder;
     }
 }

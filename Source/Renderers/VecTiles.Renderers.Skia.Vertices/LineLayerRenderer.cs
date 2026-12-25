@@ -39,7 +39,7 @@ public class LineLayerRenderer : ILayerRenderer, IDisposable
     public void Draw(object canvas, EvaluationContext context)
     {
         if (canvas is not SKCanvas skCanvas)
-        { 
+        {
             return;
         }
 

@@ -5,7 +5,7 @@ namespace VecTiles.Renderers.Skia;
 /// by <see cref="LineSymbolRenderer.Place"/>. Drawing consumes these recorded
 /// decisions without running the collision checks again.
 /// </summary>
-public sealed record LineSymbolAnchorPlacement(float Position, bool Icon, bool Text, PathTextPlacement Placement);
+public sealed record LineSymbolAnchorPlacement(float Position, bool Icon, bool Text, PathTextPlacement? Placement);
 
 /// <summary>
 /// Placement decisions for all contours of a LineSymbol, in the order of the

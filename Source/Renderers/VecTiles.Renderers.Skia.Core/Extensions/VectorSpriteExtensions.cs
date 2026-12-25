@@ -2,7 +2,6 @@ using System.Runtime.CompilerServices;
 using SkiaSharp;
 using Svg.Skia;
 using VecTiles.Common.Interfaces;
-using VecTiles.Common.Primitives;
 using VecTiles.Renderers.Skia.Primitives;
 
 namespace VecTiles.Renderers.Skia.Extensions;
@@ -34,22 +33,23 @@ public static class VectorSpriteExtensions
             return null;
         }
 
+        SKPicture? result;
         try
         {
             using var stream = new MemoryStream(sprite.VectorBinary, writable: false);
 
-            picture = new SKSvg().Load(stream);
+            result = new SKSvg().Load(stream);
         }
         catch (Exception exception)
         {
             // A broken icon must not prevent the theme from rendering
             Console.Error.WriteLine($"VectorSpriteExtensions: SVG of a vector sprite could not be parsed: {exception.Message}");
-            picture = null;
+            result = null;
         }
 
-        sprite.Native = picture;
+        sprite.Native = result;
 
-        return picture;
+        return result;
     }
 
     /// <summary>
@@ -126,6 +126,11 @@ public static class VectorSpriteExtensions
     /// </summary>
     private static SKImage CreateRasterImage(ISprite sprite)
     {
+        if (sprite.Atlas.Native is null)
+        {
+            return SKImage.Create(new SKImageInfo());
+        }
+        
         var image = ((SKImage)sprite.Atlas.Native).Subset(new SKRectI(
             sprite.X, sprite.Y, sprite.X + sprite.Width, sprite.Y + sprite.Height))!;
 

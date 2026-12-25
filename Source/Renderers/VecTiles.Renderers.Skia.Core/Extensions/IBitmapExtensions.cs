@@ -18,6 +18,6 @@ public static class IBitmapExtensions
     {
         bitmap.Native ??= SKImage.FromEncodedData(bitmap.Binary);
 
-        return ((SKImage) bitmap.Native);
+        return ((SKImage)bitmap.Native);
     }
 }

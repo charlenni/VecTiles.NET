@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using NetTopologySuite.Features;
 using SkiaSharp;
 using VecTiles.Common.Enums;
@@ -75,7 +74,7 @@ public class RenderFactory : IRenderFactory
     }
 
     /// <inheritdoc />
-    public ILayerRenderer CreateVectorFillLayer(ILayerStyle style,
+    public ILayerRenderer? CreateVectorFillLayer(ILayerStyle style,
         EvaluationContext context,
         IEnumerable<IFeature> features)
     {
@@ -170,7 +169,7 @@ public class RenderFactory : IRenderFactory
     }
 
     /// <inheritdoc />
-    public ILayerRenderer CreateVectorLineLayer(ILayerStyle style,
+    public ILayerRenderer? CreateVectorLineLayer(ILayerStyle style,
         EvaluationContext context,
         IEnumerable<IFeature> features)
     {
@@ -232,7 +231,7 @@ public class RenderFactory : IRenderFactory
         // Create vertices for features that belong to a line style (only the line, no border)
         foreach (var feature in features!)
         {
-            feature.ToVertices(builder, maxStrokeWidth ,
+            feature.ToVertices(builder, maxStrokeWidth,
                 paint.StrokeCap,
                 paint.StrokeCap,
                 paint.StrokeJoin,
@@ -244,7 +243,7 @@ public class RenderFactory : IRenderFactory
     }
 
     /// <inheritdoc />
-    public ILayerRenderer CreateVectorCircleLayer(ILayerStyle style,
+    public ILayerRenderer? CreateVectorCircleLayer(ILayerStyle style,
         EvaluationContext context,
         IEnumerable<IFeature> features)
     {

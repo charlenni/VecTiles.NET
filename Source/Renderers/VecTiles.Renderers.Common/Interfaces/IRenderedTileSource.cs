@@ -17,7 +17,7 @@ public interface IRenderedTileSource : ITileSource
     /// <summary>
     /// Zoom level of the loaded style file, null if not set
     /// </summary>
-    public float? Zoom  { get; }
+    public float? Zoom { get; }
 
     /// <summary>
     /// Gets the rendered tile for the given tile info, or null when no tile

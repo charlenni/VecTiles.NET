@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using SkiaSharp;
 using VecTiles.Renderers.Skia.Extensions;
 using VecTiles.Common.Interfaces;
@@ -112,9 +111,9 @@ public class FillShader(SKRuntimeEffect effect) : IDisposable
         var uniforms = new SKRuntimeEffectUniforms(_effect)
         {
             ["uUseTexture"] = 0f,
-            ["uColor"]      = new[] { color.Red / 255f, color.Green / 255f,
+            ["uColor"] = new[] { color.Red / 255f, color.Green / 255f,
                                       color.Blue / 255f, color.Alpha / 255f },
-            ["uAlpha"]      = alpha,
+            ["uAlpha"] = alpha,
         };
         var children = new SKRuntimeEffectChildren(_effect)
         {
@@ -169,10 +168,10 @@ public class FillShader(SKRuntimeEffect effect) : IDisposable
         var uniforms = new SKRuntimeEffectUniforms(_effect)
         {
             ["uUseTexture"] = 1f,
-            ["uSprite"]     = new[] { (float)sprite.Width, (float)sprite.Height },
-            ["uPattern"]    = new[] { pw, ph },
-            ["uRepeat"]     = repeat ? 1f : 0f,
-            ["uAlpha"]      = alpha,
+            ["uSprite"] = new[] { (float)sprite.Width, (float)sprite.Height },
+            ["uPattern"] = new[] { pw, ph },
+            ["uRepeat"] = repeat ? 1f : 0f,
+            ["uAlpha"] = alpha,
         };
         var children = new SKRuntimeEffectChildren(_effect)
         {

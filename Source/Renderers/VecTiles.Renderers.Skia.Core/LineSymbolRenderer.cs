@@ -198,7 +198,7 @@ public class LineSymbolRenderer : ISymbolRenderer
                         }
                     }
 
-                    anchors.Add(new LineSymbolAnchorPlacement(pos, iconPlaced, textPlaced, textPlacement!));
+                    anchors.Add(new LineSymbolAnchorPlacement(pos, iconPlaced, textPlaced, textPlacement));
                 }
             }
 
@@ -359,7 +359,9 @@ public class LineSymbolRenderer : ISymbolRenderer
                     }
 
                     if (symbol.HasText && spaceForTextAvailable == SymbolPlacementStatus.Success &&
-                        (spaceForIconAvailable == SymbolPlacementStatus.Success || symbol.DrawTextWithoutIcon))
+                        (spaceForIconAvailable == SymbolPlacementStatus.Success || symbol.DrawTextWithoutIcon) &&
+                        symbol.TextSymbol is { } textSymbol && textSymbol.Native is RenderedText renderedText &&
+                        textPlacement is not null)
                     {
                         // The glyphs are drawn at the style size of the current
                         // fractional zoom, so the run of the label around the
@@ -367,24 +369,21 @@ public class LineSymbolRenderer : ISymbolRenderer
                         // of the canonical placement envelope. The draw start is
                         // shifted accordingly, so the label stays centered on
                         // its anchor while zooming.
-                        var textSymbol = symbol.TextSymbol!;
                         var fontSizeRatio = GetFontSizeRatio(textSymbol, context, drawCtx);
-                        var measuredWidth = ((RenderedText)textSymbol.Native).MeasuredWidth;
+                        var measuredWidth = renderedText.MeasuredWidth;
                         var leadPlacement = -textSymbol.Anchor.X * measuredWidth + textSymbol.Offset.X;
                         var leadDraw = (float)(-textSymbol.Anchor.X * measuredWidth * fontSizeRatio + textSymbol.Offset.X);
 
                         // The placement (draw start and path length) is scaled
                         // from the placement space to the draw space, plus the
                         // lead correction of the drawn text size
-                        var drawPlacement = textPlacement == null
-                            ? null
-                            : new PathTextPlacement(textPlacement.Reversed,
-                                (float)(textPlacement.DrawStart * drawScale) + leadDraw - (float)(leadPlacement * drawScale),
-                                (float)(textPlacement.PathLength * drawScale),
-                                textPlacement.Boxes);
+                        var drawPlacement = new PathTextPlacement(textPlacement.Reversed,
+                            (float)(textPlacement.DrawStart * drawScale) + leadDraw - (float)(leadPlacement * drawScale),
+                            (float)(textPlacement.PathLength * drawScale),
+                            textPlacement.Boxes);
 
                         TextLineSymbolRenderer.DrawTextOnPath(canvas, drawCtx, textSymbol, drawContour,
-                            drawPlacement!, showValidBorders, fontSizeRatio);
+                            drawPlacement, showValidBorders, fontSizeRatio);
 
                         textDrawn = true;
                     }
@@ -441,7 +440,8 @@ public class LineSymbolRenderer : ISymbolRenderer
                 drawPosition.Y, iconRotation, showValidBorders, fontSizeRatio);
         }
 
-        if (placed.Text && symbol.HasText)
+        if (placed.Text && symbol.TextSymbol is { } textSymbol &&
+            textSymbol.Native is RenderedText renderedText && placed.Placement is { } textPlacement)
         {
             // The glyphs are drawn at the style size of the current
             // fractional zoom, so the run of the label around the
@@ -449,17 +449,15 @@ public class LineSymbolRenderer : ISymbolRenderer
             // of the canonical placement envelope. The draw start is
             // shifted accordingly, so the label stays centered on
             // its anchor while zooming.
-            var textSymbol = symbol.TextSymbol!;
-            var fontSizePlacement = textSymbol.FontSize.Invoke(context);
-            var fontSizeDraw = textSymbol.FontSize.Invoke(drawCtx);
+            var fontSizePlacement = textSymbol.FontSize?.Invoke(context) ?? 16f;
+            var fontSizeDraw = textSymbol.FontSize?.Invoke(drawCtx) ?? 16f;
             var fontSizeRatio = fontSizePlacement > 0 ? fontSizeDraw / fontSizePlacement : 1f;
-            var measuredWidth = ((RenderedText)textSymbol.Native).MeasuredWidth;
+            var measuredWidth = renderedText.MeasuredWidth;
             var leadDraw = (float)(-textSymbol.Anchor.X * measuredWidth * fontSizeRatio + textSymbol.Offset.X);
 
             // The placement (draw start and path length) is scaled
             // from the placement space to the draw space, plus the
             // lead correction of the drawn text size
-            var textPlacement = placed.Placement;
 
             // The reading direction was decided at placement time in the
             // unrotated placement space (keep-upright flips labels whose
@@ -483,7 +481,7 @@ public class LineSymbolRenderer : ISymbolRenderer
                 textPlacement.Boxes);
 
             TextLineSymbolRenderer.DrawTextOnPath(canvas, drawCtx, textSymbol, drawContour,
-                drawPlacement!, showValidBorders, fontSizeRatio);
+                drawPlacement, showValidBorders, fontSizeRatio);
         }
     }
 
@@ -549,8 +547,8 @@ public class LineSymbolRenderer : ISymbolRenderer
             return 1f;
         }
 
-        var fontSizePlacement = textSymbol.FontSize.Invoke(context);
-        var fontSizeDraw = textSymbol.FontSize.Invoke(drawCtx);
+        var fontSizePlacement = textSymbol.FontSize?.Invoke(context) ?? 16f;
+        var fontSizeDraw = textSymbol.FontSize?.Invoke(drawCtx) ?? 16f;
 
         return fontSizePlacement > 0 ? fontSizeDraw / fontSizePlacement : 1f;
     }
@@ -629,7 +627,7 @@ public class LineSymbolRenderer : ISymbolRenderer
         // MapLibre uses two em of the (max) text size as the fixed extra
         // offset; icon-only symbols fall back to the default text size of the
         // style spec (16 px)
-        var fontSize = symbol.TextSymbol?.FontSize.Invoke(context) ?? 16f;
+        var fontSize = symbol.TextSymbol?.FontSize?.Invoke(context) ?? 16f;
 
         var offset = (isLineContinued ? spacing / 2f : labelLength / 2f + fontSize * 2f) % spacing;
 

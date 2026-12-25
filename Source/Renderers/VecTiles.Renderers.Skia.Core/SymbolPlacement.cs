@@ -174,13 +174,13 @@ public sealed record PlacementResult
             var anchors = new List<LineSymbolAnchorPlacement>(contour.Count);
             foreach (var anchor in contour)
             {
-                var placement = anchor.Placement is null
-                    ? null
-                    : anchor.Placement with
+                var placement = anchor.Placement is { } currentPlacement
+                    ? currentPlacement with
                     {
-                        DrawStart = (float)(anchor.Placement.DrawStart * factor),
-                        PathLength = (float)(anchor.Placement.PathLength * factor),
-                    };
+                        DrawStart = (float)(currentPlacement.DrawStart * factor),
+                        PathLength = (float)(currentPlacement.PathLength * factor),
+                    }
+                    : null;
                 anchors.Add(new LineSymbolAnchorPlacement((float)(anchor.Position * factor),
                     anchor.Icon, anchor.Text, placement));
             }
@@ -832,24 +832,24 @@ public static class SymbolPlacementEngine
                         break;
 
                     case LineSymbol line:
-                    {
-                        var iconOnly = line.IconSymbol is not null && !line.HasText;
-                        var checkTree = iconOnly && lineIconTree is not null ? lineIconTree : tree;
-
-                        var run = LineSymbolRenderer.Place(canvas, context, CloneLine(line), checkTree,
-                            worldToScreen, showUnvalidBorders: false);
-
-                        if (run.HasPlacements)
                         {
-                            // The re-placed run sits at the anchors of the
-                            // target zoom and its boxes are the ones the
-                            // tree holds (like the re-run of a pinned line
-                            // decision in Compute)
-                            list.Add(entry with { Run = run });
-                        }
+                            var iconOnly = line.IconSymbol is not null && !line.HasText;
+                            var checkTree = iconOnly && lineIconTree is not null ? lineIconTree : tree;
 
-                        break;
-                    }
+                            var run = LineSymbolRenderer.Place(canvas, context, CloneLine(line), checkTree,
+                                worldToScreen, showUnvalidBorders: false);
+
+                            if (run.HasPlacements)
+                            {
+                                // The re-placed run sits at the anchors of the
+                                // target zoom and its boxes are the ones the
+                                // tree holds (like the re-run of a pinned line
+                                // decision in Compute)
+                                list.Add(entry with { Run = run });
+                            }
+
+                            break;
+                        }
 
                     default:
                         list.Add(entry);

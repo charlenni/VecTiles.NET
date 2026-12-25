@@ -278,8 +278,12 @@ public class Renderer
         }
 
         var allocStart = GC.GetAllocatedBytesForCurrentThread();
-        renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
-            renderFactory.CreateVectorFillLayer(style, context, features!), style.MinZoom, style.MaxZoom, order, style));
+        var renderer = renderFactory.CreateVectorFillLayer(style, context, features!);
+        if (renderer is not null)
+        {
+            renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
+                renderer, style.MinZoom, style.MaxZoom, order, style));
+        }
         FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
             GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
@@ -292,8 +296,12 @@ public class Renderer
         }
 
         var allocStart = GC.GetAllocatedBytesForCurrentThread();
-        renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
-            renderFactory.CreateVectorLineLayer(style, context, features!), style.MinZoom, style.MaxZoom, order, style));
+        var renderer = renderFactory.CreateVectorLineLayer(style, context, features!);
+        if (renderer is not null)
+        {
+            renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
+                renderer, style.MinZoom, style.MaxZoom, order, style));
+        }
         FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
             GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
@@ -306,8 +314,12 @@ public class Renderer
         }
 
         var allocStart = GC.GetAllocatedBytesForCurrentThread();
-        renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
-            renderFactory.CreateVectorCircleLayer(style, context, features!), style.MinZoom, style.MaxZoom, order, style));
+        var renderer = renderFactory.CreateVectorCircleLayer(style, context, features!);
+        if (renderer is not null)
+        {
+            renderedTile.Layers.Add(new RenderedGeometryLayer(style.Name,
+                renderer, style.MinZoom, style.MaxZoom, order, style));
+        }
         FetchAllocProbe.Add(ref FetchAllocProbe.CreateLayer,
             GC.GetAllocatedBytesForCurrentThread() - allocStart);
     }
@@ -412,6 +424,7 @@ public class Renderer
         }
 
         features = result;
-        
+
         return true;
-    }}
+    }
+}

@@ -22,7 +22,8 @@ public static class IPaintExtension
     {
         paint.Update(context);
 
-        var skPaint = new SKPaint {
+        var skPaint = new SKPaint
+        {
             Style = (SKPaintStyle)paint.Style,
             Color = paint.Color.ToSKColor(),
             BlendMode = SKBlendMode.SrcOver,
@@ -44,7 +45,7 @@ public static class IPaintExtension
                 skPaint.Shader = image.ToShader(SKShaderTileMode.Repeat, SKShaderTileMode.Repeat, SKMatrix.CreateScale(context.Scale, context.Scale));
             }
         }
-        
+
         if (skPaint.Style != SKPaintStyle.StrokeAndFill)
         {
             return new List<SKPaint> { skPaint };
@@ -63,7 +64,7 @@ public static class IPaintExtension
             StrokeJoin = skPaint.StrokeJoin,
             StrokeMiter = skPaint.StrokeMiter,
         };
-        
+
         return new List<SKPaint> { skPaint, skLine };
     }
 }

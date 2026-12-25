@@ -32,7 +32,7 @@ public interface IRenderFactory
     /// <param name="context">The context to use for rendering</param>
     /// <param name="features">The features to fill</param>
     /// <returns>A vector fill layer that can be drawn</returns>
-    ILayerRenderer CreateVectorFillLayer(ILayerStyle style, EvaluationContext context, IEnumerable<IFeature> features);
+    ILayerRenderer? CreateVectorFillLayer(ILayerStyle style, EvaluationContext context, IEnumerable<IFeature> features);
 
     /// <summary>
     /// Creates a vector line layer for the given layer style and features
@@ -41,7 +41,7 @@ public interface IRenderFactory
     /// <param name="context">The context to use for rendering</param>
     /// <param name="features">The features to draw as lines</param>
     /// <returns>A vector line layer that can be drawn</returns>
-    ILayerRenderer CreateVectorLineLayer(ILayerStyle style, EvaluationContext context, IEnumerable<IFeature> features);
+    ILayerRenderer? CreateVectorLineLayer(ILayerStyle style, EvaluationContext context, IEnumerable<IFeature> features);
 
     /// <summary>
     /// Creates a vector circle layer for the given layer style and features
@@ -50,7 +50,7 @@ public interface IRenderFactory
     /// <param name="context">The context to use for rendering</param>
     /// <param name="features">The features to draw circles at</param>
     /// <returns>A vector circle layer that can be drawn</returns>
-    ILayerRenderer CreateVectorCircleLayer(ILayerStyle style, EvaluationContext context, IEnumerable<IFeature> features);
+    ILayerRenderer? CreateVectorCircleLayer(ILayerStyle style, EvaluationContext context, IEnumerable<IFeature> features);
 
     /// <summary>
     /// Creates a symbol for the given tile, layer style and feature

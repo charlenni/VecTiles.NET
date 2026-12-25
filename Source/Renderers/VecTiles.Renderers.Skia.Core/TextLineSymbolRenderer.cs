@@ -1,8 +1,6 @@
-using System.Collections.Concurrent;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.Index.Quadtree;
 using SkiaSharp;
-using Topten.RichTextKit;
 using VecTiles.Common.Enums;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
@@ -60,13 +58,13 @@ public static class TextLineSymbolRenderer
     {
         var text = (RenderedText)symbol.Native!;
 
-        var fontSize = symbol.FontSize.Invoke(context);
+        var fontSize = symbol.FontSize?.Invoke(context) ?? 16;
 
         // A halo width of the MapLibre spec is the distance of the halo to the glyph
         // outline outwards, so double it to compensate the centered stroke (see
         // TextPointSymbolRenderer); a Mapsforge stroke-width is a painted stroke width
         // and passes undoubled
-        var styleHaloWidth = symbol.HaloWidth.Invoke(context);
+        var styleHaloWidth = symbol.HaloWidth?.Invoke(context) ?? 0;
         var haloWidth = symbol.HaloIsOutsideDistance ? 2f * styleHaloWidth : styleHaloWidth;
 
         // Color of the halo and the text, halo is drawn first (stroked around the
@@ -85,13 +83,13 @@ public static class TextLineSymbolRenderer
             Style = SKPaintStyle.Stroke,
             StrokeWidth = haloWidth,
             StrokeJoin = SKStrokeJoin.Round,
-            Color = symbol.HaloColor.Invoke(context).ToSKColor(),
+            Color = (symbol.HaloColor?.Invoke(context) ?? Colors.Black.WithAlpha(0)).ToSKColor(),
         };
 
         using var fillPaint = new SKPaint
         {
             IsAntialias = true,
-            Color = symbol.Color.Invoke(context).ToSKColor().WithAlpha((byte)(symbol.Opacity.Invoke(context) * 255f)),
+            Color = (symbol.Color?.Invoke(context) ?? Colors.Black.WithAlpha(0)).ToSKColor().WithAlpha((byte)((symbol.Opacity?.Invoke(context) ?? 1) * 255f)),
         };
 
         // Vertical centering: Metrics.Ascent is negative, so this shifts the
@@ -389,7 +387,7 @@ public static class TextLineSymbolRenderer
             return symbol.Envelope;
         }
 
-        var fontSize = symbol.FontSize.Invoke(context);
+        var fontSize = symbol.FontSize?.Invoke(context) ?? 16;
         var maxWidth = symbol.MaxWidth?.Invoke(context, fontSize);
 
         // Layout is expensive; identical texts with identical layout parameters

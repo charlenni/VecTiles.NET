@@ -30,7 +30,7 @@ public class FillLayerRenderer : ILayerRenderer, IDisposable
     public FillLayerRenderer(VertexBuffer fillBuffer, bool clip, IPaint paint) : this(fillBuffer, null, clip, paint)
     {
     }
-    
+
     /// <summary>
     /// Create a fill layer renderer with polygon outline.
     /// </summary>
@@ -45,12 +45,12 @@ public class FillLayerRenderer : ILayerRenderer, IDisposable
         _clip = clip;
         _paint = paint;
     }
-    
+
     /// <inheritdoc />
     public void Draw(object canvas, EvaluationContext context)
     {
         if (canvas is not SKCanvas skCanvas)
-        { 
+        {
             return;
         }
 
@@ -104,7 +104,7 @@ public class FillLayerRenderer : ILayerRenderer, IDisposable
 
             skCanvas.DrawVertices(lineVertices, SKBlendMode.SrcOver, _skPaint);
         }
-        
+
         skCanvas.Restore();
     }
 

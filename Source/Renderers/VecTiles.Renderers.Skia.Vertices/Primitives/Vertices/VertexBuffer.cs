@@ -31,7 +31,7 @@ public sealed class VertexBuffer : IDisposable
         if (points.Length != texs.Length)
             throw new ArgumentException(
                 $"Position/UV count mismatch: {points.Length} vs {texs.Length}");
-        
+
         if (colors is not null && points.Length != colors.Length)
             throw new ArgumentException(
                 $"Position/Colors count mismatch: {points.Length} vs {colors.Length}");

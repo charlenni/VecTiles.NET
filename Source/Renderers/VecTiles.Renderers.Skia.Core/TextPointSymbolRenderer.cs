@@ -75,20 +75,25 @@ public class TextPointSymbolRenderer : ISymbolRenderer
 
         canvas.RotateDegrees(totalRotation, 0f, 0f);
 
-        var text = (RenderedText)symbol.Native;
+        var text = (RenderedText?)symbol.Native;
 
+        if (text is null)
+        {
+            return;
+        }
+        
         var textStyle = text.TextStyle;
 
-        textStyle.TextColor = symbol.Color.Invoke(context).ToSKColor().WithAlpha((byte)(symbol.Opacity.Invoke(context) * 255f));
-        textStyle.HaloBlur = symbol.HaloBlur.Invoke(context);
-        textStyle.HaloColor = symbol.HaloColor.Invoke(context).ToSKColor();
+        textStyle.TextColor = (symbol.Color?.Invoke(context) ?? Colors.Black).ToSKColor().WithAlpha((byte)((symbol.Opacity?.Invoke(context) ?? 1) * 255f));
+        textStyle.HaloBlur = symbol.HaloBlur?.Invoke(context) ?? 0;
+        textStyle.HaloColor = (symbol.HaloColor?.Invoke(context) ?? Colors.Black.WithAlpha(0)).ToSKColor();
         // RichTextKit strokes the halo centered on the glyph outline (half inwards,
         // half outwards). The OMT spec interprets halo-width as the distance to the
         // outline outwards, so double the width to compensate; a Mapsforge stroke-width
         // is a painted stroke width and passes undoubled
         textStyle.HaloWidth = symbol.HaloIsOutsideDistance
-            ? 2f * symbol.HaloWidth.Invoke(context)
-            : symbol.HaloWidth.Invoke(context);
+            ? 2f * (symbol.HaloWidth?.Invoke(context) ?? 0)
+            : (symbol.HaloWidth?.Invoke(context) ?? 0);
 
         // Translate to the correct position, respecting the anchor and offset
         canvas.Translate(-anchorX * text.MeasuredWidth + offsetX,
@@ -294,7 +299,7 @@ public class TextPointSymbolRenderer : ISymbolRenderer
     /// <returns>Envelope for a valid symbol, otherwise null.</returns>
     private static Envelope? CreateEnvelope(TextPointSymbol symbol, EvaluationContext context, bool useCached = true)
     {
-        if (symbol.Text == null)
+        if (symbol.Text is null)
         {
             return null;
         }
@@ -305,7 +310,7 @@ public class TextPointSymbolRenderer : ISymbolRenderer
             return symbol.Envelope;
         }
 
-        var fontSize = symbol.FontSize.Invoke(context);
+        var fontSize = symbol.FontSize?.Invoke(context) ?? 16;
         var maxWidth = symbol.MaxWidth is not null
             ? symbol.MaxWidth.Invoke(context, fontSize)
             : float.MaxValue;

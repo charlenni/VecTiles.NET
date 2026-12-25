@@ -292,7 +292,7 @@ public sealed class PlacementService
                     _runCts?.Dispose();
                     _runCts = new CancellationTokenSource();
 
-                    StartRun(infoArray, key, zoomLevel, worldToScreen, centerWorld, _runCts.Token, _generation,
+                    _ = StartRun(infoArray, key, zoomLevel, worldToScreen, centerWorld, _runCts.Token, _generation,
                         screenTileInfos);
                 }
             }
@@ -887,9 +887,11 @@ public sealed class PlacementService
         // tile set decides and pins the labels
         return (blocksPublication
             ? SymbolPlacementEngine.Compute(fetch.Tiles, zoomLevel, worldToScreen, token, null,
-                ordersPlacementByPriority) with { Incomplete = true }
+                ordersPlacementByPriority) with
+            { Incomplete = true }
             : SymbolPlacementEngine.Compute(fetch.Tiles, zoomLevel, worldToScreen, token, incremental,
-                ordersPlacementByPriority)) with { MapsforgeDrawOrder = ordersPlacementByPriority };
+                ordersPlacementByPriority)) with
+        { MapsforgeDrawOrder = ordersPlacementByPriority };
     }
 
     /// <summary>

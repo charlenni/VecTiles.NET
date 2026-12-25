@@ -107,7 +107,6 @@ public class PointSymbolRenderer : ISymbolRenderer
         var (drawX, drawY) = toDraw(symbol.Point.X, symbol.Point.Y);
 
         var spaceForIconAvailable = SymbolPlacementStatus.NotInitialized;
-        var iconRotation = 0f;
 
         var spaceForTextAvailable = SymbolPlacementStatus.NotInitialized;
         var textRotation = 0f;
@@ -121,8 +120,8 @@ public class PointSymbolRenderer : ISymbolRenderer
             // The glyphs are drawn at the style size of the current fractional
             // zoom; the layout of the symbol is measured at the tile zoom, so
             // the drawing scales by the font size ratio
-            var fontSizePlacement = symbol.TextSymbol!.FontSize.Invoke(context);
-            var fontSizeDraw = symbol.TextSymbol!.FontSize.Invoke(drawCtx);
+            var fontSizePlacement = symbol.TextSymbol!.FontSize?.Invoke(context) ?? 16;
+            var fontSizeDraw = symbol.TextSymbol!.FontSize?.Invoke(drawCtx) ?? 16;
             fontSizeRatio = fontSizePlacement > 0 ? fontSizeDraw / fontSizePlacement : 1f;
 
             spaceForTextAvailable = checkForSpace
@@ -134,7 +133,7 @@ public class PointSymbolRenderer : ISymbolRenderer
 
         if (symbol.IconSymbol is not null)
         {
-            iconRotation = CalcRotation(symbol.IconSymbol!.Rotation, symbol.IconSymbol!.RotationAlignment,
+            _ = CalcRotation(symbol.IconSymbol!.Rotation, symbol.IconSymbol!.RotationAlignment,
                 rotation, symbol.IconSymbol.KeepUpright);
 
             spaceForIconAvailable = checkForSpace

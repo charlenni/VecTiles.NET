@@ -84,7 +84,7 @@ public static class Tessellation
     {
         // Collect all rings into one flat coordinate list:
         // outer ring first, then all hole rings back to back.
-        
+
         var numOfCoords = CalcNumOfCoords(outer, holes);
         var array = ArrayPool<double>.Shared.Rent(numOfCoords * 2);
 
@@ -104,7 +104,7 @@ public static class Tessellation
             {
                 var length = ring.Length;
                 // Remove last == first coordinate
-                if (Math.Abs(ring[0].X - ring[^1].X) < double.Epsilon &&  Math.Abs(ring[0].Y - ring[^1].Y) < double.Epsilon)
+                if (Math.Abs(ring[0].X - ring[^1].X) < double.Epsilon && Math.Abs(ring[0].Y - ring[^1].Y) < double.Epsilon)
                     length--;
                 // Check for at least 3 coords for a area
                 if (length < 3)
@@ -155,7 +155,7 @@ public static class Tessellation
             ArrayPool<double>.Shared.Return(array);
         }
     }
-    
+
     // --------------------------------------------------------------------
     //  Core: Tessellation of ONE polyline
     // --------------------------------------------------------------------
@@ -295,7 +295,7 @@ public static class Tessellation
             // the same segment pair -> they meet exactly, no gap, no
             // overlap.
             bool trimStart = i > 0 || (closedRing && pointCount >= 3);
-            bool trimEnd   = i < pointCount - 2 || (closedRing && pointCount >= 3);
+            bool trimEnd = i < pointCount - 2 || (closedRing && pointCount >= 3);
             PointF prevN = i > 0 ? normals[i - 1] : normals[pointCount - 2];
             PointF nextN = i < pointCount - 2 ? normals[i + 1] : normals[0];
 
@@ -430,7 +430,7 @@ public static class Tessellation
                     cycle[k + 1].P, cycle[k + 1].U,
                     cycle[0].V, cycle[k].V, cycle[k + 1].V, vertices);
         }
-        
+
         // --- 3. Joins at interior points (OUTER side of the corner) ---
         //    Fills the gap between the two adjacent segment quads. The
         //    outer side follows from the sign of the cross product of the
@@ -607,11 +607,11 @@ public static class Tessellation
         miter = new PointF(corner.X + t * sumX, corner.Y + t * sumY);
         return true;
     }
-    
+
     // --------------------------------------------------------------------
     //  Emit helpers
     // --------------------------------------------------------------------
-    
+
     // --------------------------------------------------------------------
     //  Join emission (used by the interior join loop AND the ring seam)
     // --------------------------------------------------------------------
@@ -687,35 +687,35 @@ public static class Tessellation
         switch (join)
         {
             case StrokeJoin.Miter:
-            {
-                if (miterRatio <= miterLimit)
                 {
-                    var miterDir = new PointF(normalSum.X / sumLen,
-                                              normalSum.Y / sumLen);
-                    PointF miterPoint = Add(corner,
-                        Scale(miterDir, sideSign * hw * miterRatio));
+                    if (miterRatio <= miterLimit)
+                    {
+                        var miterDir = new PointF(normalSum.X / sumLen,
+                                                  normalSum.Y / sumLen);
+                        PointF miterPoint = Add(corner,
+                            Scale(miterDir, sideSign * hw * miterRatio));
 
-                    // The miter point is the intersection of both outer
-                    // edges, i.e. at distance hw from BOTH centerlines
-                    // -> u = 1. Split the fill into TWO triangles, each
-                    // leaning against ONE segment's centerline. In both
-                    // triangles the linearly interpolated distance is
-                    // exact (all edges lie on iso-lines or the
-                    // centerline). A single triangle with
-                    // u(miterPoint) = miterRatio would be cut off by
-                    // the shader (it would look like Bevel).
-                    // The +eps offsets on v keep every triangle's
-                    // position->UV mapping invertible (see the UV note
-                    // in the method comment).
-                    AddDistanceTri(corner, 0f, outerPrev, 1f, miterPoint, 1f, cornerArcLength, cornerArcLength, cornerArcLength + UvEps, vertices);
-                    AddDistanceTri(corner, 0f, miterPoint, 1f, outerNext, 1f, cornerArcLength, cornerArcLength + UvEps, cornerArcLength + 2 * UvEps, vertices);
+                        // The miter point is the intersection of both outer
+                        // edges, i.e. at distance hw from BOTH centerlines
+                        // -> u = 1. Split the fill into TWO triangles, each
+                        // leaning against ONE segment's centerline. In both
+                        // triangles the linearly interpolated distance is
+                        // exact (all edges lie on iso-lines or the
+                        // centerline). A single triangle with
+                        // u(miterPoint) = miterRatio would be cut off by
+                        // the shader (it would look like Bevel).
+                        // The +eps offsets on v keep every triangle's
+                        // position->UV mapping invertible (see the UV note
+                        // in the method comment).
+                        AddDistanceTri(corner, 0f, outerPrev, 1f, miterPoint, 1f, cornerArcLength, cornerArcLength, cornerArcLength + UvEps, vertices);
+                        AddDistanceTri(corner, 0f, miterPoint, 1f, outerNext, 1f, cornerArcLength, cornerArcLength + UvEps, cornerArcLength + 2 * UvEps, vertices);
+                    }
+                    else
+                    {
+                        goto case StrokeJoin.Bevel;    // limit exceeded -> Bevel
+                    }
+                    break;
                 }
-                else
-                {
-                    goto case StrokeJoin.Bevel;    // limit exceeded -> Bevel
-                }
-                break;
-            }
 
             case StrokeJoin.Bevel:
                 // Straight cut line between the two outer edge points.
@@ -726,46 +726,46 @@ public static class Tessellation
                 break;
 
             default:    // SKStrokeJoin.Round
-            {
-                // Fan of triangles approximating the circular arc
-                // (radius hw around the corner, swept between the two
-                // outer edge directions). A SINGLE wedge triangle would
-                // produce iso-lines parallel to the chord -> the shader
-                // would cut a FLAT edge (Round would look like Bevel).
-                // u = 0 at the corner, u = 1 at all arc points.
-                // ~8 segments per 90 degrees look smooth.
-                var dirPrev = Scale(prevNormal, sideSign);
-                var dirNext = Scale(nextNormal, sideSign);
-                float anglePrev = MathF.Atan2(dirPrev.Y, dirPrev.X);
-                float angleNext = MathF.Atan2(dirNext.Y, dirNext.X);
-
-                // shortest arc between the two directions
-                float sweep = angleNext - anglePrev;
-                if (sweep >  MathF.PI) sweep -= 2f * MathF.PI;
-                if (sweep < -MathF.PI) sweep += 2f * MathF.PI;
-
-                int segments = Math.Max(2,
-                    (int)MathF.Ceiling(MathF.Abs(sweep) / (MathF.PI / 8f)));
-
-                PointF lastArc = outerPrev;
-                float lastV = cornerArcLength;
-                for (int s = 1; s <= segments; s++)
                 {
-                    float angle = anglePrev + sweep * (s / (float)segments);
-                    PointF arcPoint = s == segments
-                        ? outerNext
-                        : Add(corner, new PointF(
-                              MathF.Cos(angle) * hw, MathF.Sin(angle) * hw));
-                    // Monotone eps ladder across the fan: every triangle
-                    // gets two DISTINCT arc-vertex UVs, otherwise the
-                    // rasterizer drops it (degenerate position->UV map).
-                    float arcV = cornerArcLength + s * UvEps;
-                    AddDistanceTri(corner, 0f, lastArc, 1f, arcPoint, 1f, cornerArcLength, lastV, arcV, vertices);
-                    lastArc = arcPoint;
-                    lastV = arcV;
+                    // Fan of triangles approximating the circular arc
+                    // (radius hw around the corner, swept between the two
+                    // outer edge directions). A SINGLE wedge triangle would
+                    // produce iso-lines parallel to the chord -> the shader
+                    // would cut a FLAT edge (Round would look like Bevel).
+                    // u = 0 at the corner, u = 1 at all arc points.
+                    // ~8 segments per 90 degrees look smooth.
+                    var dirPrev = Scale(prevNormal, sideSign);
+                    var dirNext = Scale(nextNormal, sideSign);
+                    float anglePrev = MathF.Atan2(dirPrev.Y, dirPrev.X);
+                    float angleNext = MathF.Atan2(dirNext.Y, dirNext.X);
+
+                    // shortest arc between the two directions
+                    float sweep = angleNext - anglePrev;
+                    if (sweep > MathF.PI) sweep -= 2f * MathF.PI;
+                    if (sweep < -MathF.PI) sweep += 2f * MathF.PI;
+
+                    int segments = Math.Max(2,
+                        (int)MathF.Ceiling(MathF.Abs(sweep) / (MathF.PI / 8f)));
+
+                    PointF lastArc = outerPrev;
+                    float lastV = cornerArcLength;
+                    for (int s = 1; s <= segments; s++)
+                    {
+                        float angle = anglePrev + sweep * (s / (float)segments);
+                        PointF arcPoint = s == segments
+                            ? outerNext
+                            : Add(corner, new PointF(
+                                  MathF.Cos(angle) * hw, MathF.Sin(angle) * hw));
+                        // Monotone eps ladder across the fan: every triangle
+                        // gets two DISTINCT arc-vertex UVs, otherwise the
+                        // rasterizer drops it (degenerate position->UV map).
+                        float arcV = cornerArcLength + s * UvEps;
+                        AddDistanceTri(corner, 0f, lastArc, 1f, arcPoint, 1f, cornerArcLength, lastV, arcV, vertices);
+                        lastArc = arcPoint;
+                        lastV = arcV;
+                    }
+                    break;
                 }
-                break;
-            }
         }
     }
 
@@ -830,11 +830,11 @@ public static class Tessellation
 
         // Five anchor points (u = box distance / maxHalfWidth):
         PointF baseCenter = center;                                 // u = 0
-        PointF baseLeft   = Sub(center, Scale(ortho, hw));          // u = -1
-        PointF baseRight  = Add(center, Scale(ortho, hw));          // u = +1
-        PointF capLeft    = Add(baseLeft,  Scale(outwardDir, hw));  // u = -1
-        PointF capRight   = Add(baseRight, Scale(outwardDir, hw));  // u = +1
-        PointF capMid     = Add(center,   Scale(outwardDir, hw));   // u = +-1
+        PointF baseLeft = Sub(center, Scale(ortho, hw));          // u = -1
+        PointF baseRight = Add(center, Scale(ortho, hw));          // u = +1
+        PointF capLeft = Add(baseLeft, Scale(outwardDir, hw));  // u = -1
+        PointF capRight = Add(baseRight, Scale(outwardDir, hw));  // u = +1
+        PointF capMid = Add(center, Scale(outwardDir, hw));   // u = +-1
 
         // v = arc length + along-cap fraction: EXACT at every anchor point
         // (along is a linear function of position, so v interpolates
@@ -862,10 +862,10 @@ public static class Tessellation
     /// </summary>
     private static int RoundSteps(float hw) => hw switch
     {
-        < 2f  => 2,    // tiny radii: 90 degrees per step
-        < 6f  => 4,    // small: 45 degrees
+        < 2f => 2,    // tiny radii: 90 degrees per step
+        < 6f => 4,    // small: 45 degrees
         < 20f => 8,    // medium: 22.5 degrees
-        _     => 16,   // large radii: 11.25 degrees
+        _ => 16,   // large radii: 11.25 degrees
     };
 
     // --------------------------------------------------------------------
@@ -953,7 +953,7 @@ public static class Tessellation
 
         if (coords is null || coords.Length == 0)
             return result;
-        
+
         var length = coords.Length - (coords[0].X == coords[^1].X && coords[0].Y == coords[^1].Y ? 1 : 0);
 
         if (length > 2)
@@ -961,7 +961,7 @@ public static class Tessellation
 
         if (holes is null)
             return result;
-        
+
         foreach (var hole in holes)
         {
             length = hole.Length - (hole[0].X == hole[^1].X && hole[0].Y == hole[^1].Y ? 1 : 0);

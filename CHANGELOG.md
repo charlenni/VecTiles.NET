@@ -7,6 +7,8 @@ Versions correspond to the Git tags of the same name.
 
 ## [Unreleased]
 
+## [0.7.1] – 2026-12-25
+
 ### Added
 
 - Dirty-flag system for style properties: `LayerStyleLayout` and
@@ -29,6 +31,36 @@ Versions correspond to the Git tags of the same name.
   candidate order (lower sort order, other tile order) – previously the
   fresh symbol could take the space and the pinned label was dropped for
   that pass, which let labels disappear and reappear while panning.
+
+- The solution file moved from `VecTiles.NET.sln` to `VecTiles.NET.slnx`.
+  New `.slnf` solution filters cover tests, benchmarks, desktop, Android and
+  iOS, so individual application and test targets can be built directly.
+- Obsolete SkiaSharp calls were replaced with `SKPathBuilder`,
+  `SKSamplingOptions.Default` and `SKTextAlign.Left`, removing the `CS0618`
+  warnings.
+- Skia test result images are written to target-framework-specific folders
+  under `Files/Results`, preventing parallel `net9.0`, `net10.0` and `net11.0`
+  test hosts from overwriting each other's results. The affected xUnit tests
+  now use `async`/`await` instead of blocking task operations.
+- The content of the Avalonia toggle button is centered.
+- The iOS sample app launch screen uses the `AvaloniaSampleApp` name.
+
+### Removed
+
+- The unused `VecTiles.Converters.SdfFont` project was removed.
+
+### Fixed
+
+- Nullability and async warnings in the Skia renderer and Mapsui controls
+  were resolved. Vector-layer factory results are checked before use, line
+  symbol text and placement data are guarded, intentional background
+  placement is explicit, and fade-out drawing uses a non-null layout-context
+  fallback.
+- JSON enum conversion now uses generic `JsonStringEnumConverter<TEnum>`
+  for sprite text-fit and MapLibre source enums, removing the native-AOT
+  `SYSLIB1034` warnings.
+- Mapsforge fill/line patterns and symbol anchors now handle missing
+  optional sprites and icon sizes instead of dereferencing null.
 
 ## [0.7.0] – 2026-12-22
 
@@ -631,7 +663,8 @@ This release comprises 134 commits; the list below shows the highlights.
   and credits (Mapbox, OpenMapTiles, Protomaps, Mapsforge,
   mapbox-vector-tile-cs). ([5385b5f], [b0dfc6b], [a1677f5], [eda31f3])
 
-[Unreleased]: https://github.com/charlenni/VecTiles.NET/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/charlenni/VecTiles.NET/compare/0.7.1...HEAD
+[0.7.1]: https://github.com/charlenni/VecTiles.NET/compare/v0.7.0...0.7.1
 [0.7.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/charlenni/VecTiles.NET/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/charlenni/VecTiles.NET/compare/v0.5.0...v0.6.0

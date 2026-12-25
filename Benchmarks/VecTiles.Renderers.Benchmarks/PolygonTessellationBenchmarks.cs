@@ -159,20 +159,20 @@ public class PolygonTessellationBenchmarks
         switch (geometry)
         {
             case Polygon polygon:
-            {
-                Coordinate[][]? holes = null;
-                if (polygon.NumInteriorRings > 0)
                 {
-                    holes = new Coordinate[polygon.NumInteriorRings][];
-                    for (int i = 0; i < polygon.NumInteriorRings; i++)
+                    Coordinate[][]? holes = null;
+                    if (polygon.NumInteriorRings > 0)
                     {
-                        holes[i] = polygon.GetInteriorRingN(i).Coordinates;
+                        holes = new Coordinate[polygon.NumInteriorRings][];
+                        for (int i = 0; i < polygon.NumInteriorRings; i++)
+                        {
+                            holes[i] = polygon.GetInteriorRingN(i).Coordinates;
+                        }
                     }
-                }
 
-                polygons.Add((polygon.ExteriorRing.Coordinates, holes));
-                break;
-            }
+                    polygons.Add((polygon.ExteriorRing.Coordinates, holes));
+                    break;
+                }
             case MultiPolygon multi:
                 foreach (var part in multi.Geometries)
                 {

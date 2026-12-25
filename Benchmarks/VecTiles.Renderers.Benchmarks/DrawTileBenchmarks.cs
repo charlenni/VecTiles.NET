@@ -1,6 +1,5 @@
 using BenchmarkDotNet.Attributes;
 using BruTile;
-using Mapsui.Providers.Wfs.Utilities;
 using SkiaSharp;
 using VecTiles.Controls.Mapsui;
 using MapRenderer = Mapsui.Rendering.Skia.MapRenderer;

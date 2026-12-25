@@ -3,7 +3,6 @@ using VecTiles.Common.Primitives;
 using VecTiles.Converters.MLT;
 using VecTiles.Converters.MVT;
 using VecTiles.DataSources.MbTiles;
-using VecTiles.DataSources.PmTiles;
 
 namespace VecTiles.MapLibre.Benchmarks;
 

@@ -25,17 +25,17 @@ public class RenderBenchmarks
     private ITileDataSource? _dataSource;
     ITileConverter? _tileConverter;
     Renderer? _renderer;
-    
-    List<Tile> _tiles = new List<Tile> { 
-        new Tile(67, 44, 7), 
-        new Tile(536, 358, 10), 
-        new Tile(4290, 2868, 13), 
-        new Tile(8580, 5737, 14), 
-        new Tile(137291, 91799, 18) 
+
+    List<Tile> _tiles = new List<Tile> {
+        new Tile(67, 44, 7),
+        new Tile(536, 358, 10),
+        new Tile(4290, 2868, 13),
+        new Tile(8580, 5737, 14),
+        new Tile(137291, 91799, 18)
     };
 
     private List<byte[]?> _data = [null, null, null, null];
-    
+
     /// <summary>
     /// Loads the style file, creates the MBTiles data source and the style
     /// renderer and prefetches the raw tile data for all benchmark tiles.
@@ -50,9 +50,9 @@ public class RenderBenchmarks
         _dataSource = new MbTilesTileDataSource(Path.Combine(_path, "zurich.mbtiles"));
         _tileConverter = new MvtTileConverter();
         _renderer = new Renderer(
-            styleFile.Sources.Select(s => 
-                new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource)), 
-            styleFile.Layers, 
+            styleFile.Sources.Select(s =>
+                new KeyValuePair<string, ITileDataSource>(s.Key, (ITileDataSource)s.Value.DataSource)),
+            styleFile.Layers,
             new RenderFactory(styleFile.Layers,
                 new PaintFactory(styleFile.Sprites),
                 new SymbolFactory(styleFile.Sprites),

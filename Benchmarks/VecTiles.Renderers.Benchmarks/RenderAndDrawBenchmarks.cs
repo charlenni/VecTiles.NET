@@ -1,13 +1,10 @@
 using BenchmarkDotNet.Attributes;
 using BruTile;
-using Mapsui;
 using SkiaSharp;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 using VecTiles.Converters.MVT;
-using VecTiles.DataSources.MbTiles;
 using VecTiles.Renderers.Common;
-using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Renderers.Skia;
 using VecTiles.Renderers.Skia.Mesh;
 using VecTiles.Controls.Mapsui;

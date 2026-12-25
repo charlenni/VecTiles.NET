@@ -17,7 +17,7 @@ public class Layer
     {
         Features = new List<IFeature>(numOfFeatures);
     }
-    
+
     /// <summary>
     /// Gets or sets the name of the layer.
     /// </summary>

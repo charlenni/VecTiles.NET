@@ -145,7 +145,7 @@ public class IconPointSymbol : Symbol
     /// Function to calculate anchor of translate (map or viewport) from EvaluationContext
     /// </summary>
     public Func<EvaluationContext, MapAlignment>? TranslateAnchor { get; init; }
-    
+
     /// <summary>
     /// Creates a copy of this symbol with all its current property values.
     /// </summary>

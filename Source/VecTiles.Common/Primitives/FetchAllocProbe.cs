@@ -1,5 +1,3 @@
-using System.Threading;
-
 namespace VecTiles.Common.Primitives;
 
 /// <summary>

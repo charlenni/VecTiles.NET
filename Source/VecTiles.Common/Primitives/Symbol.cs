@@ -1,5 +1,4 @@
 using NetTopologySuite.Geometries;
-using System.Collections.Generic;
 using VecTiles.Common.Interfaces;
 
 namespace VecTiles.Common.Primitives;

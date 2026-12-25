@@ -135,7 +135,7 @@ public class TextPointSymbol : Symbol
     /// anchor, right for a right anchor, centered otherwise.
     /// </summary>
     public bool JustifyAuto { get; init; }
-    
+
     /// <summary>
     /// Text direction (LTR, RTL, Auto)
     /// </summary>

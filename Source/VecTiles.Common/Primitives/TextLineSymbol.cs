@@ -91,7 +91,7 @@ public class TextLineSymbol : Symbol
     /// Text alignment in MaxWidth
     /// </summary>
     public TextJustify Alignment { get; init; }
-    
+
     /// <summary>
     /// Text direction (LTR, RTL, Auto)
     /// </summary>

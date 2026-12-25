@@ -349,7 +349,7 @@ public class Tile
 
         return new Tile(this.X, n - this.Y - 1, this.Zoom);
     }
-    
+
     // Earth circumference in EPSG:3857 (Web Mercator)
     private const double EarthCircumference = 40075016.68557848;
     private const double InitialResolution = EarthCircumference / 512.0;

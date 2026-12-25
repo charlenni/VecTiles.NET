@@ -19,7 +19,7 @@ public interface ITileDataSource
     /// Attribution of source.
     /// </summary>
     string Attribution { get; }
-    
+
     /// <summary>
     /// Minimal zoom level for tile source.
     /// </summary>
@@ -34,7 +34,7 @@ public interface ITileDataSource
     /// Type of this source.
     /// </summary>
     SourceType SourceType { get; }
-    
+
     /// <summary>
     /// Scheme of this tile source
     /// </summary>

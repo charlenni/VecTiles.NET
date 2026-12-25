@@ -1,7 +1,5 @@
 ﻿// Copyright NetTopologySuite Contributors
 
-using System.Runtime.InteropServices;
-
 namespace VecTiles.Common.Primitives;
 
 /// <summary>
@@ -17,7 +15,7 @@ public class VectorTile
     {
         Layers = new List<Layer>(numOfLayers);
     }
-    
+
     /// <summary>
     /// Gets or sets the tile id.
     /// </summary>

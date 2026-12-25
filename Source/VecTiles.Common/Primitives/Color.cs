@@ -3,7 +3,7 @@
 /// <summary>
 /// Provides a set of predefined default <see cref="Color"/> values.
 /// </summary>
-public static class  Colors
+public static class Colors
 {
     // Default colors
     /// <summary>
@@ -39,7 +39,7 @@ public static class  Colors
 /// <param name="G">Green part of color between 0 and 255.</param>
 /// <param name="B">Blue part of color between 0 and 255.</param>
 /// <param name="A">Alpha part of color between 0 and 255.</param>
-public record Color (byte R, byte G, byte B, byte A)
+public record Color(byte R, byte G, byte B, byte A)
 {
     /// <summary>
     /// Returns a string representation of the color in the format: Color [R{R};G{G};B{B};A{A}]

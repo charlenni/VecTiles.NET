@@ -65,7 +65,7 @@ public class MbTilesTileDataSource : ITileDataSource
             Format = MbTilesFormat.Png;
             SourceType = SourceType.Raster;
         }
-        
+
         MinZoom = Schema.Resolutions.Keys.Min();
         MaxZoom = Schema.Resolutions.Keys.Max();
         Type = type == MbTilesType.None ? ReadType(connection) : type;
@@ -107,7 +107,7 @@ public class MbTilesTileDataSource : ITileDataSource
         ITileSchema? schema = null,
         MbTilesType type = MbTilesType.None,
         bool determineZoomLevelsFromTilesTable = false,
-        bool determineTileRangeFromTilesTable = false) 
+        bool determineTileRangeFromTilesTable = false)
         : this(new SQLiteConnectionString(path, (SQLiteOpenFlags)1, false), schema, type, determineZoomLevelsFromTilesTable, determineTileRangeFromTilesTable)
     {
     }
@@ -310,7 +310,7 @@ public class MbTilesTileDataSource : ITileDataSource
             return YAxis.TMS;
         }
     }
-    
+
     private static Extent ReadExtent(SQLiteConnection connection)
     {
         const string sql = "SELECT value FROM metadata WHERE name=?;";

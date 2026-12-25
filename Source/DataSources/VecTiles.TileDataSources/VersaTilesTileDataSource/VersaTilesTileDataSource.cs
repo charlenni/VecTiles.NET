@@ -2,7 +2,6 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
 using VecTiles.Common.Compression;
 using VecTiles.Common.Enums;

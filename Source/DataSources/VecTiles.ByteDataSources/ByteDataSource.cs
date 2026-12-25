@@ -157,9 +157,9 @@ public static class ByteDataSource
     {
         if (!imageSource.StartsWith("file://", StringComparison.InvariantCulture))
         {
-            throw new ArgumentException($"Invalid image path '{imageSource}'", nameof(imageSource));    
+            throw new ArgumentException($"Invalid image path '{imageSource}'", nameof(imageSource));
         }
-        
+
         try
         {
             return File.ReadAllBytes(imageSource.Substring(7));

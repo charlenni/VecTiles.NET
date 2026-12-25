@@ -2,15 +2,10 @@ using BruTile;
 using Mapsui;
 using Mapsui.Layers;
 using Mapsui.Manipulations;
-using Mapsui.Rendering;
 using Mapsui.Rendering.Skia;
 using Mapsui.Extensions;
 using Mapsui.Tiling.Extensions;
 using SkiaSharp;
-using System.Linq;
-using Mapsui.Widgets.ButtonWidgets;
-using VecTiles.Controls.Mapsui.Extensions;
-using VecTiles.Common.Primitives;
 using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Renderers.Skia;
 using VecTiles.Renderers.Skia.Primitives;
@@ -357,7 +352,7 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
         // Set Attribution to most used Attribution of TileSource
         Attribution.Text = TileSource.Attribution.Text;
         Attribution.Url = TileSource.Attribution.Url;
-        
+
         CustomLayerRendererName = _customLayerRendererName;
         _placementService = new PlacementService(tileSource, maxConcurrentFetches);
 

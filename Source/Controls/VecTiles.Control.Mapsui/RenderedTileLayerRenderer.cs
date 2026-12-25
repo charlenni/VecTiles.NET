@@ -3,7 +3,6 @@ using Mapsui;
 using Mapsui.Extensions;
 using Mapsui.Layers;
 using Mapsui.Rendering;
-using Mapsui.Tiling.Extensions;
 using NetTopologySuite.Index.Quadtree;
 using SkiaSharp;
 using System.Diagnostics;
@@ -14,7 +13,6 @@ using VecTiles.Controls.Mapsui.Extensions;
 using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Renderers.Skia;
-using VecTiles.Renderers.Skia.Primitives;
 using VecTiles.Styles.MapLibre;
 
 namespace VecTiles.Controls.Mapsui;
@@ -714,7 +712,7 @@ public static class RenderedTileLayerRenderer
         // zoom, and drawing it with the view context would scale the glyphs
         // by the wrong ratio (one step too small)
         var newLayoutContext = LayoutContextOf(view.Placement, context);
-        var oldLayoutContext = fadeOutPlacement is null ? null : LayoutContextOf(fadeOutPlacement, context);
+        var oldLayoutContext = fadeOutPlacement is null ? context : LayoutContextOf(fadeOutPlacement, context);
 
         // The mapsforge draw order (a Mapsforge render theme): the line-symbol
         // icons (e.g. the oneway arrows) are drawn with the ways — below the

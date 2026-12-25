@@ -1,7 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using BruTile;
-using BruTile.Cache;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 using VecTiles.Renderers.Common;
@@ -199,9 +198,9 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker, IStylePro
         {
             if (string.IsNullOrEmpty(s.Value.Attribution))
                 continue;
-            
+
             var name = RemoveHtmlTags(s.Value.Attribution);
-            var url =  ExtractHtmlUrl(s.Value.Attribution) ?? (s.Value.Url ?? string.Empty);
+            var url = ExtractHtmlUrl(s.Value.Attribution) ?? (s.Value.Url ?? string.Empty);
             var attribution = new Attribution(name, url);
             _attributions.Add(s.Value.Name, attribution);
             break;
@@ -232,8 +231,8 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker, IStylePro
     /// </summary>
     public Attribution Attribution { get; private set; }
 
-    private Dictionary<string, Attribution> _attributions = new ();
-    
+    private Dictionary<string, Attribution> _attributions = new();
+
     /// <summary>
     /// Attributions of the style file.
     /// </summary>
@@ -384,7 +383,7 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker, IStylePro
         rendered.Release();
         return true;
     }
-    
+
     /// <summary>
     /// Reports the fonts of the style file that cannot be resolved. Called by
     /// RenderedTileLayer via IFontChecker, after the font resolvers passed to
@@ -438,7 +437,7 @@ public class MLRenderedTileSource : IRenderedTileSource, IFontChecker, IStylePro
         var result = Regex.Replace(input, "<.*?>", string.Empty);
 
         result = Regex.Replace(result, "&copy;", "©");
-        
+
         return result;
     }
 

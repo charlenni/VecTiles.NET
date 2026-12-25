@@ -1,5 +1,4 @@
-﻿using System.Text.Json;
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using VecTiles.Common.Enums;
 using VecTiles.Common.Interfaces;
@@ -9,7 +8,6 @@ using VecTiles.DataSources.MbTiles;
 using VecTiles.DataSources.PmTiles;
 using VecTiles.DataSources.VersaTiles;
 using VecTiles.Styles.MapLibre.Expressions;
-using VecTiles.Styles.MapLibre.Json;
 using VecTiles.Styles.MapLibre.Json.Converter;
 using VecTiles.TileDataSources;
 
@@ -397,7 +395,7 @@ public class Source
 
         if (!string.IsNullOrEmpty(dataSource.Attribution))
             Attribution = dataSource.Attribution;
-        
+
         if (SourceType == SourceType.Vector)
         {
             var converter = VectorTileConverterFactory?.Invoke(dataSource)
@@ -405,7 +403,7 @@ public class Source
                     $"Vector source '{Name}' is missing a {nameof(VectorTileConverterFactory)}.");
             dataSource = new VectorTileDataSource(dataSource, converter);
         }
-        
+
         DataSource = dataSource;
     }
 

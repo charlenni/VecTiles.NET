@@ -31,7 +31,7 @@ public static class RasterPaint
 
         // Set a default color, so that opacity is used
         brush.SetFixColor(Colors.White);
-        
+
         // raster-opacity
         //   Optional number. Defaults to 1.
         //   The opacity at which the image will be drawn.

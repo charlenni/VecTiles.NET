@@ -145,7 +145,7 @@ public class SymbolFactory : ISymbolFactory
             Rank = feature.Attributes.Exists("rank") && int.TryParse(feature.Attributes["rank"]?.ToString(), out var rank) ? rank : int.MaxValue
         };
 
-        if (symbol is {HasIcon: false, HasText: false})
+        if (symbol is { HasIcon: false, HasText: false })
         {
             return null;
         }
@@ -227,12 +227,12 @@ public class SymbolFactory : ISymbolFactory
 
         };
 
-         if (symbol is {HasIcon: false, HasText: false})
-         {
-             return null;
-         }
+        if (symbol is { HasIcon: false, HasText: false })
+        {
+            return null;
+        }
 
-         return symbol;
+        return symbol;
     }
 
     private static ISymbol? CreateLineCenterSymbol(Tile tile, LayerStyle style, Func<string, ISprite?> spriteFactory, EvaluationContext context, IFeature feature)
@@ -296,10 +296,10 @@ public class SymbolFactory : ISymbolFactory
 
     private static (double, double) ConvertFrom(Tile tile, double pointX, double pointY)
     {
-        double left = tile.Left;
-        double bottom = tile.Bottom;
-        double right = tile.Right;
-        double top = tile.Top;
+        _ = tile.Left;
+        _ = tile.Bottom;
+        _ = tile.Right;
+        _ = tile.Top;
 
         var worldPointX = tile.Left + (tile.Right - tile.Left) * pointX / 512.0;
         var worldPointY = tile.Top - (tile.Top - tile.Bottom) * pointY / 512.0;

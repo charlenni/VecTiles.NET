@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using VecTiles.Common.Extensions;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 

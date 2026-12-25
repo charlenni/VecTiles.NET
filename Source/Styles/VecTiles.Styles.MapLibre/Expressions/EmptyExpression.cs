@@ -1,4 +1,3 @@
-using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 
 namespace VecTiles.Styles.MapLibre.Expressions;

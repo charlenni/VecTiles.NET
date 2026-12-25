@@ -17,7 +17,7 @@ public class LetExpression : Expression
     /// <param name="token">The JSON token of the expression, starting with the operator name.</param>
     /// <param name="parser">The parser used to parse the arguments and report errors.</param>
     /// <returns>The parsed expression, or null if parsing failed.</returns>
-    public static IExpression? Parse(JsonNode token, ExpressionParser parser) 
+    public static IExpression? Parse(JsonNode token, ExpressionParser parser)
     {
         if (token == null || token is not JsonArray array)
             throw new ArgumentException("");
@@ -32,10 +32,10 @@ public class LetExpression : Expression
 
         Dictionary<string, IExpression> bindings = new Dictionary<string, IExpression>();
 
-        for(var i = 1; i < length - 1; i += 2) 
+        for (var i = 1; i < length - 1; i += 2)
         {
             var name = array[i]?.ToString();
-            if (string.IsNullOrEmpty(name)) 
+            if (string.IsNullOrEmpty(name))
             {
                 parser.Error("Expected string, but found " + array[i]?.GetType().ToString() + " instead.", i);
                 return null;
@@ -43,25 +43,25 @@ public class LetExpression : Expression
 
             bool isValidName = name.All(c => (c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 || c == '_'));
 
-            if (!isValidName) 
+            if (!isValidName)
             {
                 parser.Error("Variable names must contain only alphanumeric characters or '_'.", 1);
                 return null;
             }
-    
+
             var bindingValue = parser.Parse(array[i + 1], null);
-    
-            if (bindingValue == null) 
+
+            if (bindingValue == null)
             {
                 return null;
             }
-    
+
             bindings.Add(name, bindingValue);
         }
 
         var result = parser.Parse(array[length - 1], length - 1, parser.Expected, bindings);
-        
-        if (result == null) 
+
+        if (result == null)
         {
             return null;
         }

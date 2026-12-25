@@ -366,7 +366,7 @@ public class LayerStyleLayout
     /// How symbols are placed along the geometry; point, line, or line-center.
     /// </summary>
     private StoppedEnum<SymbolPlacement> _symbolPlacement = new StoppedEnum<SymbolPlacement>
-        { Default = Common.Enums.SymbolPlacement.Point };
+    { Default = Common.Enums.SymbolPlacement.Point };
 
     [JsonConverter(typeof(StoppedEnumConverter<SymbolPlacement>))]
     [JsonPropertyName("symbol-placement")]
@@ -461,7 +461,7 @@ public class LayerStyleLayout
     /// <summary>
     /// Value used as the label text; supports field placeholders like "{name}".
     /// </summary>
-    private StoppedString _textField = new StoppedString() { Default =  string.Empty };
+    private StoppedString _textField = new StoppedString() { Default = string.Empty };
 
     [JsonConverter(typeof(StoppedStringConverter))]
     [JsonPropertyName("text-field")]

@@ -35,7 +35,7 @@ public class AtExpression : Expression
         var inputType = parser.Expected != null ? parser.Expected : typeof(object);
         var input = parser.Parse(array[2], 2, inputType);
 
-        if (index == null || input == null) 
+        if (index == null || input == null)
             return null;
 
         return new AtExpression(index, input);

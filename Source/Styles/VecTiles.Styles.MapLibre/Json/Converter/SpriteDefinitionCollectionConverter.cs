@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using VecTiles.Styles.MapLibre.Json;
 
 namespace VecTiles.Styles.MapLibre.Json.Converter;
 

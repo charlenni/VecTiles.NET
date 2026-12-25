@@ -16,7 +16,7 @@ public class StoppedFloat : IStopped<float>
     /// </summary>
     public float Default
     {
-        get => _default; 
+        get => _default;
         set
         {
             _hasDefault = true;

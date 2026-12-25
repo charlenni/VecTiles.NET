@@ -1,5 +1,3 @@
-using VecTiles.Styles.MapLibre.Json.Converter;
-
 namespace VecTiles.Styles.MapLibre.Json.Converter;
 
 /// <summary>

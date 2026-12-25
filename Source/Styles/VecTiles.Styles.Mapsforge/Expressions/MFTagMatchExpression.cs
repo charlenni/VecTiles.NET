@@ -87,21 +87,21 @@ public class MFTagMatchExpression : IExpression
 
             case MapsforgeMatchMode.Negation:
             case MapsforgeMatchMode.Exclusion:
-            {
-                // Both negation modes match when none of the keys is present
-                if (!ContainsKey(attributes))
                 {
-                    return true;
+                    // Both negation modes match when none of the keys is present
+                    if (!ContainsKey(attributes))
+                    {
+                        return true;
+                    }
+
+                    // Tilde: a tag with key and one of the listed values must be present.
+                    // Minus: no tag with key and one of the listed values may be present.
+                    // The Mapsforge NegativeMatcher compares keys and values literally, no wildcard
+                    var tagMatchesValue = attributes.Any(tag =>
+                        _keys.Contains(tag.Key) && _values.Contains(tag.Value));
+
+                    return _mode == MapsforgeMatchMode.Negation ? tagMatchesValue : !tagMatchesValue;
                 }
-
-                // Tilde: a tag with key and one of the listed values must be present.
-                // Minus: no tag with key and one of the listed values may be present.
-                // The Mapsforge NegativeMatcher compares keys and values literally, no wildcard
-                var tagMatchesValue = attributes.Any(tag =>
-                    _keys.Contains(tag.Key) && _values.Contains(tag.Value));
-
-                return _mode == MapsforgeMatchMode.Negation ? tagMatchesValue : !tagMatchesValue;
-            }
 
             default:
                 return false;

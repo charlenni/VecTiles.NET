@@ -10,7 +10,7 @@ namespace VecTiles.Styles.MapLibre.Expressions;
 /// trees. Tracks parse errors keyed by the path of the token in the expression,
 /// and carries the expected result type and the current variable scope.
 /// </summary>
-public class ExpressionParser 
+public class ExpressionParser
 {
     Dictionary<string, Func<JsonArray, ExpressionParser, IExpression?>> expressionRegistry = new Dictionary<string, Func<JsonArray, ExpressionParser, IExpression?>>
     {
@@ -173,7 +173,7 @@ public class ExpressionParser
     /// <param name="expected">Expected type for this child</param>
     /// <param name="typeAnnotationOption">Type annotations</param>
     /// <returns>Expression for this child</returns>
-    internal IExpression? Parse(JsonNode? token, int index, Type? expected = null, TypeAnnotationOption typeAnnotationOption = TypeAnnotationOption.None) 
+    internal IExpression? Parse(JsonNode? token, int index, Type? expected = null, TypeAnnotationOption typeAnnotationOption = TypeAnnotationOption.None)
     {
         var parser = new ExpressionParser(Key + "[" + index.ToString() + "]", Errors, expected, Scope);
         return parser.Parse(token, expected);
@@ -181,7 +181,7 @@ public class ExpressionParser
 
     internal IExpression? Parse(JsonNode? token, int index, Type? expected, Dictionary<string, IExpression> bindings)
     {
-        var parser = new ExpressionParser(Key +"[" + index.ToString() + "]", Errors, expected, new Scope(bindings, Scope));
+        var parser = new ExpressionParser(Key + "[" + index.ToString() + "]", Errors, expected, new Scope(bindings, Scope));
         return parser.Parse(token, expected);
     }
 
@@ -201,7 +201,7 @@ public class ExpressionParser
     /// <param name="child">The index of the child token the error refers to.</param>
     public void Error(string message, long child)
     {
-        Errors.Add( message, Key + "[" + child.ToString() + "]");
+        Errors.Add(message, Key + "[" + child.ToString() + "]");
     }
 
     /// <summary>
@@ -212,7 +212,7 @@ public class ExpressionParser
     /// <param name="grandchild">The index of the grandchild token the error refers to.</param>
     public void Error(string message, long child, long grandchild)
     {
-        Errors.Add( message, Key + "[" + child.ToString() + "][" + grandchild.ToString() + "]");
+        Errors.Add(message, Key + "[" + child.ToString() + "][" + grandchild.ToString() + "]");
     }
 
     /// <summary>
@@ -241,7 +241,7 @@ public class ExpressionParser
     {
         StringBuilder combinedError = new StringBuilder();
 
-        foreach (var error in Errors) 
+        foreach (var error in Errors)
         {
             combinedError.AppendLine((!string.IsNullOrEmpty(error.Value) ? error.Value + ": " : "") + error.Key);
         }

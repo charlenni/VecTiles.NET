@@ -1,4 +1,3 @@
-using System.Collections.Specialized;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using VecTiles.Common.Interfaces;

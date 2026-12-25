@@ -146,11 +146,11 @@ public class CoercionExpression : Expression
 
             case object?[] array when array.Length == 4
                 && array.All(item => ExpressionValueHelper.IsNumber(item)):
-            {
-                var alpha = Math.Clamp((double)ExpressionValueHelper.AsNumber(array[3])!, 0d, 1d);
+                {
+                    var alpha = Math.Clamp((double)ExpressionValueHelper.AsNumber(array[3])!, 0d, 1d);
 
-                return CreateColorFromComponents(array, (byte)Math.Round(alpha * 255.0));
-            }
+                    return CreateColorFromComponents(array, (byte)Math.Round(alpha * 255.0));
+                }
 
             case object?[] array when array.Length == 3
                 && array.All(item => ExpressionValueHelper.IsNumber(item)):

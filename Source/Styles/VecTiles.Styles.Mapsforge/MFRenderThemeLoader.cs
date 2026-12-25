@@ -334,7 +334,7 @@ public static class MFRenderThemeLoader
                     context.Theme.Layers.Add(ParsePathTextLayer(child, context, LayerNameSuffix(context)));
                     break;
 
-                // Unknown elements (hillshading) are skipped
+                    // Unknown elements (hillshading) are skipped
             }
         }
     }
@@ -825,33 +825,33 @@ public static class MFRenderThemeLoader
         switch (digits.Length)
         {
             case 3:
-            {
-                // "#RGB" expands to "#FFRRGGBB"
-                return ParseHexByte(digits, 0, 2, out var r)
-                    && ParseHexByte(digits, 1, 2, out var g)
-                    && ParseHexByte(digits, 2, 2, out var b)
-                        ? new Color(r, g, b, 255)
-                        : null;
-            }
+                {
+                    // "#RGB" expands to "#FFRRGGBB"
+                    return ParseHexByte(digits, 0, 2, out var r)
+                        && ParseHexByte(digits, 1, 2, out var g)
+                        && ParseHexByte(digits, 2, 2, out var b)
+                            ? new Color(r, g, b, 255)
+                            : null;
+                }
             case 6:
-            {
-                // "#RRGGBB" expands with full alpha
-                return ParseHexByte(digits, 0, 2, out var r)
-                    && ParseHexByte(digits, 2, 2, out var g)
-                    && ParseHexByte(digits, 4, 2, out var b)
-                        ? new Color(r, g, b, 255)
-                        : null;
-            }
+                {
+                    // "#RRGGBB" expands with full alpha
+                    return ParseHexByte(digits, 0, 2, out var r)
+                        && ParseHexByte(digits, 2, 2, out var g)
+                        && ParseHexByte(digits, 4, 2, out var b)
+                            ? new Color(r, g, b, 255)
+                            : null;
+                }
             case 8:
-            {
-                // "#AARRGGBB"
-                return ParseHexByte(digits, 0, 2, out var a)
-                    && ParseHexByte(digits, 2, 2, out var r)
-                    && ParseHexByte(digits, 4, 2, out var g)
-                    && ParseHexByte(digits, 6, 2, out var b)
-                        ? new Color(r, g, b, a)
-                        : null;
-            }
+                {
+                    // "#AARRGGBB"
+                    return ParseHexByte(digits, 0, 2, out var a)
+                        && ParseHexByte(digits, 2, 2, out var r)
+                        && ParseHexByte(digits, 4, 2, out var g)
+                        && ParseHexByte(digits, 6, 2, out var b)
+                            ? new Color(r, g, b, a)
+                            : null;
+                }
             default:
                 return null;
         }

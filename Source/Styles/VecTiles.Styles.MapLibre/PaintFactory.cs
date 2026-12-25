@@ -17,7 +17,7 @@ public class PaintFactory : IPaintFactory
     /// </summary>
     /// <param name="spriteDictionary">The dictionary containing the sprites referenced by the styles.</param>
     /// <exception cref="ArgumentNullException">Thrown if the dictionary is null.</exception>
-    public PaintFactory(SpriteDictionary? spriteDictionary) 
+    public PaintFactory(SpriteDictionary? spriteDictionary)
     {
         if (spriteDictionary == null)
             throw new ArgumentNullException(nameof(spriteDictionary));

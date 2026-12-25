@@ -532,8 +532,8 @@ public class MFSymbolFactory : ISymbolFactory
             return null;
         }
 
-        var x = double.NaN;
-        var y = double.NaN;
+        double x;
+        double y;
         if (attributes.Exists("mf:label-x") && attributes.Exists("mf:label-y"))
         {
             x = Parse(attributes["mf:label-x"]);

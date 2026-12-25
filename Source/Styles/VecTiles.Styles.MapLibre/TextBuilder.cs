@@ -1,8 +1,6 @@
 ﻿using NetTopologySuite.Features;
 using NetTopologySuite.Geometries;
-using ProtoBuf.Serializers;
 using VecTiles.Common.Enums;
-using VecTiles.Common.Exceptions;
 using VecTiles.Common.Extensions;
 using VecTiles.Common.Primitives;
 using VecTiles.Styles.MapLibre.Enums;

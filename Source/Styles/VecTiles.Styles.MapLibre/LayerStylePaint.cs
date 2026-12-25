@@ -52,7 +52,7 @@ public class LayerStylePaint
         set => SetWithMarkDirty(ref _backgroundColor, value, StyleDirtyState.RedrawOnly);
     }
 
-    
+
     /// <summary>
     /// Intensity with which the background emits light (3D rendering only).
     /// </summary>

@@ -767,7 +767,7 @@ public static class MFRenderThemeLoader
         // Mapsforge strokes an odd number of lengths by repeating the list
         return lengths.Count % 2 == 0
             ? lengths.Select(l => l!.Value).ToArray()
-            : [.. lengths.Select(l => l!.Value), lengths[0].Value];
+            : [.. lengths.Select(l => l!.Value), lengths[0]!.Value];
     }
 
     /// <summary>

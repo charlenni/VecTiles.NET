@@ -95,9 +95,14 @@ public static class MFFillPaint
 
         if (fillStyle.PatternSrc != null)
         {
-            // A pattern replaces the color of the fill
-            brush.SetFixColor(Colors.White);
-            brush.SetFixPattern(spriteFactory.GetSprite(fillStyle.PatternSrc));
+            var sprite = spriteFactory.GetSprite(fillStyle.PatternSrc);
+
+            if (sprite is not null)
+            {
+                // A pattern replaces the color of the fill
+                brush.SetFixColor(Colors.White);
+                brush.SetFixPattern(sprite);
+            }
         }
         else
         {
@@ -158,9 +163,14 @@ public static class MFLinePaint
 
         if (lineStyle.PatternSrc != null)
         {
-            // A pattern replaces the color of the line
-            brush.SetFixColor(Colors.White);
-            brush.SetFixPattern(spriteFactory.GetSprite(lineStyle.PatternSrc));
+            var sprite = spriteFactory.GetSprite(lineStyle.PatternSrc);
+
+            if (sprite is not null)
+            {
+                // A pattern replaces the color of the line
+                brush.SetFixColor(Colors.White);
+                brush.SetFixPattern(sprite);
+            }
         }
         else
         {

@@ -129,14 +129,14 @@ public class Source
     /// <summary>
     /// Tile coordinate scheme of the source; xyz or tms.
     /// </summary>
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<Scheme>))]
     [JsonPropertyName("scheme")]
     public Scheme Scheme { get; set; } = Scheme.Xyz;
 
     /// <summary>
     /// Type of the source, e.g. vector, raster, or geojson.
     /// </summary>
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<SourceType>))]
     [JsonPropertyName("type")]
     public SourceType SourceType { get; set; }
 

@@ -75,7 +75,7 @@ public class Sprite : ISprite
     /// (textFitWidth entry of the sprite JSON); null when not specified.
     /// </summary>
     [JsonPropertyName("textFitWidth")]
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<Enums.SpriteTextFit>))]
     public Enums.SpriteTextFit? TextFitWidth { get; set; }
 
     /// <summary>
@@ -83,7 +83,7 @@ public class Sprite : ISprite
     /// (textFitHeight entry of the sprite JSON); null when not specified.
     /// </summary>
     [JsonPropertyName("textFitHeight")]
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<Enums.SpriteTextFit>))]
     public Enums.SpriteTextFit? TextFitHeight { get; set; }
 
     /// <summary>

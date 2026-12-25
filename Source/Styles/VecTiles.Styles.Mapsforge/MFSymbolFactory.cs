@@ -377,6 +377,11 @@ public class MFSymbolFactory : ISymbolFactory
     {
         var iconSize = GetReferencedIconSize(style);
 
+        if (iconSize is null)
+        {
+            return (new NtsPoint(0.5, 0.5), new NtsPoint(0, 0));
+        }
+        
         // Captions without icon and centered captions sit on the point; the
         // anchor is the relative position of the text block that sits there,
         // push it away from the icon by half of the icon size otherwise

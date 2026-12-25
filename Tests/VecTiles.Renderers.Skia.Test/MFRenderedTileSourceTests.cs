@@ -1,7 +1,6 @@
 using BruTile;
 using SkiaSharp;
 using VecTiles.Common.Interfaces;
-using VecTiles.Converters.Mapsforge;
 using VecTiles.Controls.Mapsui;
 using Viewport = Mapsui.Viewport;
 

@@ -1,5 +1,4 @@
 ﻿using SkiaSharp;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace VecTiles.Renderers.Skia.Test;
 
@@ -17,14 +16,14 @@ public static class Utilities
         // so always use the real folders of the repository instead.
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
 
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "VecTiles.NET.sln")))
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "VecTiles.NET.slnx")))
         {
             directory = directory.Parent;
         }
 
         var repoRoot = directory?.FullName
             ?? throw new InvalidOperationException(
-                $"Repository root (VecTiles.NET.sln) not found walking up from '{AppContext.BaseDirectory}' " +
+                $"Repository root (VecTiles.NET.slnx) not found walking up from '{AppContext.BaseDirectory}' " +
                 $"(cwd: '{Directory.GetCurrentDirectory()}').");
 
         var projectDir = Path.Combine(repoRoot, "Tests", "VecTiles.Renderers.Skia.Test");
@@ -64,12 +63,12 @@ public static class Utilities
     /// <returns>The newly created bitmap.</returns>
     public static SKBitmap CreateBitmap(int width, int height)
     {
-        var imageInfo = new SKImageInfo 
-        { 
-            Width = width, 
-            Height = height, 
-            ColorType = SKColorType.Rgba8888, 
-            AlphaType = SKAlphaType.Premul 
+        var imageInfo = new SKImageInfo
+        {
+            Width = width,
+            Height = height,
+            ColorType = SKColorType.Rgba8888,
+            AlphaType = SKAlphaType.Premul
         };
 
         return new SKBitmap(imageInfo);
@@ -88,7 +87,7 @@ public static class Utilities
         {
             return;
         }
-        
+
         if (!Directory.Exists(directory))
         {
             Directory.CreateDirectory(directory);

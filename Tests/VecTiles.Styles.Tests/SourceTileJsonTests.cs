@@ -3,7 +3,6 @@ using System.Net.Sockets;
 using System.Text;
 using VecTiles.Common.Interfaces;
 using VecTiles.Converters.MVT;
-using VecTiles.DataSources;
 using VecTiles.TileDataSources;
 using VecTiles.Styles.MapLibre;
 

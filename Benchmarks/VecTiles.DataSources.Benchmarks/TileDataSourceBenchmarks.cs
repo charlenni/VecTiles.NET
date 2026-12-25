@@ -37,14 +37,14 @@ internal static class ContainerFiles
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
 
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "VecTiles.NET.sln")))
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "VecTiles.NET.slnx")))
         {
             directory = directory.Parent;
         }
 
         return directory?.FullName
             ?? throw new InvalidOperationException(
-                $"Repository root (VecTiles.NET.sln) not found walking up from '{AppContext.BaseDirectory}'");
+                $"Repository root (VecTiles.NET.slnx) not found walking up from '{AppContext.BaseDirectory}'");
     });
 
     internal static string MbTilesPath => Path.Combine(_repoRoot.Value, "Files", "Benchmarks", "zuerich-gzip-mvt.mbtiles");

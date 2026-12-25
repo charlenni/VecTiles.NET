@@ -1,7 +1,6 @@
 using BruTile;
 using VecTiles.Controls.Mapsui;
 using SkiaSharp;
-using VecTiles.Renderers.Skia.Test;
 using Viewport = Mapsui.Viewport;
 
 namespace VecTiles.Renderers.Skia.Test;

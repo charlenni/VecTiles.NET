@@ -1,8 +1,6 @@
 using BruTile;
 using Mapsui.Extensions;
 using SkiaSharp;
-using VecTiles.Common.Enums;
-using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 using VecTiles.Controls.Mapsui;
 using VecTiles.Controls.Mapsui.Extensions;
@@ -18,7 +16,7 @@ namespace VecTiles.Renderers.Skia.Test;
 public class StrehlgasseFrameRenderTests
 {
     private static readonly string _path = Utilities.DataFiles;
-    
+
     private readonly ITestOutputHelper _output;
 
     /// <summary>

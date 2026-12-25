@@ -1,7 +1,6 @@
 using NetTopologySuite.Geometries;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
-using Xunit;
 
 namespace VecTiles.Common.Tests.Primitives;
 

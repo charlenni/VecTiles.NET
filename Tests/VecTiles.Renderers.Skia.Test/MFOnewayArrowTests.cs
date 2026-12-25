@@ -1,10 +1,8 @@
 using BruTile;
-using VecTiles.Converters.Mapsforge;
 using VecTiles.Controls.Mapsui;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 using VecTiles.Renderers.Common;
-using VecTiles.Renderers.Common.Interfaces;
 
 namespace VecTiles.Renderers.Skia.Test;
 

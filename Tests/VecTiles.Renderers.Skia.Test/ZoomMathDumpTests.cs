@@ -1,5 +1,3 @@
-using Xunit;
-
 namespace VecTiles.Renderers.Skia.Test;
 
 /// <summary>

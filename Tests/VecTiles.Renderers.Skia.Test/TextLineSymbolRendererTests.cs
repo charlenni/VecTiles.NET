@@ -1,7 +1,6 @@
 using NetTopologySuite.Geometries;
 using SkiaSharp;
 using VecTiles.Common.Primitives;
-using VecTiles.Renderers.Skia;
 using VecTiles.Renderers.Skia.Primitives;
 
 namespace VecTiles.Renderers.Skia.Test;

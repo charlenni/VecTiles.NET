@@ -1,5 +1,4 @@
 using BruTile;
-using BruTile.Predefined;
 using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Controls.Mapsui;

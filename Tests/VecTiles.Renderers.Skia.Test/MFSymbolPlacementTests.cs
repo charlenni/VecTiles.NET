@@ -1,11 +1,9 @@
 using BruTile;
 using SkiaSharp;
-using VecTiles.Converters.Mapsforge;
 using VecTiles.Common.Interfaces;
 using VecTiles.Controls.Mapsui;
 using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
-using VecTiles.Renderers.Skia;
 using Viewport = Mapsui.Viewport;
 
 namespace VecTiles.Renderers.Skia.Test;
@@ -156,7 +154,7 @@ public class MFSymbolPlacementTests
         // park polygon; the footways get no caption). In the mapsforge
         // priority placement the caption wins against the bank icon and is
         // placed exactly once, at the fixed world position of its anchor
-        Assert.Equal(1, placed.Count);
+        Assert.Single(placed);
         Assert.InRange(placed[0].Item1, 950670.2324864075 - 1e-3, 950670.2324864075 + 1e-3);
         Assert.InRange(placed[0].Item2, 6004461.071088876 - 1e-3, 6004461.071088876 + 1e-3);
     }
@@ -203,7 +201,7 @@ public class MFSymbolPlacementTests
 
         // Captions of the theme are placed (their predecessor defects: bare
         // TextPointSymbols never placed, tile pixel coordinates far off-screen)
-        Assert.NotEmpty(placedPointSymbols.Where(s => s.TextSymbol is not null && s.DrawText));
+        Assert.Contains(placedPointSymbols, s => s.TextSymbol is not null && s.DrawText);
 
         // Path texts (street labels along the line) are placed
         var placedRuns = view.Placement.PlacedByLayer.Values

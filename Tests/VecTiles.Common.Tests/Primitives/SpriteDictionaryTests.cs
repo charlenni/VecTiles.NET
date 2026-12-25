@@ -19,7 +19,7 @@ public class SpriteDictionaryTests
         var airport = new Sprite(new TestBitmap(), 0, 0, 30, 30);
         var dictionary = new SpriteDictionary(new Dictionary<string, Sprite> { ["airport_11"] = airport });
 
-        Assert.Equal(1, dictionary.Count);
+        Assert.Single(dictionary);
         Assert.Same(airport, dictionary["airport_11"]);
         Assert.Same(airport, dictionary.Sprites["airport_11"]);
         Assert.True(dictionary.TryGetValue("airport_11", out var value));

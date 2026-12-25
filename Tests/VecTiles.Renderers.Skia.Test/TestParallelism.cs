@@ -1,5 +1,3 @@
-using Xunit;
-
 // The test classes of this assembly share global state: the FontCache holds
 // the font resolvers, the label language and the resolved style cache.
 // FontCacheTests switch exactly that state; while they run, no other

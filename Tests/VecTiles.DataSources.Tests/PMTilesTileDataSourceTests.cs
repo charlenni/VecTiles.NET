@@ -1,6 +1,5 @@
 using VecTiles.Common.Enums;
 using VecTiles.Common.Primitives;
-using VecTiles.DataSources;
 using VecTiles.DataSources.PmTiles;
 using VecTiles.Tests;
 

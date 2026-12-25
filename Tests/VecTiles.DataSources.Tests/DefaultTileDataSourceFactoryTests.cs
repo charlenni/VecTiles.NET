@@ -2,7 +2,6 @@ using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
-using VecTiles.DataSources;
 using VecTiles.DataSources.Mapsforge;
 using VecTiles.DataSources.MbTiles;
 using VecTiles.DataSources.PmTiles;

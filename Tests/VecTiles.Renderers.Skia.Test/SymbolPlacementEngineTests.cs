@@ -1,6 +1,5 @@
 using NetTopologySuite.Geometries;
 using VecTiles.Common.Primitives;
-using VecTiles.Renderers.Skia;
 using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
 

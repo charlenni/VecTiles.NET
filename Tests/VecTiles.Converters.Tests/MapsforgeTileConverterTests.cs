@@ -133,8 +133,8 @@ public class MapsforgeTileConverterTests
         // The requested zoom level 5 maps to zoom table row 1: one POI, one way
         var tile = await new MapsforgeTileConverter().Convert(Tile(8, 5, 5), Tile(8, 5, 5), envelope);
         Assert.NotNull(tile);
-        Assert.Equal(1, tile.Layers.Single(l => l.Name == "poi").Features.Count);
-        Assert.Equal(1, tile.Layers.Single(l => l.Name == "waterway").Features.Count);
+        Assert.Single(tile.Layers.Single(l => l.Name == "poi").Features);
+        Assert.Single(tile.Layers.Single(l => l.Name == "waterway").Features);
 
         // The requested zoom level 6 maps to zoom table row 2: both POIs, both ways; the
         // requested tile (16, 10, 6) covers the top-left quadrant of the base tile (8, 5, 5),

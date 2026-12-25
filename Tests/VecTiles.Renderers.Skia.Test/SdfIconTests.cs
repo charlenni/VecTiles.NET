@@ -8,7 +8,6 @@ using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
 using VecTiles.Styles.MapLibre;
 using VecTiles.Styles.MapLibre.Json;
-using VecTiles.Renderers.Skia.Primitives;
 
 namespace VecTiles.Renderers.Skia.Test;
 

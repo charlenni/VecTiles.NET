@@ -4,7 +4,6 @@ using VecTiles.Common.Primitives;
 using VecTiles.Converters.MVT;
 using VecTiles.DataSources.MbTiles;
 using VecTiles.Renderers.Common;
-using VecTiles.Renderers.Skia;
 using VecTiles.Styles.MapLibre;
 using VecTiles.TileDataSources;
 
@@ -38,7 +37,7 @@ public class LineAndFillTests
         var symbolFactory = new SymbolFactory(spriteDictionary);
         var renderFactory = new RenderFactory(styleFile.Layers, paintFactory, symbolFactory, VerticesPipeline.Instance);
 
-        _renderer = new Renderer([new KeyValuePair<string, ITileDataSource>(vectorDataSource.Name, vectorDataSource)],  styleFile.Layers, renderFactory);
+        _renderer = new Renderer([new KeyValuePair<string, ITileDataSource>(vectorDataSource.Name, vectorDataSource)], styleFile.Layers, renderFactory);
     }
 
     /// <summary>
@@ -73,7 +72,6 @@ public class LineAndFillTests
     public async Task CreateTileTest(int x, int y, int zoom)
     {
         var tile = new Tile(x, y, zoom);
-
         try
         {
             var renderedTile = (RenderedTile?)(await _renderer.Render(tile));
@@ -87,7 +85,7 @@ public class LineAndFillTests
 
             Utilities.SaveAndDestroyBitmap(bitmap, Path.Combine(Utilities.TestFiles, $"Tile-{x}x-{y}y-{zoom}z.png"));
         }
-        catch (Exception e)
+        catch (Exception)
         {
             System.Diagnostics.Debug.WriteLine($"Tile {tile} couldn't be rendered");
         }

@@ -6,8 +6,6 @@ using SkiaSharp;
 using VecTiles.Common.Enums;
 using VecTiles.Common.Interfaces;
 using VecTiles.Common.Primitives;
-using VecTiles.Renderers.Common;
-using VecTiles.Renderers.Skia;
 
 namespace VecTiles.Renderers.Skia.Test;
 

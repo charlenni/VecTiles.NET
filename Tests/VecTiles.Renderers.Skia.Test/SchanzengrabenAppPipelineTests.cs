@@ -1,4 +1,3 @@
-using BruTile;
 using Mapsui.Extensions;
 using SkiaSharp;
 using VecTiles.Controls.Mapsui;

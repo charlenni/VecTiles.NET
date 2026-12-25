@@ -1,11 +1,9 @@
 using BruTile;
-using BruTile.Predefined;
 using NetTopologySuite.Geometries;
 using VecTiles.Common.Primitives;
 using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
 using VecTiles.Controls.Mapsui;
-using VecTiles.Renderers.Skia;
 using static VecTiles.Renderers.Skia.Test.PlacementServiceTestSupport;
 
 namespace VecTiles.Renderers.Skia.Test;

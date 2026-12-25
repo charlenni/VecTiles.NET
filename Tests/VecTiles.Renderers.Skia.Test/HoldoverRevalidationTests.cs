@@ -1,5 +1,4 @@
 using BruTile;
-using BruTile.Predefined;
 using NetTopologySuite.Geometries;
 using NetTopologySuite.Index.Quadtree;
 using SkiaSharp;
@@ -8,7 +7,6 @@ using VecTiles.Common.Primitives;
 using VecTiles.Controls.Mapsui;
 using VecTiles.Renderers.Common;
 using VecTiles.Renderers.Common.Interfaces;
-using VecTiles.Renderers.Skia;
 using VecTiles.Renderers.Skia.Primitives;
 using static VecTiles.Renderers.Skia.Test.PlacementServiceTestSupport;
 

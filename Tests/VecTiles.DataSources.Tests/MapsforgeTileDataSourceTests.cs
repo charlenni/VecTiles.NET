@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Text;
 using VecTiles.Common.Enums;
 using VecTiles.Common.Primitives;
-using VecTiles.DataSources;
 using VecTiles.DataSources.Mapsforge;
 
 using VecTiles.Tests;

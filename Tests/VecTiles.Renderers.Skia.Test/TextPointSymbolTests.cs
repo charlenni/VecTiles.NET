@@ -17,7 +17,7 @@ namespace VecTiles.Renderers.Skia.Test;
 public class TextPointSymbolTests
 {
     private static readonly string _path = Utilities.DataFiles;
-    
+
     private readonly string OriginalsFolder = Path.Combine(Utilities.TestFiles, "Originals");
     private readonly string ResultsFolder = Path.Combine(Utilities.TestFiles, "Results");
     private SKBitmap _bitmap;
@@ -331,10 +331,10 @@ public class TextPointSymbolTests
         FontDrawingTest(new[] { "Roboto Condensed" }, "Roboto Condensed", tree, 100, 40);
         FontDrawingTest(new[] { "Roboto Condensed Italic" }, "Roboto Condensed Italic", tree, 10, 75);
         FontDrawingTest(new[] { "Roboto Regular" }, "Roboto Regular", tree, 10, 110);
-//        FontDrawingTest(new[] { "Arial" }, "Arial", tree, 100, 110);
-//        FontDrawingTest(new[] { "Arial Italic" }, "Arial Italic", tree, 10, 145);
-//        FontDrawingTest(new[] { "Arial Bold" }, "Arial Bold", tree, 100, 145);
-//        FontDrawingTest(new[] { "Microsoft YaHei" }, "测试字体", tree, 10, 180);
+        //        FontDrawingTest(new[] { "Arial" }, "Arial", tree, 100, 110);
+        //        FontDrawingTest(new[] { "Arial Italic" }, "Arial Italic", tree, 10, 145);
+        //        FontDrawingTest(new[] { "Arial Bold" }, "Arial Bold", tree, 100, 145);
+        //        FontDrawingTest(new[] { "Microsoft YaHei" }, "测试字体", tree, 10, 180);
 
         var filename = $"Text-Font.png";
 

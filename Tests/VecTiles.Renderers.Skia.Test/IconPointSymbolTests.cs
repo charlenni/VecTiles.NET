@@ -43,7 +43,7 @@ public class IconPointSymbolTests
         file.ReadExactly(buffer, 0, (int)file.Length);
 
         var atlas = new Bitmap(buffer);
-        
+
         _sprite = new Sprite(atlas, 168, 223, 19, 19);
     }
 
@@ -176,14 +176,15 @@ public class IconPointSymbolTests
     [InlineData(1, 0)]
     [InlineData(0, 1)]
     [InlineData(1, 1)]
-    public void AnchorTest(double x, double y)    {
+    public void AnchorTest(double x, double y)
+    {
         var symbol = new IconPointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0), _sprite)
         {
             Scale = 1,
             Anchor = new Point(x, y),
         };
 
-        Assert.True(DrawAndCompare(symbol, _context, $"Icon-Anchor-{x*100}x-{y*100}y.png"));
+        Assert.True(DrawAndCompare(symbol, _context, $"Icon-Anchor-{x * 100}x-{y * 100}y.png"));
     }
 
     /// <summary>
@@ -478,7 +479,7 @@ public class IconPointSymbolTests
 
     private bool DrawAndCompare(IconPointSymbol symbol, EvaluationContext context, string filename)
     {
-        var paint = new SKPaint
+        _ = new SKPaint
         {
             Color = SKColors.DarkMagenta,
         };

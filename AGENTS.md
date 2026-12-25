@@ -30,8 +30,8 @@ VecTiles.Mapsui).
 Build and test from the repository root:
 
 ```sh
-dotnet build VecTiles.NET.sln
-dotnet test VecTiles.NET.sln
+dotnet build VecTiles.NET.slnx
+dotnet test VecTiles.NET.slnx
 ```
 
 All projects in `Source/` and `Tests/` multi-target `net9.0;net10.0;net11.0`. Samples and

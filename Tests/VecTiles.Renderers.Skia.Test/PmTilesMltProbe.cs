@@ -6,7 +6,6 @@ using VecTiles.Converters.MLT;
 using VecTiles.Controls.Mapsui;
 using VecTiles.DataSources.PmTiles;
 using VecTiles.Renderers.Common;
-using VecTiles.Renderers.Skia;
 using VecTiles.Renderers.Skia.Primitives;
 using Xunit.Abstractions;
 
@@ -214,7 +213,7 @@ public class PmTilesMltProbe
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
 
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "VecTiles.NET.sln")))
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "VecTiles.NET.slnx")))
             directory = directory.Parent;
 
         return directory?.FullName ?? throw new InvalidOperationException("Repo root not found");

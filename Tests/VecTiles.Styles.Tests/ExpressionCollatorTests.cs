@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using VecTiles.Styles.MapLibre.Expressions;
 
 namespace VecTiles.Styles.MapboxTests;

@@ -4,7 +4,6 @@ using NetTopologySuite.Geometries;
 using VecTiles.Common.Primitives;
 using VecTiles.Styles.MapLibre;
 using VecTiles.Styles.MapLibre.Json;
-using VecTiles.Tests;
 
 namespace VecTiles.Styles.MapboxTests;
 

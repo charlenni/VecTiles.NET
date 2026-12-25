@@ -1,4 +1,3 @@
-using System;
 using VecTiles.Common.Primitives;
 
 namespace VecTiles.Common.Tests.Primitives;
@@ -64,10 +63,10 @@ public class TilesKeyTests
     {
         var tile1 = new Tile(1, 2, 3); // Higher ID
         var tile2 = new Tile(0, 0, 0); // Lower ID
-        
+
         var key1 = new TilesKey([tile1, tile2], 0);
         var key2 = new TilesKey([tile2, tile1], 0);
-        
+
         Assert.Equal(key1, key2);
         Assert.Equal(key1.GetHashCode(), key2.GetHashCode());
     }
@@ -80,7 +79,7 @@ public class TilesKeyTests
     {
         var tile = new Tile(1, 2, 3);
         var key = new TilesKey([tile, tile, tile], 0);
-        
+
         Assert.True(key.Contains(tile.Id));
     }
 
@@ -93,7 +92,7 @@ public class TilesKeyTests
         var tile = new Tile(1, 2, 3);
         var key1 = new TilesKey([tile], 0);
         var key2 = new TilesKey([tile], 0);
-        
+
         Assert.Equal(key1, key2);
     }
 
@@ -106,7 +105,7 @@ public class TilesKeyTests
         var tile = new Tile(1, 2, 3);
         var key1 = new TilesKey([tile], 0);
         var key2 = new TilesKey([tile], 90);
-        
+
         Assert.NotEqual(key1, key2);
     }
 
@@ -120,7 +119,7 @@ public class TilesKeyTests
         var tile2 = new Tile(4, 5, 6);
         var key1 = new TilesKey([tile1], 0);
         var key2 = new TilesKey([tile2], 0);
-        
+
         Assert.NotEqual(key1, key2);
     }
 
@@ -134,7 +133,7 @@ public class TilesKeyTests
         var tile2 = new Tile(4, 5, 6);
         var key1 = new TilesKey([tile1], 0);
         var key2 = new TilesKey([tile1, tile2], 0);
-        
+
         Assert.NotEqual(key1, key2);
     }
 
@@ -146,7 +145,7 @@ public class TilesKeyTests
     {
         var tile = new Tile(1, 2, 3);
         var key = new TilesKey([tile], 0);
-        
+
         Assert.Equal(key, key);
     }
 
@@ -159,7 +158,7 @@ public class TilesKeyTests
         var tile = new Tile(1, 2, 3);
         var key1 = new TilesKey([tile], 45);
         var key2 = new TilesKey([tile], 45);
-        
+
         Assert.Equal(key1.GetHashCode(), key2.GetHashCode());
     }
 
@@ -173,7 +172,7 @@ public class TilesKeyTests
         var tile2 = new Tile(4, 5, 6);
         var key1 = new TilesKey([tile1], 0);
         var key2 = new TilesKey([tile2], 0);
-        
+
         // Hash codes should be different (but not guaranteed)
         // If they happen to be the same, the test still passes
         Assert.NotEqual(key1, key2);
@@ -187,10 +186,10 @@ public class TilesKeyTests
     {
         var tile1 = new Tile(1, 2, 3);
         var tile2 = new Tile(4, 5, 6);
-        
+
         var key1 = new TilesKey([tile1, tile2], 0);
         var key2 = new TilesKey([tile2, tile1], 0);
-        
+
         Assert.Equal(key1.GetHashCode(), key2.GetHashCode());
     }
 
@@ -202,7 +201,7 @@ public class TilesKeyTests
     {
         var tile = new Tile(1, 2, 3);
         var key = new TilesKey([tile], 0);
-        
+
         Assert.True(key.Contains(tile.Id));
     }
 
@@ -215,7 +214,7 @@ public class TilesKeyTests
         var tile1 = new Tile(1, 2, 3);
         var tile2 = new Tile(4, 5, 6);
         var key = new TilesKey([tile1], 0);
-        
+
         Assert.False(key.Contains(tile2.Id));
     }
 
@@ -226,7 +225,7 @@ public class TilesKeyTests
     public void Contains_WithEmptyKey_ReturnsFalse()
     {
         var key = new TilesKey([], 0);
-        
+
         Assert.False(key.Contains(12345));
     }
 
@@ -238,7 +237,7 @@ public class TilesKeyTests
     {
         var tile = new Tile(1, 2, 3);
         var key = new TilesKey([tile], 45);
-        
+
         var result = key.ToString();
         Assert.Contains("Rotation=45", result);
         Assert.Contains("Count=1", result);
@@ -252,7 +251,7 @@ public class TilesKeyTests
     {
         var tiles = new[] { new Tile(0, 0, 0), new Tile(1, 0, 0), new Tile(0, 1, 0) };
         var key = new TilesKey(tiles, 0);
-        
+
         var result = key.ToString();
         Assert.Contains("Count=3", result);
     }
@@ -265,7 +264,7 @@ public class TilesKeyTests
     {
         var tiles = new List<Tile> { new Tile(1, 2, 3), new Tile(4, 5, 6) };
         var key = new TilesKey(tiles, 0);
-        
+
         Assert.True(key.Contains(new Tile(1, 2, 3).Id));
         Assert.True(key.Contains(new Tile(4, 5, 6).Id));
     }
@@ -278,7 +277,7 @@ public class TilesKeyTests
     {
         IEnumerable<Tile> tiles = [new Tile(1, 2, 3), new Tile(4, 5, 6)];
         var key = new TilesKey(tiles, 0);
-        
+
         Assert.True(key.Contains(new Tile(1, 2, 3).Id));
         Assert.True(key.Contains(new Tile(4, 5, 6).Id));
     }
@@ -291,8 +290,8 @@ public class TilesKeyTests
     {
         var tile = new Tile(1, 2, 3);
         var key1 = new TilesKey([tile], 0);
-        var key2 = new TilesKey([tile], 0);
-        
+        _ = new TilesKey([tile], 0);
+
         // record struct implements IEquatable<T>
         Assert.IsAssignableFrom<IEquatable<TilesKey>>(key1);
     }

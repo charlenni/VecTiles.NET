@@ -1,0 +1,83 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/Benchmarks/">
+    <Project Path="Benchmarks/VecTiles.DataSources.Benchmarks/VecTiles.DataSources.Benchmarks.csproj" />
+    <Project Path="Benchmarks/VecTiles.MapLibre.Benchmarks/VecTiles.MapLibre.Benchmarks.csproj" />
+    <Project Path="Benchmarks/VecTiles.Renderers.Benchmarks/VecTiles.Renderers.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/Controls/">
+    <Project Path="Source/Controls/VecTiles.Control.Mapsui/VecTiles.Controls.Mapsui.csproj" />
+  </Folder>
+  <Folder Name="/Converters/">
+    <Project Path="Source/Converters/VecTiles.Converters.Mapsforge/VecTiles.Converters.Mapsforge.csproj" />
+    <Project Path="Source/Converters/VecTiles.Converters.MLT/VecTiles.Converters.MLT.csproj" />
+    <Project Path="Source/Converters/VecTiles.Converters.MVT/VecTiles.Converters.MVT.csproj" />
+    <Project Path="Source/Converters/VecTiles.Converters.SdfFont/VecTiles.Converters.SdfFont.csproj" />
+  </Folder>
+  <Folder Name="/DataSources/">
+    <Project Path="Source/DataSources/VecTiles.ByteDataSources/VecTiles.ByteDataSources.csproj" />
+    <Project Path="Source/DataSources/VecTiles.TileDataSources/VecTiles.TileDataSources.csproj" />
+  </Folder>
+  <Folder Name="/Packages/">
+    <Project Path="Source/Packages/VecTiles.Common.Package/VecTiles.Common.Package.csproj" />
+    <Project Path="Source/Packages/VecTiles.MapLibre.Package/VecTiles.MapLibre.Package.csproj" />
+    <Project Path="Source/Packages/VecTiles.Mapsforge.Package/VecTiles.Mapsforge.Package.csproj" />
+    <Project Path="Source/Packages/VecTiles.Mapsui.Package/VecTiles.Mapsui.Package.csproj" />
+    <Project Path="Source/Packages/VecTiles.Skia.Package/VecTiles.Skia.Package.csproj" />
+  </Folder>
+  <Folder Name="/Renderers/">
+    <Project Path="Source/Renderers/VecTiles.Renderers.Common/VecTiles.Renderers.Common.csproj" />
+    <Project Path="Source/Renderers/VecTiles.Renderers.Skia.Core/VecTiles.Renderers.Skia.Core.csproj" />
+    <Project Path="Source/Renderers/VecTiles.Renderers.Skia.Mesh/VecTiles.Renderers.Skia.Mesh.csproj" />
+    <Project Path="Source/Renderers/VecTiles.Renderers.Skia.Vertices/VecTiles.Renderers.Skia.Vertices.csproj" />
+  </Folder>
+  <Folder Name="/Samples/" />
+  <Folder Name="/Samples/Avalonia/" />
+  <Folder Name="/Samples/Avalonia/SampleApp.Desktop/">
+    <Project Path="Samples/Avalonia/SampleApp.Desktop/SampleApp.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/Samples/Avalonia/SampleApp/">
+    <Project Path="Samples/Avalonia/SampleApp/SampleApp.csproj" />
+  </Folder>
+  <Folder Name="/Samples/Avalonia12/">
+    <Project Path="Samples/Avalonia12/AvaloniaSampleApp.Android/AvaloniaSampleApp.Android.csproj" />
+    <Project Path="Samples/Avalonia12/AvaloniaSampleApp.Browser/AvaloniaSampleApp.Browser.csproj" />
+    <Project Path="Samples/Avalonia12/AvaloniaSampleApp.Desktop/AvaloniaSampleApp.Desktop.csproj" />
+    <Project Path="Samples/Avalonia12/AvaloniaSampleApp.iOS/AvaloniaSampleApp.iOS.csproj" />
+    <Project Path="Samples/Avalonia12/AvaloniaSampleApp/AvaloniaSampleApp.csproj" />
+  </Folder>
+  <Folder Name="/Samples/Uno/">
+    <Project Path="Samples/Uno/UnoSampleApp/UnoSampleApp.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="AGENTS.md" />
+    <File Path="CHANGELOG.md" />
+    <File Path="CREDITS.md" />
+    <File Path="LICENSE" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/Source/" />
+  <Folder Name="/Source/Controls/" />
+  <Folder Name="/Source/Controls/VecTiles.Control.Mapsui/" />
+  <Folder Name="/Source/Converters/" />
+  <Folder Name="/Source/DataSources/" />
+  <Folder Name="/Source/Renderers/" />
+  <Folder Name="/Source/Styles/" />
+  <Folder Name="/Styles/">
+    <Project Path="Source/Styles/VecTiles.Styles.MapLibre/VecTiles.Styles.MapLibre.csproj" />
+    <Project Path="Source/Styles/VecTiles.Styles.Mapsforge/VecTiles.Styles.Mapsforge.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/VecTiles.Common.Tests/VecTiles.Common.Tests.csproj" />
+    <Project Path="Tests/VecTiles.Converters.Tests/VecTiles.Converters.Tests.csproj" />
+    <Project Path="Tests/VecTiles.DataSources.Tests/VecTiles.DataSources.Tests.csproj" />
+    <Project Path="Tests/VecTiles.Renderers.Skia.Test/VecTiles.Renderers.Skia.Test.csproj" />
+    <Project Path="Tests/VecTiles.Renderers.Test/VecTiles.Renderers.Test.csproj" />
+    <Project Path="Tests/VecTiles.Styles.Tests/VecTiles.Styles.Tests.csproj" />
+  </Folder>
+  <Project Path="Source/VecTiles.Common/VecTiles.Common.csproj" />
+</Solution>

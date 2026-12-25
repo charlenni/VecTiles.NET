@@ -1,0 +1,10 @@
+{
+  "solution": {
+    "path": "VecTiles.NET.slnx",
+    "projects": [
+      "Benchmarks/VecTiles.DataSources.Benchmarks/VecTiles.DataSources.Benchmarks.csproj",
+      "Benchmarks/VecTiles.MapLibre.Benchmarks/VecTiles.MapLibre.Benchmarks.csproj",
+      "Benchmarks/VecTiles.Renderers.Benchmarks/VecTiles.Renderers.Benchmarks.csproj"
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "solution": {
+    "path": "VecTiles.NET.slnx",
+    "projects": [
+      "Tests/VecTiles.Common.Tests/VecTiles.Common.Tests.csproj",
+      "Tests/VecTiles.Converters.Tests/VecTiles.Converters.Tests.csproj",
+      "Tests/VecTiles.DataSources.Tests/VecTiles.DataSources.Tests.csproj",
+      "Tests/VecTiles.Renderers.Skia.Test/VecTiles.Renderers.Skia.Test.csproj",
+      "Tests/VecTiles.Renderers.Test/VecTiles.Renderers.Test.csproj",
+      "Tests/VecTiles.Styles.Tests/VecTiles.Styles.Tests.csproj"
+    ]
+  }
+}

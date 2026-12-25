@@ -1,0 +1,8 @@
+{
+  "solution": {
+    "path": "VecTiles.NET.slnx",
+    "projects": [
+      "Samples/Avalonia12/AvaloniaSampleApp.Android/AvaloniaSampleApp.Android.csproj"
+    ]
+  }
+}

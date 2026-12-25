@@ -1,0 +1,9 @@
+{
+  "solution": {
+    "path": "VecTiles.NET.slnx",
+    "projects": [
+      "Samples/Avalonia/SampleApp.Desktop/SampleApp.Desktop.csproj",
+      "Samples/Avalonia12/AvaloniaSampleApp.Desktop/AvaloniaSampleApp.Desktop.csproj"
+    ]
+  }
+}

@@ -727,7 +727,7 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
 
         canvas.Save();
         canvas.SetMatrix(matrix.Value);
-        canvas.DrawImage(_retainedGeometryFrame, 0, 0);
+        canvas.DrawImage(_retainedGeometryFrame, 0, 0, SKSamplingOptions.Default);
         canvas.Restore();
         return true;
     }
@@ -842,7 +842,7 @@ public class RenderedTileLayer : BaseLayer, ILayerFeatureInfo
         canvas.Save();
         canvas.ResetMatrix();
         canvas.DrawImage(_retainedFrame, new SKRect(0, 0, _retainedFrame.Width, _retainedFrame.Height),
-            _retainedFrameRect);
+            _retainedFrameRect, SKSamplingOptions.Default);
         canvas.Restore();
         return true;
     }

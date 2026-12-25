@@ -293,7 +293,7 @@ public class SdfIconTests
     {
         var binary = File.ReadAllBytes(Path.Combine(Utilities.RepoFiles, "Tests", "sdf-example.png"));
         using var source = SKBitmap.Decode(binary);
-        var results = Path.Combine(Utilities.TestFiles, "Results");
+        var results = Utilities.ResultsFolder;
 
         var example = new IconPointSymbol(new Tile(0, 0, 0), 0, new Point(0, 0),
             new Sprite(new Bitmap(binary), 0, 0, source.Width, source.Height, 1f) { Sdf = true })
@@ -433,7 +433,7 @@ public class SdfIconTests
             IconPointSymbolRenderer.DrawIcon(canvas, _context, symbol, 8, 8);
         }
 
-        Utilities.SaveBitmap(bitmap, Path.Combine(Utilities.TestFiles, "Results", "Sdf-Atlas-Roundtrip.png"));
+        Utilities.SaveBitmap(bitmap, Path.Combine(Utilities.ResultsFolder, "Sdf-Atlas-Roundtrip.png"));
 
         var ratio = (int)sprite.PixelRatio;
         AssertClose(SKColors.Red,

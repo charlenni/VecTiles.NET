@@ -159,7 +159,7 @@ public class StrehlgasseFrameRenderTests
             _output.WriteLine($"BOX screenEnv={s.ScreenEnvelope}");
         }
 
-        var path = Path.Combine(Utilities.TestFiles, "Results", "strehlgasse-frame.png");
+        var path = Path.Combine(Utilities.ResultsFolder, "strehlgasse-frame.png");
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         using var stream = File.OpenWrite(path);

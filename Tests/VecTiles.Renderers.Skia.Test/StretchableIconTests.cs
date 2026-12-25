@@ -23,7 +23,7 @@ namespace VecTiles.Renderers.Skia.Test;
 public class StretchableIconTests
 {
     private readonly string OriginalsFolder = Path.Combine(Utilities.TestFiles, "Originals");
-    private readonly string ResultsFolder = Path.Combine(Utilities.TestFiles, "Results");
+    private readonly string ResultsFolder = Utilities.ResultsFolder;
     private readonly SKFont _font = new SKFont(SKTypeface.FromFamilyName("Roboto", SKFontStyle.Bold));
     private readonly EvaluationContext _context = new(0, 1, 0);
 
@@ -554,11 +554,11 @@ public class StretchableIconTests
     /// </summary>
     private static SKPath CreateLinePath()
     {
-        var path = new SKPath();
-        path.MoveTo(-150, 0);
-        path.LineTo(150, 0);
+        using var builder = new SKPathBuilder();
+        builder.MoveTo(-150, 0);
+        builder.LineTo(150, 0);
 
-        return path;
+        return builder.Detach();
     }
 
     /// <summary>

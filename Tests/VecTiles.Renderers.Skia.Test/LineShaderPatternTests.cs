@@ -15,7 +15,7 @@ namespace VecTiles.Renderers.Skia.Test;
 public class LineShaderPatternTests
 {
     private readonly string OriginalsFolder = Path.Combine(Utilities.TestFiles, "Originals");
-    private readonly string ResultsFolder = Path.Combine(Utilities.TestFiles, "Results");
+    private readonly string ResultsFolder = Utilities.ResultsFolder;
 
     private const float MaxHalfWidth = 8f;
     private const float StrokeWidth = 8f;

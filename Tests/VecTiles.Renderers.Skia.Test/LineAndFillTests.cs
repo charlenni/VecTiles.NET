@@ -83,7 +83,7 @@ public class LineAndFillTests
                 renderedTile?.Draw(canvas, renderContext);
             }
 
-            Utilities.SaveAndDestroyBitmap(bitmap, Path.Combine(Utilities.TestFiles, $"Tile-{x}x-{y}y-{zoom}z.png"));
+            Utilities.SaveAndDestroyBitmap(bitmap, Path.Combine(Utilities.ResultsFolder, $"Tile-{x}x-{y}y-{zoom}z.png"));
         }
         catch (Exception)
         {

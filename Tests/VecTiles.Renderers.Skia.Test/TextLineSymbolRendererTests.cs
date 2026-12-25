@@ -53,9 +53,10 @@ public class TextLineSymbolRendererTests : IDisposable
         {
             canvas.Clear(SKColors.White);
 
-            using var path = new SKPath();
-            path.MoveTo(10, 50);
-            path.LineTo(width - 10, 50);
+            using var pathBuilder = new SKPathBuilder();
+            pathBuilder.MoveTo(10, 50);
+            pathBuilder.LineTo(width - 10, 50);
+            using var path = pathBuilder.Detach();
 
             var placement = new PathTextPlacement(Reversed: false, DrawStart: 10f, PathLength: 300f,
                 Boxes: new[] { new Envelope(10, 60, 40, 60) });

@@ -85,7 +85,7 @@ public static class SkiaTextPathExtensions
                 // the vertical center of the character sits at this offset
                 canvas.Translate(0, -offsetFromPath);
 
-                canvas.DrawText(s, -charWidth / 2f, -font.Metrics.Ascent, font, paint);
+                canvas.DrawText(s, -charWidth / 2f, -font.Metrics.Ascent, SKTextAlign.Left, font, paint);
 
                 canvas.Restore();
             }

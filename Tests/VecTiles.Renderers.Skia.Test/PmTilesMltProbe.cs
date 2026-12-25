@@ -107,7 +107,7 @@ public class PmTilesMltProbe
                 var colored = CountColoredPixels(bitmap);
                 log.AppendLine($"rendered zoom {zoom} tile {tile.X}/{tile.Y}: {colored}/{width * height} pixels differ from the background #D8F2FF");
 
-                var path = $"/home/dirk/.vibe/scratchpad/pmtiles-mlt-z{zoom}.png";
+                var path = Path.Combine(Utilities.ResultsFolder, $"pmtiles-mlt-z{zoom}.png");
                 using var image = SKImage.FromBitmap(bitmap);
                 using var data = image.Encode(SKEncodedImageFormat.Png, 100);
                 using var stream = File.OpenWrite(path);
@@ -152,7 +152,7 @@ public class PmTilesMltProbe
               ]
             }
             """;
-        var stylePath = Path.Combine(Path.GetTempPath(), "zuerich-mlt-probe-style.json");
+        var stylePath = Path.Combine(Utilities.ResultsFolder, "zuerich-mlt-probe-style.json");
         File.WriteAllText(stylePath, style);
 
         const int width = 512, height = 512;
@@ -177,7 +177,7 @@ public class PmTilesMltProbe
         _output.WriteLine($"rendered zoom 14 tile {tile.X}/{tile.Y} with matching style: " +
             $"{colored}/{width * height} pixels differ from the background #D8F2FF");
 
-        var path = "/home/dirk/.vibe/scratchpad/zuerich-mlt-matching-style.png";
+        var path = Path.Combine(Utilities.ResultsFolder, "zuerich-mlt-matching-style.png");
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         using var stream = File.OpenWrite(path);

@@ -65,8 +65,8 @@ public class SchanzengrabenAppPipelineTests
 
         canvas.Flush();
 
-        var path = Path.Combine(Utilities.TestFiles, "Results", $"schanzengraben-app-pipeline-{fractionalZoom:F1}.png");
-        Directory.CreateDirectory(Path.Combine(Utilities.TestFiles, "Results"));
+        var path = Path.Combine(Utilities.ResultsFolder, $"schanzengraben-app-pipeline-{fractionalZoom:F1}.png");
+        Directory.CreateDirectory(Utilities.ResultsFolder);
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         using var stream = File.OpenWrite(path);

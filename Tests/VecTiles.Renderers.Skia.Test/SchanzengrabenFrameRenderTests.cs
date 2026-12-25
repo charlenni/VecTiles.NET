@@ -194,7 +194,7 @@ public class SchanzengrabenFrameRenderTests
             }
         }
 
-        var path = Path.Combine(Utilities.TestFiles, "Results", $"schanzengraben-frame-{fractionalZoom:F1}-{width:F0}x{height:F0}.png");
+        var path = Path.Combine(Utilities.ResultsFolder, $"schanzengraben-frame-{fractionalZoom:F1}-{width:F0}x{height:F0}.png");
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         using var stream = File.OpenWrite(path);

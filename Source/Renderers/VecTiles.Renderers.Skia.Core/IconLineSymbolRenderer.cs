@@ -386,7 +386,8 @@ public static class IconLineSymbolRenderer
             using (var spriteCanvas = new SKCanvas(spriteBitmap))
             {
                 spriteCanvas.DrawImage(atlasImage, spriteRect,
-                    new SKRect(0, 0, symbol.Icon.Width, symbol.Icon.Height)
+                    new SKRect(0, 0, symbol.Icon.Width, symbol.Icon.Height),
+                    SKSamplingOptions.Default
                 );
 
                 // SDF sprites carry the distance field in their gray color

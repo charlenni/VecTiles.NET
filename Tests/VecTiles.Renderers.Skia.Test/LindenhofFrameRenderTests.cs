@@ -107,7 +107,7 @@ public class LindenhofFrameRenderTests
 
         canvas.Flush();
 
-        var path = Path.Combine(Utilities.TestFiles, "Results", fileName);
+        var path = Path.Combine(Utilities.ResultsFolder, fileName);
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         using var stream = File.OpenWrite(path);
@@ -131,15 +131,16 @@ public class LindenhofFrameRenderTests
             return;
         }
 
-        var path = new SKPath();
+        using var pathBuilder = new SKPathBuilder();
         var (x, y) = toScreen(part.Coordinates[0].X, part.Coordinates[0].Y);
-        path.MoveTo((float)x, (float)y);
+        pathBuilder.MoveTo((float)x, (float)y);
         foreach (var c in part.Coordinates.Skip(1))
         {
             (x, y) = toScreen(c.X, c.Y);
-            path.LineTo((float)x, (float)y);
+            pathBuilder.LineTo((float)x, (float)y);
         }
 
+        using var path = pathBuilder.Detach();
         using var measure = new SKPathMeasure(path);
         _output.WriteLine($"Lindenhof contour len={measure.Length:F0} placed={placed}");
 

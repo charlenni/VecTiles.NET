@@ -42,8 +42,8 @@ public class CanoePoloZoomOutTests
         canvas.Clear(SKColors.White);
         RenderedTileLayerRenderer.Draw(canvas, viewport, layer, new Mapsui.Rendering.RenderService());
         canvas.Flush();
-        Directory.CreateDirectory(Path.Combine(Utilities.TestFiles, "Results"));
-        var path = Path.Combine(Utilities.TestFiles, "Results", $"canoe-out-{name}.png");
+        Directory.CreateDirectory(Utilities.ResultsFolder);
+        var path = Path.Combine(Utilities.ResultsFolder, $"canoe-out-{name}.png");
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         using var stream = File.OpenWrite(path);

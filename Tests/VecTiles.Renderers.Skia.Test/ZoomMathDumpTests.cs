@@ -3,7 +3,7 @@ namespace VecTiles.Renderers.Skia.Test;
 /// <summary>
 /// Diagnostic: dumps the zoom math values (declaring assemblies of the
 /// ToZoomLevel/ToResolution extension methods and a reference resolution)
-/// to /tmp/zoommath.txt.
+/// to the target framework's result folder.
 /// </summary>
 public class ZoomMathDumpTests
 {
@@ -34,7 +34,7 @@ public class ZoomMathDumpTests
         }
 
         double resolution = 78271.51696402031 / Math.Pow(2, 19);
-        File.WriteAllText("/tmp/zoommath.txt",
+        File.WriteAllText(Path.Combine(Utilities.ResultsFolder, "zoommath.txt"),
             $"decl ToZoomLevel: {FindDeclaring("ToZoomLevel")}\n" +
             $"decl ToResolution: {FindDeclaring("ToResolution")}\n" +
             $"resolution={resolution:R} bits=0x{BitConverter.DoubleToInt64Bits(resolution):X16}\n");

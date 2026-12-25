@@ -19,7 +19,7 @@ public class TextPointSymbolTests
     private static readonly string _path = Utilities.DataFiles;
 
     private readonly string OriginalsFolder = Path.Combine(Utilities.TestFiles, "Originals");
-    private readonly string ResultsFolder = Path.Combine(Utilities.TestFiles, "Results");
+    private readonly string ResultsFolder = Utilities.ResultsFolder;
     private SKBitmap _bitmap;
     private SKCanvas _canvas;
     private SKPaint _paint = new SKPaint();

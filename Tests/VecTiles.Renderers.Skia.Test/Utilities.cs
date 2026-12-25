@@ -51,9 +51,23 @@ public static class Utilities
     public static string RepoFiles => Path.Combine(_folders.Value.RepoRoot, "Files");
 
     /// <summary>
-    /// The Files folder of the test project (golden images and test results).
+    /// The Files folder of the test project (golden images).
     /// </summary>
     public static string TestFiles => Path.Combine(_folders.Value.ProjectDir, "Files");
+
+    /// <summary>
+    /// The result folder for the current target framework. Parallel test hosts
+    /// therefore cannot overwrite each other's images.
+    /// </summary>
+    public static string ResultsFolder
+    {
+        get
+        {
+            var path = Path.Combine(TestFiles, "Results", new DirectoryInfo(AppContext.BaseDirectory).Name);
+            Directory.CreateDirectory(path);
+            return path;
+        }
+    }
 
     /// <summary>
     /// Creates an RGBA bitmap with premultiplied alpha of the given size.

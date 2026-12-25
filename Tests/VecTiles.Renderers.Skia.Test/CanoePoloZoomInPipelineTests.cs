@@ -42,8 +42,8 @@ public class CanoePoloZoomInPipelineTests
         canvas.Clear(SKColors.White);
         RenderedTileLayerRenderer.Draw(canvas, viewport, layer, new Mapsui.Rendering.RenderService());
         canvas.Flush();
-        Directory.CreateDirectory(Path.Combine(Utilities.TestFiles, "Results"));
-        var path = Path.Combine(Utilities.TestFiles, "Results", $"canoe-pipeline-{name}.png");
+        Directory.CreateDirectory(Utilities.ResultsFolder);
+        var path = Path.Combine(Utilities.ResultsFolder, $"canoe-pipeline-{name}.png");
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         using var stream = File.OpenWrite(path);
@@ -69,12 +69,13 @@ public class CanoePoloZoomInPipelineTests
             {
                 ccanvas.DrawBitmap(bitmap, cropRect,
                     new SKRect(0, 0, 64, 64),
+                    SKSamplingOptions.Default,
                     new SKPaint { IsAntialias = false });
             }
 
             using var cropImage = SKImage.FromBitmap(crop);
             using var cropData = cropImage.Encode(SKEncodedImageFormat.Png, 100);
-            var cropPath = Path.Combine(Utilities.TestFiles, "Results",
+            var cropPath = Path.Combine(Utilities.ResultsFolder,
                 $"canoe-crop-{name}-x{sx}-y{sy}.png");
             using var cropStream = File.OpenWrite(cropPath);
             cropData.SaveTo(cropStream);
@@ -129,7 +130,7 @@ public class CanoePoloZoomInPipelineTests
             (949912.2, 6002771.8),
         };
 
-        var path = Path.Combine(Utilities.TestFiles, "Results", $"canoe-pipeline-{name}.png");
+        var path = Path.Combine(Utilities.ResultsFolder, $"canoe-pipeline-{name}.png");
         using var bitmap = SKBitmap.Decode(path);
 
         var resolution = zoom.ToResolution();
@@ -191,7 +192,7 @@ public class CanoePoloZoomInPipelineTests
             (949912.2, 6002771.8),
         };
 
-        var path = Path.Combine(Utilities.TestFiles, "Results", $"canoe-pipeline-{name}-a{frame}.png");
+        var path = Path.Combine(Utilities.ResultsFolder, $"canoe-pipeline-{name}-a{frame}.png");
         using var bitmap = SKBitmap.Decode(path);
 
         foreach (var (px, py) in positions)

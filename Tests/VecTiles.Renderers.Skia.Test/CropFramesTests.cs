@@ -32,7 +32,7 @@ public class CropFramesTests
     [InlineData("17,8", 800, 30, 320, 250)]
     public void CropLabelRegion(string frame, int x, int y, int width, int height)
     {
-        var results = Path.Combine(Utilities.TestFiles, "Results");
+        var results = Utilities.ResultsFolder;
         var sourcePath = Path.Combine(results, $"schanzengraben-app-pipeline-{frame}.png");
 
         if (!File.Exists(sourcePath))
@@ -49,7 +49,7 @@ public class CropFramesTests
             canvas.Clear(SKColors.LightGray);
             canvas.Scale(3f, 3f);
             canvas.DrawBitmap(source, new SKRect(x, y, x + width, y + height),
-                new SKRect(0, 0, width, height));
+                new SKRect(0, 0, width, height), SKSamplingOptions.Default);
         }
 
         var path = Path.Combine(results, $"crop-label-{frame}.png");

@@ -789,22 +789,22 @@ public class LineSymbolRenderer : ISymbolRenderer
                 continue;
             }
 
-            var path = new SKPath();
+            using var pathBuilder = new SKPathBuilder();
 
             var (nextPointX, nextPointY) = worldToScreenConverter(part.Coordinates[0].X,
                 part.Coordinates[0].Y);
 
-            path.MoveTo((float)nextPointX, (float)nextPointY);
+            pathBuilder.MoveTo((float)nextPointX, (float)nextPointY);
 
             for (var i = 1; i < part.Coordinates.Length; i++)
             {
                 (nextPointX, nextPointY) = worldToScreenConverter(part.Coordinates[i].X,
                     part.Coordinates[i].Y);
 
-                path.LineTo((float)nextPointX, (float)nextPointY);
+                pathBuilder.LineTo((float)nextPointX, (float)nextPointY);
             }
 
-            paths.Add((path, part));
+            paths.Add((pathBuilder.Detach(), part));
         }
 
         return paths;

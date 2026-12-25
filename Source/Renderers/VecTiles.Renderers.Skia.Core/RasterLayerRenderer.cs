@@ -41,7 +41,7 @@ public class RasterLayerRenderer : ILayerRenderer
 
         foreach (var skPaint in skPaints)
         {
-            skCanvas.DrawBitmap(_bitmap, _tileRect, skPaint);
+            skCanvas.DrawBitmap(_bitmap, _tileRect, SKSamplingOptions.Default, skPaint);
         }
     }
 }

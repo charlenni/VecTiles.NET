@@ -14,7 +14,7 @@ public static class SKPathExtensions
     /// </summary>
     public static SKPath Reverse(this SKPath path)
     {
-        var result = new SKPath();
+        using var result = new SKPathBuilder();
         var points = new List<SKPoint>();
 
         using var iter = path.CreateRawIterator();
@@ -40,10 +40,10 @@ public static class SKPathExtensions
 
         AddReversedPolygon(result, points);
 
-        return result;
+        return result.Detach();
     }
 
-    private static void AddReversedPolygon(SKPath result, List<SKPoint> points)
+    private static void AddReversedPolygon(SKPathBuilder result, List<SKPoint> points)
     {
         if (points.Count < 2)
         {

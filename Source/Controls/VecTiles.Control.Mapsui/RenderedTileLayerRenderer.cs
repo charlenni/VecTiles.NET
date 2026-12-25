@@ -361,7 +361,7 @@ public static class RenderedTileLayerRenderer
                 var frame = surface.Snapshot();
                 canvas.Save();
                 canvas.ResetMatrix();
-                canvas.DrawImage(frame, new SKRect(0, 0, frame.Width, frame.Height), destRect);
+                canvas.DrawImage(frame, new SKRect(0, 0, frame.Width, frame.Height), destRect, SKSamplingOptions.Default);
                 canvas.Restore();
                 renderedLayer.SetRetainedFrame(frame, destRect, frameKey);
 
@@ -1074,7 +1074,7 @@ public static class RenderedTileLayerRenderer
     private static SKPath? BuildLayerClip(BruTile.Extent sourceExtent, int sourceZoom,
         List<(RenderedGeometryLayer Layer, TileInfo Info, int Zoom, ulong TileId)> items)
     {
-        SKPath? path = null;
+        SKPathBuilder? builder = null;
 
         foreach (var other in items)
         {
@@ -1089,22 +1089,30 @@ public static class RenderedTileLayerRenderer
                 continue;
             }
 
-            path ??= CreateTileRectPath();
-            path.AddRect(hole.Value, SKPathDirection.CounterClockwise);
+            builder ??= CreateTileRectBuilder();
+            builder.AddRect(hole.Value, SKPathDirection.CounterClockwise);
         }
 
-        return path;
+        if (builder is null)
+        {
+            return null;
+        }
+
+        using (builder)
+        {
+            return builder.Detach();
+        }
     }
 
     /// <summary>
-    /// A path holding only the 512x512 tile rect (clockwise, the base of the
+    /// A builder holding only the 512x512 tile rect (clockwise, the base of the
     /// mixed-zoom clip paths).
     /// </summary>
-    private static SKPath CreateTileRectPath()
+    private static SKPathBuilder CreateTileRectBuilder()
     {
-        var path = new SKPath { FillType = SKPathFillType.Winding };
-        path.AddRect(TileRect);
-        return path;
+        var builder = new SKPathBuilder { FillType = SKPathFillType.Winding };
+        builder.AddRect(TileRect);
+        return builder;
     }
 
     /// <summary>
